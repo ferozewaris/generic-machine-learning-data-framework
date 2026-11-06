@@ -104,6 +104,7 @@ class SearchDomain(Manifest):
 
 
 class CandidateRecord(Manifest):
+    defaults_version: Text | None = None
     trial_id: Name
     algorithm: Text
     status: Literal["succeeded", "failed", "skipped"]

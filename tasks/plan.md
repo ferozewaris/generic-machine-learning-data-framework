@@ -247,9 +247,9 @@ Further implementation follows the remaining dependencies. Publishing, provision
 - Scope: complete T005–T087 in dependency order (T080 optional), preserving T001–T004.
 - Baseline: clean `codex/library-core` at 16553d6; no applicable AGENTS.md found in repository or parent paths. Existing suite: 86 tests.
 - Checks: `.venv/bin/python -m pytest`, Ruff check/format, `build --no-isolation`, `git diff --check`. No type checker configured.
-- Current slice: T017 bounded validation search. T001–T016, T086 and T087 completed with acceptance evidence.
+- Current slice: T018 enforceable worker limits. T001–T017, T086 and T087 completed with acceptance evidence.
 - Workflow: focused RED/GREEN → five-axis review/mutation check → fix → simplify only when useful → recheck → atomic local commit. No push, merge, deploy, or provisioning.
-- Pending: T017 onward as ordered above (T086/T087 already complete). No later capability is claimed implemented.
+- Pending: T018 onward as ordered above (T086/T087 already complete). No later capability is claimed implemented.
 - External evidence: real Kubernetes/AWS/Databricks/Snowflake/database/cloud-service checks need existing authorized environments; continue independent local work. Optional T080 needs user data and is not required for release.
 - T005a: 6 error-contract tests pass (92 total); RED confirmed missing module, plus unhashable-code regression. Message-guard mutation caught. Ruff/build pass. Five-axis review: no actionable findings; no simplification justified. Mutation restored and focused suite rechecked.
 - Findings: malformed code list initially escaped as TypeError; fixed with boundary type check. Later task evidence remains pending.
@@ -340,3 +340,7 @@ Further implementation follows the remaining dependencies. Publishing, provision
 - T086/C06 complete:27 domaincases/493 full tests, Ruff/format/build pass; documented YAML executed. MissingmoduleRED preceded finitegridresolver. Direct-MLSpec duplicatecandidate gap reproducedRED/fixed with sharedcoreintentchecker; existing225core+resolver tests pass. Conflictguardmutation caught1failure, restored/rechecked. Independent final review clean; no further simplification justified.18 required tasks complete,68 required remain plusoptionalT080. CurrentT017 search, thenT018workerlimits andT019assessment; no wholedeadline/fulltrainingclaim yet.
 
 - T017 selection slice:9 rankingcases/502 full tests, Ruff/format/build pass. MissingmoduleRED preceded strictdirection/finitecompletedstableties/nowinner logic. Tie-conditionmutation caught1failure, restored/rechecked; independent review clean. No simplification justified. T017 search remains unchecked; nativeexecution/budgetintegration next.
+
+- T017 search implementation in progress:12 real-grid/onlylisted/trialcap/failure/testisolation cases,514 full tests before finalfix. Review found failedtrialsplitidentity omitted despite known metadata; regressionRED reproduced/fixed by sharedcanonicaldigest with successful evaluation, sourceversion sensitivity verified.153 AutoML tests pass. Trialcapmutation caught2failures, restored/rechecked. Final fullsuite/review pending; workerlimits remainT018.
+
+- T017 complete:15 nativesearch/9selection cases,517 full tests; Ruff/format/build pass. Final equal-MAE integration coversbothconfiguredorders. Sharedsplitdigestfix +furtherreview clean; no simplification justified.19 required taskscomplete,67requiredremain plusoptionalT080. NextT018 reusable budget/ownedworkerstop, thenT019assessment; no hardtimeout/fulltraining/releasecompletionclaim.

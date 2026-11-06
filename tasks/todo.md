@@ -714,7 +714,7 @@ python3 -m pytest tests/unit/automl/test_default_spaces.py -q
 
 <a id="t017"></a>
 
-### [ ] T017: Select models with a bounded validation search
+### [x] T017: Select models with a bounded validation search
 
 **Description:** Deliver this automl capability through the provider contracts, keeping previously completed paths working.
 
@@ -722,9 +722,9 @@ python3 -m pytest tests/unit/automl/test_default_spaces.py -q
 
 **Acceptance criteria:**
 
-- [ ] Search uses only explicit algorithm ids and their resolved supported domains; the cap counts a baseline only if listed.
-- [ ] Ranking uses finite validation scores, metric direction, and declared tie order; test scores cannot alter selection.
-- [ ] Installed/unlisted algorithms and baselines never fit; listed baselines can win, failures stay visible, and no completed candidate yields no winner.
+- [x] Search uses only explicit algorithm ids and their resolved supported domains; the cap counts a baseline only if listed.
+- [x] Ranking uses finite validation scores, metric direction, and declared tie order; test scores cannot alter selection.
+- [x] Installed/unlisted algorithms and baselines never fit; listed baselines can win, failures stay visible, and no completed candidate yields no winner.
 
 **Verification:**
 
@@ -732,7 +732,7 @@ python3 -m pytest tests/unit/automl/test_default_spaces.py -q
 python3 -m pytest tests/unit/automl/test_search.py tests/unit/automl/test_selection.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T016, T086
 
@@ -744,6 +744,8 @@ python3 -m pytest tests/unit/automl/test_search.py tests/unit/automl/test_select
 - `tests/unit/automl/test_selection.py`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence:**15 native search and9 selection cases/517 full tests; Ruff/format/build pass. Real equal-MAE ties checked in both candidate orders, global cap includes failures, unlisted baseline cannotfit, test-target mutation leaves selection unchanged. Failure split-provenance gap reproducedRED/fixed; final independent review clean. Trialcapmutation caught2failures and restored/rechecked. Internal search only: hard worker limits/cancellation T018, assessed TrainingResult T019.
 
 <a id="t018"></a>
 

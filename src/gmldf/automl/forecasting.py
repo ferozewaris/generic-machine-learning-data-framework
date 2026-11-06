@@ -135,24 +135,7 @@ def _evaluate_forecast(dataset, spec, fit_candidate, parameters) -> ForecastEval
     actual = split.validation[split.target]
     if not actual.map(lambda value: not isinstance(value, int) or int(float(value)) == value).all():
         raise FrameworkError("DATA_INVALID", path="ml.target")
-    split_metadata = {
-        "source_id": dataset.id,
-        "source_uri": dataset.source_uri,
-        "source_version": dataset.source_version,
-        "time_column": spec.time_column,
-        "target": spec.target,
-        "frequency": spec.frequency,
-        "horizon": spec.horizon,
-        "split": spec.split,
-        "first_timestamp": split.train[split.time_column].iloc[0].isoformat(),
-        "partition_rows": [len(split.train), len(split.validation), len(split.test)],
-    }
-    split_id = (
-        "sha256:"
-        + hashlib.sha256(
-            json.dumps(split_metadata, sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
-    )
+    split_id = _split_identity(dataset, spec, split)
     started = perf_counter()
     model = fit_candidate(
         split.train, time_column=split.time_column, target=split.target, frequency=split.frequency
@@ -208,4 +191,25 @@ def _evaluate_forecast(dataset, spec, fit_candidate, parameters) -> ForecastEval
         model=model,
         metric="mae",
         greater_is_better=False,
+    )
+
+
+def _split_identity(dataset, spec, split) -> str:
+    split_metadata = {
+        "source_id": dataset.id,
+        "source_uri": dataset.source_uri,
+        "source_version": dataset.source_version,
+        "time_column": spec.time_column,
+        "target": spec.target,
+        "frequency": spec.frequency,
+        "horizon": spec.horizon,
+        "split": spec.split,
+        "first_timestamp": split.train[split.time_column].iloc[0].isoformat(),
+        "partition_rows": [len(split.train), len(split.validation), len(split.test)],
+    }
+    return (
+        "sha256:"
+        + hashlib.sha256(
+            json.dumps(split_metadata, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
     )
