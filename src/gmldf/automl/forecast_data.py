@@ -32,7 +32,10 @@ class ForecastData:
     horizon: int
 
 
-def split_forecast_data(dataset: DatasetRef, spec: MLSpec) -> ForecastData:
+def validate_forecast_spec(
+    spec: MLSpec,
+) -> "tuple[MLSpec, pd.offsets.BaseOffset, list[pd.Timestamp]]":
+    """Validate temporal intent without accessing a dataset; return normalized split settings."""
     import pandas as pd
 
     try:
@@ -65,6 +68,14 @@ def split_forecast_data(dataset: DatasetRef, spec: MLSpec) -> ForecastData:
     train_end, validation_end, test_end = cutoffs
     if not train_end < validation_end < test_end:
         raise ConfigError("ml.split", "strictly_ordered_cutoffs_required")
+    return spec, offset, cutoffs
+
+
+def split_forecast_data(dataset: DatasetRef, spec: MLSpec) -> ForecastData:
+    import pandas as pd
+
+    spec, offset, cutoffs = validate_forecast_spec(spec)
+    train_end, validation_end, test_end = cutoffs
     if dataset.engine != "pandas":
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
     frame = dataset.handle

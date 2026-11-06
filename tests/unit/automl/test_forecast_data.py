@@ -194,3 +194,17 @@ def test_split_uses_configured_columns_frequency_horizon_and_cutoffs(spec):
     assert result.test["measurement"].tolist() == [8, 9]
     assert result.frequency == "2h"
     assert result.horizon == 2
+
+
+def test_temporal_configuration_validation_needs_no_dataset_and_preserves_intent(spec):
+    from gmldf.automl.forecast_data import validate_forecast_spec
+
+    original = spec.model_dump()
+    validated, offset, cutoffs = validate_forecast_spec(spec)
+    assert validated == spec
+    assert validated is not spec
+    assert spec.model_dump() == original
+    assert cutoffs == [
+        pd.Timestamp(spec.split[name]) for name in ("train_end", "validation_end", "test_end")
+    ]
+    assert pd.date_range(cutoffs[0], periods=2, freq=offset)[1] == cutoffs[0] + pd.Timedelta(days=1)
