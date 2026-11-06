@@ -827,7 +827,7 @@ python3 -m pytest tests/contract/automl/test_refit_assessment.py tests/unit/auto
 
 <a id="t021"></a>
 
-### [ ] T021: Publish complete local model bundles
+### [x] T021: Publish complete local model bundles
 
 **Description:** Deliver this model-lifecycle capability through the provider contracts, keeping previously completed paths working.
 
@@ -835,9 +835,9 @@ python3 -m pytest tests/contract/automl/test_refit_assessment.py tests/unit/auto
 
 **Acceptance criteria:**
 
-- [ ] Bundle manifests include immutable evaluated/refitted identity, signature, resolved search/default versions, fit cutoff, provenance, metrics, and trial evidence.
-- [ ] Atomic publish exposes only complete bundles; incomplete/corrupt writes are rejected.
-- [ ] Core TrainingResult is consumed without importing the AutoML orchestration implementation.
+- [x] Bundle manifests include immutable evaluated/refitted identity, signature, resolved search/default versions, fit cutoff, provenance, metrics, and trial evidence.
+- [x] Atomic publish exposes only complete bundles; incomplete/corrupt writes are rejected.
+- [x] Core TrainingResult is consumed without importing the AutoML orchestration implementation.
 
 **Verification:**
 
@@ -845,7 +845,7 @@ python3 -m pytest tests/contract/automl/test_refit_assessment.py tests/unit/auto
 python3 -m pytest tests/contract/model_lifecycle/test_local_store.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T005, T009
 
@@ -856,6 +856,8 @@ python3 -m pytest tests/contract/model_lifecycle/test_local_store.py -q
 - `tests/contract/model_lifecycle/test_local_store.py`
 
 **Estimated scope:** Medium (3 files).
+
+**Evidence:**18 real local bundle-contract cases/607 full-suite tests, Ruff/format/build and diff checks pass. Missing store RED preceded implementation; archive-version, safe-serialization-error and incomplete-archive gaps reproduced RED/fixed. Atomic corruption/no-clobber, bounded metadata/payloads, separate refit/evaluated reports, private permissions and isolated no-backend/no-AutoML imports verified. Staged-integrity mutation caught its regression and source restored/rechecked. Independent review clean; no additional simplification justified. Native serializer/trust/load and durable T019 integration remain T022/T019.
 
 <a id="t022"></a>
 

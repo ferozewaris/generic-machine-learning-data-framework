@@ -1,7 +1,7 @@
 # Spec: Model Artifacts, Tracking, and Prediction Loading
 
 Module id: `model-lifecycle`
-Status: Revised to confirmed intent — implementation details remain draft
+Status: Partially implemented — T021 local bundle save verified; trusted loading/tracking remain pending
 Depends on: core-contracts
 
 ## Objective
@@ -9,7 +9,9 @@ Depends on: core-contracts
 Preserve a complete evaluated model pipeline and its provenance, track comparisons, and load a specific trusted model version for repeatable batch inference.
 
 The [confirmed intent](docs/intent/generic-data-ml-library.md) defines first-release scope; shared conventions are indexed in [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
-This document defines desired behavior, not currently implemented functionality.
+This document defines desired behavior. The [local bundle store](docs/model-bundles.md)
+implements T021; trusted native loading, tracking and complete training/inference
+integration remain unfinished.
 
 ## Tech Stack
 

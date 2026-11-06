@@ -247,9 +247,9 @@ Further implementation follows the remaining dependencies. Publishing, provision
 - Scope: complete T005–T087 in dependency order (T080 optional), preserving T001–T004.
 - Baseline: clean `codex/library-core` at 16553d6; no applicable AGENTS.md found in repository or parent paths. Existing suite: 86 tests.
 - Checks: `.venv/bin/python -m pytest`, Ruff check/format, `build --no-isolation`, `git diff --check`. No type checker configured.
-- Current slice: T021 local model bundles following verified native assessment; durable T019 linkage and T018 full-data refit acceptance remain open. T001–T017, T086 and T087 completed with acceptance evidence.
+- Current slice: T022 trusted native forecasting load following verified T021 bundles; durable T019 linkage and T018 full-data refit acceptance remain open. T001–T017, T021, T086 and T087 completed with acceptance evidence.
 - Workflow: focused RED/GREEN → five-axis review/mutation check → fix → simplify only when useful → recheck → atomic local commit. No push, merge, deploy, or provisioning.
-- Pending: T018 onward as ordered above (T086/T087 already complete). No later capability is claimed implemented.
+- Pending: T018 onward as ordered above (T021/T086/T087 complete). No other later capability is claimed implemented.
 - External evidence: real Kubernetes/AWS/Databricks/Snowflake/database/cloud-service checks need existing authorized environments; continue independent local work. Optional T080 needs user data and is not required for release.
 - T005a: 6 error-contract tests pass (92 total); RED confirmed missing module, plus unhashable-code regression. Message-guard mutation caught. Ruff/build pass. Five-axis review: no actionable findings; no simplification justified. Mutation restored and focused suite rechecked.
 - Findings: malformed code list initially escaped as TypeError; fixed with boundary type check. Later task evidence remains pending.
@@ -360,3 +360,5 @@ Further implementation follows the remaining dependencies. Publishing, provision
 - T021 core payload prerequisite:2 missing-API RED tests preceded checksum-bound private serialized bytes and optional TrainingResult.pipeline metadata.33 core cases pass; score/duplicate-id guard mutations each produce expected regression failure and restored tests pass.589 full tests and Ruff/format/build pass; final independent review clean; no simplification justified. Bundle store/serializer and durable T019 linkage remain pending.
 
 - T021 shared-filesystem prerequisite: existing local_path, atomic publish and WriteFailure moved unchanged into core/local_files.py, with compatible data-io re-exports.131 affected data/workflow/execution/e2e tests and Ruff/format/build pass; independent AST review confirms identical function/class bodies, no dependency cycle or unresolved findings. Enables lifecycle reuse without importing data-io.
+
+- T021 completed:18 bundle-contract/607 full tests, Ruff/format/build pass. ZIP completeness, archive version and serialization-error gaps reproduced RED/fixed; staged integrity mutation caught regression and restored18green. Independent review clean; no further simplification justified.20 required tasks complete,66 remain plus optional T080. Next native persistence/trusted load and durable T019 integration; no ML workflow, public loading or external-host claim.
