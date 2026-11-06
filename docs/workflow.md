@@ -28,3 +28,12 @@ Sources execute in configuration order, steps in dependency order, then outputs 
 Every output is mandatory. Success requires every stage and output to succeed. Completed receipts remain recorded when another output fails; outputs are independent commits. Both successful returns and `gmldf.data_io.base.WriteFailure` receipts must match the requested output ID and mode. An uncertain or uncommitted receipt makes the run fail. No automatic retry or resume occurs.
 
 Direct workflow callers supply absolute paths, run identity, configuration digest and runtime metadata. [Local execution](local-execution.md) supplies config-relative path resolution, identity and exclusive run metadata. Stage progress events, cancellation/deadlines and recovery remain separate backlog tasks. Do not treat this runner as implementing those pending contracts.
+
+T020 prerequisites now add optional `ProviderSet.trainer` and `lifecycle` fields.
+For a training preflight, `input_dataset` and both providers are required. After
+canonical policy/capability checks, trainer intent and lifecycle save settings
+validate before source, step and output validators. Data-only runs ignore unused
+ML providers. Protocol imports load no concrete backend or execution adapter.
+The local lifecycle module supplies its existing `save` function, a capability
+list and pure `validate_save(context)`; production has no fallback fake provider.
+Training coordination and the actual trainer are still being implemented.

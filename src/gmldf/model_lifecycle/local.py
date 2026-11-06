@@ -21,19 +21,29 @@ LOCAL_SAVE = Capability(
     status="verified",
 )
 
+capabilities = (LOCAL_SAVE,)
 
-def save(result: TrainingResult, context: RunContext) -> ArtifactRef:
+
+def _prepare_save(context: RunContext, engine: str):
     CapabilityRegistry([LOCAL_SAVE]).require(
-        CapabilityRequest(operation="save", engine=result.predictions.engine, profile="local"),
+        CapabilityRequest(operation="save", engine=engine, profile="local"),
         allowed=context.allowed_capabilities,
         path="model.bundle",
     )
     if urlsplit(context.artifact_root).scheme != "file":
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="artifact_root")
+    return local_path(context.artifact_root, "artifact_root")
+
+
+def validate_save(context: RunContext) -> None:
+    _prepare_save(context, "pandas")
+
+
+def save(result: TrainingResult, context: RunContext) -> ArtifactRef:
+    root = _prepare_save(context, result.predictions.engine)
     version = uuid4().hex
     content = encode_bundle(result, context.identity, bundle_version=version)
     expected_checksum = checksum(content)
-    root = local_path(context.artifact_root, "artifact_root")
 
     def write(path):
         path.write_bytes(content)

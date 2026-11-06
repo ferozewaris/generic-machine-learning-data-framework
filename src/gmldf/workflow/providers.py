@@ -4,12 +4,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from gmldf.automl.base import Trainer
 from gmldf.core.capabilities import CapabilityRegistry, preflight
-from gmldf.core.config import Connector, WorkflowSpec
+from gmldf.core.config import ConfigError, Connector, WorkflowSpec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.policy import Policy
 from gmldf.core.types import RunContext
 from gmldf.data_io.base import Reader, Writer
+from gmldf.model_lifecycle.base import ModelLifecycle
 from gmldf.processing.base import ProcessingEngine
 
 
@@ -19,6 +21,8 @@ class ProviderSet:
     writers: Mapping[Connector, Writer]
     processing: ProcessingEngine
     policy: Policy = field(default_factory=Policy)
+    trainer: Trainer | None = None
+    lifecycle: ModelLifecycle | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "readers", MappingProxyType(dict(self.readers)))
@@ -31,10 +35,16 @@ class ProviderSet:
                     raise FrameworkError(
                         "CAPABILITY_UNSUPPORTED", path=f"{collection}.{index}.connector"
                     )
-        providers = {
-            id(provider): provider
-            for provider in (*self.readers.values(), *self.writers.values(), self.processing)
-        }
+        active = [*self.readers.values(), *self.writers.values(), self.processing]
+        if config.kind == "train":
+            if config.input_dataset is None:
+                raise ConfigError("input_dataset", "required_for_training")
+            if self.trainer is None:
+                raise FrameworkError("CAPABILITY_UNSUPPORTED", path="providers.trainer")
+            if self.lifecycle is None:
+                raise FrameworkError("CAPABILITY_UNSUPPORTED", path="providers.lifecycle")
+            active.extend([self.trainer, self.lifecycle])
+        providers = {id(provider): provider for provider in active}
         try:
             registry = CapabilityRegistry(
                 capability
@@ -44,6 +54,9 @@ class ProviderSet:
         except ValueError as cause:
             raise FrameworkError("CONFIG_INVALID", path="providers") from cause
         preflight(config, context, registry, self.policy)
+        if config.kind == "train":
+            self.trainer.validate(config.ml, context)
+            self.lifecycle.validate_save(context)
         for source in config.sources:
             self.readers[source.connector].validate(source, context)
         for step in config.steps:

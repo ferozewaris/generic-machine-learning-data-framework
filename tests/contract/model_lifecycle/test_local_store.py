@@ -491,3 +491,18 @@ def test_read_bundle_checks_external_identity_before_native_loading(training, fi
     with pytest.raises(FrameworkError) as caught:
         read_bundle(reference, context)
     assert caught.value.error.code == "DATA_INVALID"
+
+
+def test_local_store_exposes_pure_save_preflight_without_payload_or_files(training):
+    from gmldf.model_lifecycle import local
+
+    _, context = training
+    assert local.capabilities == (local.LOCAL_SAVE,)
+    local.validate_save(context)
+    assert list(Path(unquote(urlsplit(context.artifact_root).path)).iterdir()) == []
+    with pytest.raises(FrameworkError) as caught:
+        local.validate_save(context.model_copy(update={"artifact_root": "s3://bucket/models"}))
+    assert caught.value.error.code == "CAPABILITY_UNSUPPORTED"
+    with pytest.raises(FrameworkError) as caught:
+        local.validate_save(context.model_copy(update={"allowed_capabilities": []}))
+    assert caught.value.error.code == "POLICY_DENIED"
