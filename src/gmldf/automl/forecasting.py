@@ -133,26 +133,14 @@ def _evaluate_forecast(dataset, spec, fit_candidate, parameters) -> ForecastEval
     algorithm = spec.algorithms[0]
     split = split_forecast_data(dataset, spec)
     actual = split.validation[split.target]
-    if not actual.map(lambda value: not isinstance(value, int) or int(float(value)) == value).all():
-        raise FrameworkError("DATA_INVALID", path="ml.target")
+    _require_exact_targets(actual)
     split_id = _split_identity(dataset, spec, split)
     started = perf_counter()
     model = fit_candidate(
         split.train, time_column=split.time_column, target=split.target, frequency=split.frequency
     )
     predictions = model.forecast(split.horizon)
-    expected_times = split.validation[split.time_column].reset_index(drop=True)
-    if not predictions["timestamp"].eq(expected_times).all():
-        raise FrameworkError("EXECUTION_FAILED", path="ml.horizon")
-    try:
-        score = math.fsum(
-            abs(float(value) - float(prediction))
-            for value, prediction in zip(actual, predictions["prediction"], strict=True)
-        ) / len(actual)
-        if not math.isfinite(score):
-            raise ValueError("finite_score_required")
-    except (ValueError, OverflowError) as cause:
-        raise FrameworkError("EXECUTION_FAILED", path="ml.evaluation.metric") from cause
+    score = _forecast_mae(actual, predictions, split.validation[split.time_column])
     record = CandidateRecord(
         trial_id="trial_0",
         algorithm=algorithm.name,
@@ -172,8 +160,41 @@ def _evaluate_forecast(dataset, spec, fit_candidate, parameters) -> ForecastEval
         if dataset.source_version is not None
         else {},
     )
-    reference = DatasetRef(
-        id="validation_predictions",
+    reference = _prediction_reference(dataset, predictions, "validation_predictions")
+    return ForecastEvaluation(
+        record=record,
+        fit=fit,
+        predictions=reference,
+        model=model,
+        metric="mae",
+        greater_is_better=False,
+    )
+
+
+def _require_exact_targets(actual) -> None:
+    if not actual.map(lambda value: not isinstance(value, int) or int(float(value)) == value).all():
+        raise FrameworkError("DATA_INVALID", path="ml.target")
+
+
+def _forecast_mae(actual, predictions, expected_times) -> float:
+    expected_times = expected_times.reset_index(drop=True)
+    if not predictions["timestamp"].eq(expected_times).all():
+        raise FrameworkError("EXECUTION_FAILED", path="ml.horizon")
+    try:
+        score = math.fsum(
+            abs(float(value) - float(prediction))
+            for value, prediction in zip(actual, predictions["prediction"], strict=True)
+        ) / len(actual)
+        if not math.isfinite(score):
+            raise ValueError("finite_score_required")
+    except (ValueError, OverflowError) as cause:
+        raise FrameworkError("EXECUTION_FAILED", path="ml.evaluation.metric") from cause
+    return score
+
+
+def _prediction_reference(dataset, predictions, prediction_id) -> DatasetRef:
+    return DatasetRef(
+        id=prediction_id,
         engine="pandas",
         materialization="memory",
         row_count=len(predictions),
@@ -184,14 +205,6 @@ def _evaluate_forecast(dataset, spec, fit_candidate, parameters) -> ForecastEval
         source_uri=dataset.source_uri,
         source_version=dataset.source_version,
     ).with_handle(predictions)
-    return ForecastEvaluation(
-        record=record,
-        fit=fit,
-        predictions=reference,
-        model=model,
-        metric="mae",
-        greater_is_better=False,
-    )
 
 
 def _split_identity(dataset, spec, split) -> str:

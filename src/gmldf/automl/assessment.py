@@ -1,6 +1,5 @@
 """Refit a validation winner, then assess its untouched test window."""
 
-import math
 from dataclasses import dataclass, replace
 from functools import partial
 from time import monotonic
@@ -14,6 +13,9 @@ from gmldf.automl.forecast_data import split_forecast_data
 from gmldf.automl.forecasting import (
     ARIMA,
     NAIVE_LAST,
+    _forecast_mae,
+    _prediction_reference,
+    _require_exact_targets,
     _require_univariate_mae,
     _split_identity,
     _validated_candidate_spec,
@@ -22,7 +24,6 @@ from gmldf.automl.search import SearchResult
 from gmldf.automl.selection import select_winner
 from gmldf.automl.workers import TrainingBudget, require_worker_support, run_in_worker
 from gmldf.core.config import ConfigError, MLSpec
-from gmldf.core.errors import FrameworkError
 from gmldf.core.types import CandidateRecord, ColumnSpec, DatasetRef, FitData, RunContext
 
 
@@ -96,8 +97,7 @@ def _assess_split(dataset, split, selected) -> ForecastAssessment:
     import pandas as pd
 
     actual = split.test[split.target]
-    if not actual.map(lambda value: not isinstance(value, int) or int(float(value)) == value).all():
-        raise FrameworkError("DATA_INVALID", path="ml.target")
+    _require_exact_targets(actual)
     fit_candidate = (
         fit_naive
         if selected.algorithm == "naive.last"
@@ -108,17 +108,7 @@ def _assess_split(dataset, split, selected) -> ForecastAssessment:
         training, time_column=split.time_column, target=split.target, frequency=split.frequency
     )
     predictions = model.forecast(split.horizon)
-    if not predictions["timestamp"].eq(split.test[split.time_column].reset_index(drop=True)).all():
-        raise FrameworkError("EXECUTION_FAILED", path="ml.horizon")
-    try:
-        score = math.fsum(
-            abs(float(value) - float(prediction))
-            for value, prediction in zip(actual, predictions["prediction"], strict=True)
-        ) / len(actual)
-        if not math.isfinite(score):
-            raise ValueError("finite_score_required")
-    except (ValueError, OverflowError) as cause:
-        raise FrameworkError("EXECUTION_FAILED", path="ml.evaluation.metric") from cause
+    score = _forecast_mae(actual, predictions, split.test[split.time_column])
     return ForecastAssessment(
         selected=selected,
         model=model,
@@ -130,18 +120,7 @@ def _assess_split(dataset, split, selected) -> ForecastAssessment:
             if dataset.source_version is not None
             else {},
         ),
-        predictions=DatasetRef(
-            id="test_predictions",
-            engine="pandas",
-            materialization="memory",
-            row_count=len(predictions),
-            columns=[
-                ColumnSpec(name="timestamp", dtype="timestamp", nullable=False),
-                ColumnSpec(name="prediction", dtype="float64", nullable=False),
-            ],
-            source_uri=dataset.source_uri,
-            source_version=dataset.source_version,
-        ).with_handle(predictions),
+        predictions=_prediction_reference(dataset, predictions, "test_predictions"),
         feature_signature=[ColumnSpec(name=split.time_column, dtype="timestamp", nullable=False)],
         test_score=score,
         metric="mae",
