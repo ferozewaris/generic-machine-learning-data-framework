@@ -120,7 +120,7 @@ def test_default_publish_does_not_clobber_a_destination_created_during_staging(t
 def test_failure_after_known_commit_preserves_committed_receipt(tmp_path, monkeypatch):
     from contextlib import contextmanager
 
-    from gmldf.data_io import local_publish
+    from gmldf.core import local_files as local_publish
 
     original = local_publish.TemporaryDirectory
 

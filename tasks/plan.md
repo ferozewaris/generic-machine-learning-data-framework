@@ -247,7 +247,7 @@ Further implementation follows the remaining dependencies. Publishing, provision
 - Scope: complete T005–T087 in dependency order (T080 optional), preserving T001–T004.
 - Baseline: clean `codex/library-core` at 16553d6; no applicable AGENTS.md found in repository or parent paths. Existing suite: 86 tests.
 - Checks: `.venv/bin/python -m pytest`, Ruff check/format, `build --no-isolation`, `git diff --check`. No type checker configured.
-- Current slice: T019 native assessment using verified T018 workers; T018 final phase acceptance remains open. T001–T017, T086 and T087 completed with acceptance evidence.
+- Current slice: T021 local model bundles following verified native assessment; durable T019 linkage and T018 full-data refit acceptance remain open. T001–T017, T086 and T087 completed with acceptance evidence.
 - Workflow: focused RED/GREEN → five-axis review/mutation check → fix → simplify only when useful → recheck → atomic local commit. No push, merge, deploy, or provisioning.
 - Pending: T018 onward as ordered above (T086/T087 already complete). No later capability is claimed implemented.
 - External evidence: real Kubernetes/AWS/Databricks/Snowflake/database/cloud-service checks need existing authorized environments; continue independent local work. Optional T080 needs user data and is not required for release.
@@ -358,3 +358,5 @@ Further implementation follows the remaining dependencies. Publishing, provision
 - T019 separate simplification: shared exact-target guard, aligned finite MAE scoring and prediction-reference creation remove duplicated validation/test code.208 affected AutoML tests, Ruff/format/build pass; independent review confirms unchanged error handling and source metadata. No other simplification justified.
 
 - T021 core payload prerequisite:2 missing-API RED tests preceded checksum-bound private serialized bytes and optional TrainingResult.pipeline metadata.33 core cases pass; score/duplicate-id guard mutations each produce expected regression failure and restored tests pass.589 full tests and Ruff/format/build pass; final independent review clean; no simplification justified. Bundle store/serializer and durable T019 linkage remain pending.
+
+- T021 shared-filesystem prerequisite: existing local_path, atomic publish and WriteFailure moved unchanged into core/local_files.py, with compatible data-io re-exports.131 affected data/workflow/execution/e2e tests and Ruff/format/build pass; independent AST review confirms identical function/class bodies, no dependency cycle or unresolved findings. Enables lifecycle reuse without importing data-io.
