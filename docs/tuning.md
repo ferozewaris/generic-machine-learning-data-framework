@@ -83,8 +83,9 @@ search. No finite completed candidate means no winner.
 MAE is minimized using validation targets alone. Equal scores retain configured
 trial order. An installed unlisted algorithm is never fitted, and a listed
 baseline may win. Test targets do not participate in selection. This result is
-not yet the assessed `TrainingResult`: train+validation refitting, untouched test
-assessment, durable artifacts and optional full-data refit remain later tasks.
+not yet the assessed `TrainingResult`: durable artifact identity and optional full-data refit remain later tasks.
+The native assessment primitive below now performs train+validation refitting and
+untouched test assessment.
 
 Search uses the shared [training budget and owned workers](training-limits.md).
 It probes worker support before dataset access, checks expiry before starting a
@@ -104,4 +105,26 @@ visible with their error and known split identity. Their native fit count is
 `None` when it cannot be established. Monitor callback failures are fatal;
 candidate-specific native execution/convergence failures may continue to the
 next listed configuration. These exceptions do not indicate a successfully
-assessed training result. Assessment/refit and CLI integration remain later tasks.
+assessed training result. Durable results, optional full-data refit and CLI
+integration remain later tasks.
+
+## Native selected-model assessment (T019 in progress)
+
+`gmldf.automl.assessment.assess_forecast(dataset, ml_spec, selection, context,
+budget=shared_budget)` accepts a completed compatible search, refits only its
+validation winner on train plus validation, and scores the resulting fixed
+pipeline against the untouched test window. It reuses the same bound budget and
+owned-worker enforcement as search. Partial/failed searches, stale domains, seeds,
+split/source identities and trial counts exceeding the current cap reject.
+Unversioned inputs do not gain a source snapshot guarantee.
+
+`ForecastAssessment` preserves the original candidate's validation score and
+trial fit count. Its separate fit count, actual fit row count/cutoff, input time
+signature, model state, test predictions and test MAE describe the assessment
+pipeline. Test-target changes cannot influence fitting, parameters or forecasts.
+This native result does not yet supply the durable artifact references required
+by `TrainingResult`; publishing and full-data refit remain unfinished.
+
+```sh
+.venv/bin/python -m pytest tests/contract/automl/test_refit_assessment.py tests/unit/automl/test_leakage.py -q
+```

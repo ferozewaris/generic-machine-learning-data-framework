@@ -814,6 +814,8 @@ python3 -m pytest tests/contract/automl/test_refit_assessment.py tests/unit/auto
 
 **Estimated scope:** Medium (3 files).
 
+**Partial evidence:**20 native assessment/leakage cases and585 full-suite tests pass without warnings; Ruff/format/build pass. Naive/ARIMA fit only train+validation, preserve original validation accounting, and test-target mutation changes only test MAE. Shared consumed-budget deadline/cancellation stop and reap actual assessment workers. Review found current-cap stale selection; RED regression fixed before data access; final independent review clean. Durable TrainingResult/artifact identity remains pending T021; task and full-result criterion stay unchecked.
+
 ### Checkpoint C07: After T017, T018, T019
 
 - [ ] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.

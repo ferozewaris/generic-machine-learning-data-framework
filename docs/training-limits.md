@@ -1,15 +1,15 @@
 # Local training budgets and workers
 
 T018 is in progress. These primitives are verified on CPython3.11.18/macOS arm64;
-search uses the worker/budget path; assessment/refit integration and CLI training
-remain pending.
+search and native test assessment use the worker/budget path; optional full-data
+refit and CLI training remain pending.
 
 `TrainingBudget(context, timeout_seconds)` captures a positive finite relative
 budget using a monotonic clock. An earlier `RunContext.deadline` shortens that
 budget. Callers reuse the same object across phases. `check()` raises
 `TrainingStopped` with reason `deadline` or `cancelled`; a cancellation callback
 must return a boolean. Callback failures become safe fatal execution errors.
-A supplied test clock can verify exact expiry without sleeping. Search validates
+A supplied test clock can verify exact expiry without sleeping. Search and assessment validate
 that a supplied budget belongs to the same context object and was created with a
 relative allowance no greater than its configured timeout. Incompatible reuse
 rejects; checking the binding preserves consumed time.
@@ -47,7 +47,8 @@ caller's OS permissions. Parent crash recovery remains later work.
 Executed tests cover real blocked workers, callback cancellation, exact controlled
 expiry, SIGTERM resistance, descendants surviving leader exit, safe native
 failures/output suppression, cleanup, unsupported modes, and actual fitted ARIMA
-state transferred back and used for forecasting.
+state transferred back and used for forecasting. Assessment tests also stop and
+reap a real running worker after search has consumed part of the same budget.
 
 ```sh
 .venv/bin/python -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test_worker_stop.py -q
