@@ -1,0 +1,50 @@
+# Local training budgets and workers
+
+T018 is in progress. These primitives are verified on CPython3.11.18/macOS arm64;
+search integration, assessment/refit integration and CLI training remain pending.
+
+`TrainingBudget(context, timeout_seconds)` captures a positive finite relative
+budget using a monotonic clock. An earlier `RunContext.deadline` shortens that
+budget. Callers reuse the same object across phases. `check()` raises
+`TrainingStopped` with reason `deadline` or `cancelled`; a cancellation callback
+must return a boolean. Callback failures become safe fatal execution errors.
+A supplied test clock can verify exact expiry without sleeping.
+
+`require_worker_support(budget)` probes an isolated interpreter's worker import
+and process availability before business data access. The current mode requires
+POSIX process groups and an ordinary Python interpreter. Unsupported modes fail
+with `CAPABILITY_UNSUPPORTED`; other host profiles remain unverified.
+
+`run_in_worker(function, *args, budget=budget, **kwargs)` is an internal executor
+for library-owned candidate/assessment/refit code. It uses the caller's installed
+interpreter with `-I`, starts a new session, and polls budget/cancellation while
+waiting. Native stdout/stderr are discarded. The same budget includes worker
+startup and IPC processing; success is checked again after result loading.
+
+Stop handling sends SIGTERM to the owned process group, allows a short grace,
+then sends SIGKILL to surviving members. It confirms group disappearance and
+reaps the leader before reporting a stopped worker. Descendants are cleaned even
+when the leader exits normally or abruptly. Failure to confirm group termination
+raises a resource error and does not report confirmed cancellation. Supported
+jobs stay in their assigned process group; providers that detach work need a
+separately verified termination contract.
+
+The implementation follows the standard-library [subprocess API](https://docs.python.org/3.11/library/subprocess.html).
+Process creation and OS scheduling can delay observing expiry; cleanup has a
+bounded grace/kill wait. The library cannot promise a real-time return precisely
+at the configured instant.
+
+IPC uses an exclusive temporary directory with mode0700 and files with mode0600,
+removed on handled completion/failure/stop. Pickle carries only private
+library-created jobs/results, including the opaque fitted native handle. Public
+model loading and its trust controls remain T022. Worker code runs with the
+caller's OS permissions. Parent crash recovery remains later work.
+
+Executed tests cover real blocked workers, callback cancellation, exact controlled
+expiry, SIGTERM resistance, descendants surviving leader exit, safe native
+failures/output suppression, cleanup, unsupported modes, and actual fitted ARIMA
+state transferred back and used for forecasting.
+
+```sh
+.venv/bin/python -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test_worker_stop.py -q
+```

@@ -1,6 +1,6 @@
 # Implementation Plan: Generic Data and Machine Learning Library
 
-Updated: 2026-11-05
+Updated: 2026-11-06
 Status: implementation in progress; completed tasks and evidence are recorded in the backlog.
 Task status source: [todo.md](todo.md).
 
@@ -346,3 +346,5 @@ Further implementation follows the remaining dependencies. Publishing, provision
 - T017 complete:15 nativesearch/9selection cases,517 full tests; Ruff/format/build pass. Final equal-MAE integration coversbothconfiguredorders. Sharedsplitdigestfix +furtherreview clean; no simplification justified.19 required taskscomplete,67requiredremain plusoptionalT080. NextT018 reusable budget/ownedworkerstop, thenT019assessment; no hardtimeout/fulltraining/releasecompletionclaim.
 
 - T018 budget primitive slice:16 controlledclock/callback/limitcases,533 full tests; Ruff/format/build pass. MissingmoduleRED preceded monotonic sharedbudget; oversizedinttimeout reviewRED fixed guardedfloatconversion. Exact-expiryconditionmutation caught2failures, restored/rechecked. Independent finalreviewclean; no simplification justified. T018 remainsunchecked untilownedworker/process-stop/searchintegration andassessment/refit reuse are verified.
+
+- T018 ownedworker slice in progress:15 actualprocess cases/16budgetcases pass. MissingworkerAPI9RED preceded isolatedinterpreter/privateIPC/processgroups; childexitguardmutation caught1failure and restored/rechecked. Review found leader-only cleanup left SIGTERM-ignoring descendants alive;3 real RED cases (deadline/normal/abruptleaderexit) reproduced/fixed via fullgroup TERM/KILL confirmation. NativeARIMAhandletransfer,700/600privacy, safeerrors/outputsuppression,unserializablejobrejection,callback-failurecleanup verified. Final548 full tests, Ruff/format/build pass; independent finalreviewclean, no simplification justified. Search/assessment/refit integration remainsunchecked.
