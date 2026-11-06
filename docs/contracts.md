@@ -32,3 +32,13 @@ Use `public_error(exception)` for reports and events. Unknown external exception
 The atomic local publisher reports committed row counts only when publication is known. `WriteFailure.receipt` preserves per-output commit state, including a known commit followed by finalization failure. It does not retry uncertain writes or advertise crash durability.
 
 `CandidateRecord` additionally carries an optional defaults version and seed, nonnegative fit count/duration and SHA-256 split identity. `None` means accounting is unknown; zero fits is explicit. These fields report initiated fits separately from later selected-model/refit operations. A split identity binds declared partition metadata and source provenance when available; it is not a snapshot guarantee for unversioned inputs.
+
+`PipelinePayload` records task, serializer format, selected trial id, exact dependency
+versions, explicit preprocessing order (empty means identity), and a content checksum.
+`with_content(bytes)` checks SHA-256 and binds immutable serialized pipeline bytes
+privately; JSON and representations omit them. JSON restoration requires a store
+to supply and verify the bytes again. Optional `TrainingResult.pipeline` preserves
+older metadata-only results; when present its selected id must identify exactly one
+successful candidate with the reported validation score. It does not establish
+artifact trust or implement deserialization. The forthcoming store must reject
+metadata-only results without an actual bound pipeline.

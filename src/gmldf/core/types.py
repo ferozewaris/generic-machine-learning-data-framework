@@ -1,5 +1,6 @@
 """Versioned metadata contracts, independent of compute and model backends."""
 
+import hashlib
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Annotated, Literal
@@ -125,6 +126,29 @@ class Assessment(Manifest):
     test_score: float | None = None
 
 
+class PipelinePayload(Manifest):
+    task: Literal["classification", "regression", "forecasting", "clustering"]
+    format: Text
+    selected_trial_id: Name
+    dependencies: Annotated[dict[Text, Text], Field(min_length=1)]
+    preprocessing: list[Text]
+    checksum: Checksum
+    _content: bytes | None = PrivateAttr(default=None)
+
+    @property
+    def content(self) -> bytes | None:
+        return self._content
+
+    def with_content(self, content: bytes) -> "PipelinePayload":
+        if not isinstance(content, bytes):
+            raise TypeError("pipeline_bytes_required")
+        if "sha256:" + hashlib.sha256(content).hexdigest() != self.checksum:
+            raise ValueError("pipeline_content_checksum_mismatch")
+        bound = self.model_copy()
+        bound._content = content
+        return bound
+
+
 class TrainingResult(Manifest):
     schema_version: SchemaVersion = 1
     evaluated_model: ArtifactRef
@@ -137,6 +161,7 @@ class TrainingResult(Manifest):
     evaluated_fit: FitData
     refit_fit: FitData | None = None
     predictions: DatasetRef
+    pipeline: PipelinePayload | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def model_evidence(self):
@@ -149,6 +174,18 @@ class TrainingResult(Manifest):
         expected = self.refit_model if self.refit_model is not None else self.evaluated_model
         if self.model != expected:
             raise ValueError("returned_model_mismatch")
+        if self.pipeline is not None:
+            selected = [
+                record
+                for record in self.candidates
+                if record.trial_id == self.pipeline.selected_trial_id
+            ]
+            if (
+                len(selected) != 1
+                or selected[0].status != "succeeded"
+                or selected[0].validation_score != self.assessment.validation_score
+            ):
+                raise ValueError("selected_pipeline_trial_mismatch")
         return self
 
 

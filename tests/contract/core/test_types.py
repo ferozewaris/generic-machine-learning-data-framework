@@ -271,3 +271,90 @@ def test_candidate_accounting_rejects_invalid_metadata(field, value):
             parameters={},
             **{field: value},
         )
+
+
+def test_pipeline_payload_binds_exact_bytes_without_serializing_content():
+    import hashlib
+
+    from gmldf.core.types import PipelinePayload
+
+    content = b"synthetic-fitted-pipeline"
+    checksum = "sha256:" + hashlib.sha256(content).hexdigest()
+    metadata = PipelinePayload(
+        task="forecasting",
+        format="naive-json-v1",
+        selected_trial_id="trial-1",
+        dependencies={"pandas": "3.1.1"},
+        preprocessing=[],
+        checksum=checksum,
+    )
+    payload = metadata.with_content(content)
+    assert metadata.content is None
+    assert payload.content == content
+    assert payload.checksum == checksum
+    serialized = payload.model_dump_json()
+    assert "synthetic-fitted-pipeline" not in serialized
+    assert "content" not in serialized
+    restored = PipelinePayload.model_validate_json(serialized)
+    assert restored.content is None
+    assert restored.model_dump() == metadata.model_dump()
+    with pytest.raises(ValueError, match="pipeline_content_checksum_mismatch"):
+        metadata.with_content(b"wrong")
+    with pytest.raises(TypeError, match="pipeline_bytes_required"):
+        metadata.with_content(bytearray(content))
+
+
+def test_training_pipeline_metadata_identifies_the_selected_successful_trial():
+    import hashlib
+
+    from gmldf.core.types import PipelinePayload, TrainingResult
+
+    pipeline = PipelinePayload(
+        task="forecasting",
+        format="naive-json-v1",
+        selected_trial_id="trial-1",
+        dependencies={"pandas": "3.1.1"},
+        preprocessing=[],
+        checksum="sha256:" + hashlib.sha256(b"pipeline").hexdigest(),
+    ).with_content(b"pipeline")
+    values = TrainingResult.model_validate_json(
+        json.dumps(training_values(), default=lambda item: item.model_dump(mode="json"))
+    ).model_dump()
+    result = TrainingResult.model_validate({**values, "pipeline": pipeline})
+    assert result.pipeline.content == b"pipeline"
+    restored = TrainingResult.model_validate_json(result.model_dump_json())
+    assert restored.pipeline.content is None
+    assert restored.pipeline.model_dump() == pipeline.model_dump()
+    for changes in [{"selected_trial_id": "unknown"}, {"selected_trial_id": "trial-2"}]:
+        with pytest.raises(ValidationError):
+            TrainingResult.model_validate(
+                {**values, "pipeline": pipeline.model_copy(update=changes)}
+            )
+    values["candidates"][0].update(status="failed", error={"code": "EXECUTION_FAILED"})
+    with pytest.raises(ValidationError):
+        TrainingResult.model_validate({**values, "pipeline": pipeline})
+
+
+@pytest.mark.parametrize("change", ["score", "duplicate"])
+def test_pipeline_trial_identity_requires_unique_matching_validation_evidence(change):
+    import hashlib
+
+    from gmldf.core.types import PipelinePayload, TrainingResult
+
+    values = TrainingResult.model_validate_json(
+        json.dumps(training_values(), default=lambda item: item.model_dump(mode="json"))
+    ).model_dump()
+    values["pipeline"] = PipelinePayload(
+        task="forecasting",
+        format="naive-json-v1",
+        selected_trial_id="trial-1",
+        dependencies={"pandas": "3.1.1"},
+        preprocessing=[],
+        checksum="sha256:" + hashlib.sha256(b"pipeline").hexdigest(),
+    )
+    if change == "score":
+        values["assessment"]["validation_score"] = 0.4
+    else:
+        values["candidates"].append(dict(values["candidates"][0]))
+    with pytest.raises(ValidationError, match="selected_pipeline_trial_mismatch"):
+        TrainingResult.model_validate(values)
