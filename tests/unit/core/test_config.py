@@ -320,3 +320,31 @@ def test_yaml_failures_are_safe_in_python_tracebacks_and_logs(tmp_path, text):
     logger.error("Invalid config", exc_info=(type(error), error, error.__traceback__))
     assert "examplepassword123" not in output.getvalue().casefold()
     assert "yaml.constructor" not in output.getvalue()
+
+
+def test_named_ml_input_is_explicit_and_resolves_to_a_source_or_step(config):
+    config.update(kind="infer", model={"uri": "file:///models/fitted.zip"}, input_dataset="raw")
+    assert validate_config(config).input_dataset == "raw"
+    config["steps"] = [
+        {"id": "prepared", "operation": "select", "inputs": ["raw"], "params": {"columns": ["x"]}}
+    ]
+    config["input_dataset"] = "prepared"
+    assert validate_config(config).input_dataset == "prepared"
+
+
+@pytest.mark.parametrize(
+    "kind,expected", [("data", "not_allowed_for_kind"), ("infer", "unknown_dataset")]
+)
+def test_named_ml_input_cannot_be_ignored_or_reference_a_missing_dataset(config, kind, expected):
+    config.update(kind=kind, input_dataset="missing")
+    if kind == "infer":
+        config["model"] = {"uri": "file:///models/fitted.zip"}
+    with pytest.raises(ConfigError) as caught:
+        validate_config(config)
+    assert caught.value.path == "input_dataset"
+    assert caught.value.reason == expected
+
+
+def test_offline_schema_does_not_silently_choose_an_ml_input(config):
+    config.update(kind="infer", model={"uri": "file:///models/fitted.zip"})
+    assert validate_config(config).input_dataset is None

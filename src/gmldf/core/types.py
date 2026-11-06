@@ -307,6 +307,7 @@ class RunResult(Manifest):
     stages: list[StageRecord] = Field(default_factory=list)
     trials: list[CandidateRecord] = Field(default_factory=list)
     artifacts: list[ArtifactRef] = Field(default_factory=list)
+    training: TrainingResult | None = Field(default=None, exclude_if=lambda value: value is None)
     writes: list[WriteReceipt] = Field(default_factory=list)
     errors: list[ErrorInfo] = Field(default_factory=list)
 
@@ -323,6 +324,15 @@ class RunResult(Manifest):
             raise ValueError("nonterminal_metadata_conflict")
         if self.status == "running" and self.started_at is None:
             raise ValueError("run_start_required")
+        if self.training is not None:
+            references = [self.training.evaluated_model, self.training.refit_model]
+            if any(
+                reference is not None and reference not in self.artifacts
+                for reference in references
+            ):
+                raise ValueError("training_artifact_required")
+            if self.trials != self.training.candidates:
+                raise ValueError("training_trial_evidence_mismatch")
         if (self.status == "failed") != bool(self.errors):
             raise ValueError("run_error_mismatch")
         if self.status == "succeeded" and (

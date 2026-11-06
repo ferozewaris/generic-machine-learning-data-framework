@@ -88,3 +88,10 @@ See the [implementation decisions](decisions/library-contract.md) and [compatibi
 These declarations validate intent; task providers must additionally validate labels/probabilities, averaging, zero-denominator behavior and assessment protocols before calculating a metric. Metric names do not establish an implemented model or evaluation protocol. An omitted `greater_is_better` remains unspecified in config; execution uses the declared metric direction. No metric is selected on the user's behalf.
 
 Provider compatibility is a separate offline preflight step (`gmldf.core.capabilities.preflight`): a candidate must match the exact task, training engine, algorithm id and current-host profile declaration. Missing or incompatible candidates reject at `ml.algorithms.INDEX.name`; an unavailable transfer route rejects at `ml.input_transfer`. Processing datasets retain the selected engine; explicitly transferred training and its prediction outputs use the target engine. An algorithm id is never treated as an alias for another backend variant. Available packages and unlisted baselines do not expand the configured candidate list.
+
+Train/infer workflow coordination uses top-level `input_dataset` to name a source
+or processing-step result. It is never selected from graph/list order. Offline
+validation accepts omission as `None` for existing configuration tooling, but the
+training workflow provider will require an explicit name before reading data.
+Unknown names and a nonempty value on a data-only workflow reject offline. This
+field is a T020 prerequisite; full training coordination remains in progress.

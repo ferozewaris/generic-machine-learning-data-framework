@@ -406,3 +406,55 @@ def test_published_model_reference_cannot_change_kind_or_producing_run():
     ]:
         with pytest.raises(ValueError, match="published_model_identity_required"):
             result.with_model_reference(artifact("published").model_copy(update=change))
+
+
+@pytest.mark.parametrize("refit", [False, True])
+def test_run_result_exposes_selected_training_result_with_bound_evidence(refit):
+    from datetime import datetime, timezone
+
+    from gmldf.core.types import RunIdentity, RunResult, TrainingResult
+
+    values = training_values()
+    if refit:
+        values.update(
+            model=artifact("refit"),
+            refit_model=artifact("refit"),
+            refit_fit={"dataset_ids": ["all"], "row_count": 140},
+        )
+    training = TrainingResult.model_validate_json(
+        json.dumps(values, default=lambda value: value.model_dump(mode="json"))
+    )
+    training = training.model_copy(
+        update={"predictions": training.predictions.with_handle(object())}
+    )
+    identity = RunIdentity(
+        run_id="train-1",
+        attempt_id="attempt",
+        config_digest="sha256:" + "b" * 64,
+        code_version="test",
+        environment={"python": "3.11"},
+    )
+    artifacts = [training.evaluated_model] + ([training.refit_model] if refit else [])
+    result = RunResult(
+        identity=identity,
+        status="running",
+        started_at=datetime.now(timezone.utc),
+        training=training,
+        trials=training.candidates,
+        artifacts=artifacts,
+    )
+    restored = RunResult.model_validate_json(result.model_dump_json())
+    assert restored.training.model == training.model
+    assert restored.training.assessment.model == training.evaluated_model
+    assert restored.training.predictions.handle is None
+    assert restored.training.refit_model == training.refit_model
+    assert restored.trials == restored.training.candidates
+    for change, reason in (
+        ({"artifacts": []}, "training_artifact_required"),
+        ({"trials": []}, "training_trial_evidence_mismatch"),
+    ):
+        with pytest.raises(ValidationError, match=reason):
+            RunResult.model_validate({**result.model_dump(), **change})
+    metadata_only = RunResult(identity=identity, status="pending")
+    assert metadata_only.training is None
+    assert "training" not in metadata_only.model_dump()

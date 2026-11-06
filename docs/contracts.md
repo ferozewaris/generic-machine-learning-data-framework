@@ -68,3 +68,10 @@ Optional full-data refit records `TrainingResult.refit_fit_count` and
 The returned `model` selects `refit_model` when requested; `assessment` and
 `predictions` continue to describe the evaluated artifact and its untouched test
 window. See [refit semantics](refit.md).
+
+`RunResult.training` optionally carries the full core `TrainingResult`, including
+its selected model and separate evaluated/refit identities. Associated immutable
+model references must also appear in `artifacts`, and `trials` must equal the
+training candidate evidence. Dataset handles and pipeline bytes remain private
+and absent from JSON. Runs without training omit this field from serialized
+output, preserving the data-only result shape.

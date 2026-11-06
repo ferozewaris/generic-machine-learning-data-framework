@@ -243,6 +243,7 @@ class WorkflowSpec(Spec):
     connections: dict[Name, ConnectionSpec] = Field(default_factory=dict)
     ml: MLSpec | None = None
     model: ModelSpec | None = None
+    input_dataset: Name | None = None
 
 
 def _validate_references(workflow: WorkflowSpec) -> None:
@@ -252,6 +253,11 @@ def _validate_references(workflow: WorkflowSpec) -> None:
             if item.id in ids:
                 raise ConfigError(f"{collection}.{index}.id", "duplicate_id")
             ids.add(item.id)
+    if workflow.input_dataset is not None:
+        if workflow.kind == "data":
+            raise ConfigError("input_dataset", "not_allowed_for_kind")
+        if workflow.input_dataset not in ids:
+            raise ConfigError("input_dataset", "unknown_dataset")
     for index, step in enumerate(workflow.steps):
         for offset, name in enumerate(step.inputs):
             if name not in ids:
