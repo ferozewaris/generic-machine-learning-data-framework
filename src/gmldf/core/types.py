@@ -246,6 +246,7 @@ class RunEvent(Manifest):
 class RunContext(Manifest):
     identity: RunIdentity
     artifact_root: SafeURI
+    trusted_artifact_roots: list[SafeURI] = Field(default_factory=list)
     deadline: UTCTime | None = None
     allowed_capabilities: list[Name] = Field(default_factory=list)
     credential_resolver: Callable[[str], str] | None = Field(default=None, exclude=True, repr=False)

@@ -56,3 +56,9 @@ the evaluated model and report. Native prediction/pipeline bindings remain priva
 and attached. The provider owns publication integrity; this method does not grant
 artifact trust. `assessment_fit_count` and `assessment_duration_seconds` record
 the selected train-plus-validation refit separately from search-trial accounting.
+
+`RunContext.trusted_artifact_roots` is an explicit allowlist of approved model
+source roots, separate from the output artifact root. It defaults to empty and
+survives JSON restoration as policy metadata. It does not imply pickle permission
+or convert an integrity checksum into proof of trust. The local verified-byte
+reader additionally requires its load capability and secure descriptor traversal.

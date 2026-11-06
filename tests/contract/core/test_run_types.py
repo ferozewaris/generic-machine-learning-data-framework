@@ -193,3 +193,25 @@ def test_artifact_saver_is_process_local_and_absent_after_json_restoration():
     assert "artifact_saver" not in context.model_dump_json()
     assert "artifact_saver" not in repr(context)
     assert RunContext.model_validate_json(context.model_dump_json()).artifact_saver is None
+
+
+def test_model_source_trust_is_explicit_and_separate_from_output_root():
+    context = RunContext(identity=identity(), artifact_root="file:///tmp/output")
+    assert context.trusted_artifact_roots == []
+    trusted = RunContext(
+        identity=identity(),
+        artifact_root="file:///tmp/output",
+        trusted_artifact_roots=["file:///tmp/approved-models"],
+    )
+    restored = RunContext.model_validate_json(trusted.model_dump_json())
+    assert restored.artifact_root == "file:///tmp/output"
+    assert restored.trusted_artifact_roots == ["file:///tmp/approved-models"]
+
+
+def test_artifact_trust_roots_cannot_embed_credentials():
+    with pytest.raises(ValidationError):
+        RunContext(
+            identity=identity(),
+            artifact_root="file:///tmp/output",
+            trusted_artifact_roots=["https://user:PRIVATE@host/models"],
+        )
