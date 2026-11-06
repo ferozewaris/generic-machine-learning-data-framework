@@ -758,8 +758,8 @@ python3 -m pytest tests/unit/automl/test_search.py tests/unit/automl/test_select
 **Acceptance criteria:**
 
 - [ ] Expiry prevents new fits and supported workers stop on cancellation/deadline, including refit/test stages.
-- [ ] Controlled-clock tests distinguish candidate failures from fatal policy/auth/shared-data failures.
-- [ ] Unsupported enforcement modes fail preflight instead of promising a timeout they cannot enforce.
+- [x] Controlled-clock tests distinguish candidate failures from fatal policy/auth/shared-data failures.
+- [x] Unsupported enforcement modes fail preflight instead of promising a timeout they cannot enforce.
 
 **Verification:**
 
@@ -767,7 +767,7 @@ python3 -m pytest tests/unit/automl/test_search.py tests/unit/automl/test_select
 python3 -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test_worker_stop.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T017
 
@@ -779,6 +779,8 @@ python3 -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test
 - `tests/integration/automl/test_worker_stop.py`
 
 **Estimated scope:** Medium (4 files).
+
+**Partial evidence:**33 controlled/search-limit cases and15 real-process tests/565 full tests, Ruff/format/build pass. Exact expiry, context binding, consumed budgets, fatal error classification, process-group cleanup and interrupted-trial evidence verified. Independent final review clean. Actual assessment/refit phase reuse is pending T019/T085; the first criterion and task remain unchecked.
 
 <a id="t019"></a>
 

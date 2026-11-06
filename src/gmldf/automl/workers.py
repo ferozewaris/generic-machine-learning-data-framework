@@ -48,11 +48,19 @@ class TrainingBudget:
             ) from cause
         if not math.isfinite(duration) or duration <= 0:
             raise ConfigError("ml.tuning.timeout_seconds", "positive_finite_number_required")
+        self._context = context
+        self._timeout_seconds = duration
         self._clock = clock
         self._cancelled = context.cancelled
         if context.deadline is not None:
             duration = min(duration, (context.deadline - utc_now()).total_seconds())
         self._expires = clock() + max(0.0, duration)
+
+    def require_binding(self, context: RunContext, timeout_seconds: float) -> None:
+        if context is not self._context:
+            raise ConfigError("ml.tuning", "budget_context_mismatch")
+        if self._timeout_seconds > timeout_seconds:
+            raise ConfigError("ml.tuning.timeout_seconds", "budget_exceeds_configured_timeout")
 
     def remaining(self) -> float:
         return max(0.0, self._expires - self._clock())

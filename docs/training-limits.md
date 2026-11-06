@@ -1,14 +1,18 @@
 # Local training budgets and workers
 
 T018 is in progress. These primitives are verified on CPython3.11.18/macOS arm64;
-search integration, assessment/refit integration and CLI training remain pending.
+search uses the worker/budget path; assessment/refit integration and CLI training
+remain pending.
 
 `TrainingBudget(context, timeout_seconds)` captures a positive finite relative
 budget using a monotonic clock. An earlier `RunContext.deadline` shortens that
 budget. Callers reuse the same object across phases. `check()` raises
 `TrainingStopped` with reason `deadline` or `cancelled`; a cancellation callback
 must return a boolean. Callback failures become safe fatal execution errors.
-A supplied test clock can verify exact expiry without sleeping.
+A supplied test clock can verify exact expiry without sleeping. Search validates
+that a supplied budget belongs to the same context object and was created with a
+relative allowance no greater than its configured timeout. Incompatible reuse
+rejects; checking the binding preserves consumed time.
 
 `require_worker_support(budget)` probes an isolated interpreter's worker import
 and process availability before business data access. The current mode requires

@@ -72,9 +72,9 @@ A later listed algorithm may not run if an earlier domain consumes the cap.
 
 The internal `SearchResult` contains all initiated `CandidateRecord`s, exact
 `resolved_search` records, a winning `ForecastEvaluation` or `None`, and a
-`stop_reason` (`exhausted`, `trial_limit`, `deadline`). Only the current winning
+`stop_reason` (`exhausted` or `trial_limit` on normal return). Only the current winning
 native model is retained; losing native models are not accumulated. Every initiated
-trial records resolved parameters/defaults version, seed, fit count, duration and
+trial records resolved parameters/defaults version, seed, known fit count, duration and
 known split identity, including failed trials. Unknown input source versions are
 not invented. Candidate-specific execution/convergence failures remain visible;
 policy, authentication, capability, configuration and shared-data errors terminate
@@ -86,8 +86,22 @@ baseline may win. Test targets do not participate in selection. This result is
 not yet the assessed `TrainingResult`: train+validation refitting, untouched test
 assessment, durable artifacts and optional full-data refit remain later tasks.
 
-The current internal search checks elapsed time between fits and stops starting
-new configurations at expiry. It cannot yet terminate a running native fit; do
-not treat this as an enforceable whole-run timeout. T018 adds library-owned workers
-before this path is exposed through training workflows. Cancellation/context
-absolute deadlines are also still pending that task.
+Search uses the shared [training budget and owned workers](training-limits.md).
+It probes worker support before dataset access, checks expiry before starting a
+configuration, and terminates supported running workers on deadline/cancellation.
+A caller may pass the existing `TrainingBudget` so later phases consume the same
+remaining deadline. A supplied budget must originate from the same `RunContext`
+object and have an initial relative allowance no longer than the ML config;
+incompatible bindings reject before worker/data access. Consumed time is preserved.
+Host credential/event/cancellation callbacks stay in the
+parent process; the parent monitors cancellation.
+
+`SearchStopped` carries a partial `result` with stop reason `deadline` or
+`cancelled`; `SearchFailed` carries a partial result with reason `failed` and the
+original safe error. Completed trial evidence and any completed validation winner
+remain available in those results. Interrupted configurations remain counted and
+visible with their error and known split identity. Their native fit count is
+`None` when it cannot be established. Monitor callback failures are fatal;
+candidate-specific native execution/convergence failures may continue to the
+next listed configuration. These exceptions do not indicate a successfully
+assessed training result. Assessment/refit and CLI integration remain later tasks.
