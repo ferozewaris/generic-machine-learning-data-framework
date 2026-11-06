@@ -2,10 +2,10 @@
 
 import hashlib
 import pickle
-import platform
 
 from gmldf.automl.candidates.arima import ArimaModel
 from gmldf.automl.candidates.naive import NaiveModel
+from gmldf.automl.candidates.profiles import runtime_dependencies
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import CandidateRecord, PipelinePayload
 
@@ -27,7 +27,7 @@ def serialize_pipeline(
         task="forecasting",
         format=format,
         selected_trial_id=selected.trial_id,
-        dependencies={**dependencies, "python": platform.python_version()},
+        dependencies={**dependencies, **runtime_dependencies()},
         preprocessing=[],
         checksum="sha256:" + hashlib.sha256(content).hexdigest(),
     ).with_content(content)

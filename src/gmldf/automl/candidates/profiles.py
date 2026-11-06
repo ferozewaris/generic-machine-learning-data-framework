@@ -1,5 +1,8 @@
 """Verified native forecasting dependency profiles, without orchestration imports."""
 
+import platform
+from importlib.metadata import version
+
 from gmldf.core.capabilities import Capability
 
 NAIVE_LAST = Capability(
@@ -42,3 +45,10 @@ ARIMA = Capability(
         "typing-extensions": "4.16.0",
     },
 )
+
+
+def runtime_dependencies() -> dict[str, str]:
+    return {
+        **{package: version(package) for package in ("gmldf", "pydantic", "pydantic-core")},
+        "python": platform.python_version(),
+    }
