@@ -14,3 +14,12 @@ Recorded 2026-11-05 for T001. Product scope remains the [confirmed intent](../in
 Remaining technical choices include backend/driver versions, provider parameter schemas, default tuning ranges, and tested external host profiles. Do not mark any of those verified from core validation tests.
 
 Sources: [Pydantic strict mode](https://docs.pydantic.dev/latest/concepts/strict_mode/), [Pydantic model configuration](https://docs.pydantic.dev/latest/api/config/), [PyYAML safe loading](https://pyyaml.org/wiki/PyYAMLDocumentation), and [standard Python package metadata](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/).
+
+T019/T021 implementation decision: `RunContext.artifact_saver` injects the agreed
+model-lifecycle save provider without adding a storage import to AutoML. An
+assessed pipeline is serialized and evidence-bound inside its owned worker, then
+verified before publication. Core model-reference rebinding preserves original
+assessment attribution and private native bindings. Publication precedes optional
+full-data refit so later failures can retain a completed evaluated artifact. The
+callback does not select algorithms, provision infrastructure or establish load
+trust; trusted native loading remains T022.

@@ -4,11 +4,12 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from gmldf.automl.assessment import assess_forecast
+from gmldf.automl.assessment import assess_forecast, publish_assessment
 from gmldf.automl.search import search_forecasts
 from gmldf.automl.workers import TrainingBudget
 from gmldf.core.config import MLSpec
-from gmldf.core.types import ColumnSpec, DatasetRef, RunContext, RunIdentity
+from gmldf.core.types import ColumnSpec, DatasetRef, RunContext, RunIdentity, TrainingResult
+from gmldf.model_lifecycle.local import save
 
 
 def inputs(tmp_path, algorithm):
@@ -53,7 +54,8 @@ def inputs(tmp_path, algorithm):
             environment={"python": "3.11"},
         ),
         artifact_root=tmp_path.as_uri(),
-        allowed_capabilities=["pandas_naive_last", "pandas_arima"],
+        allowed_capabilities=["pandas_naive_last", "pandas_arima", "local_model_bundle_save"],
+        artifact_saver=lambda result, context: save(result, context),
     )
     budget = TrainingBudget(context, spec.tuning.timeout_seconds)
     selection = search_forecasts(dataset, spec, context, budget=budget)
@@ -119,3 +121,77 @@ def test_test_target_mutation_changes_assessment_only(tmp_path, algorithm):
     pd.testing.assert_frame_equal(second.predictions.handle, first.predictions.handle)
     assert second.model.model_dump_json() == first.model.model_dump_json()
     assert second.test_score != first.test_score
+
+
+@pytest.mark.parametrize("algorithm", ["naive.last", "statsmodels.arima"])
+def test_published_training_result_identifies_exact_assessed_pipeline(tmp_path, algorithm):
+    import json
+    import pickle
+    from urllib.parse import unquote, urlsplit
+    from zipfile import ZipFile
+
+    from gmldf.automl.candidates.naive import NaiveModel
+
+    dataset, spec, context, budget, selection = inputs(tmp_path, algorithm)
+    assessed = assess_forecast(dataset, spec, selection, context, budget=budget)
+    result = publish_assessment(assessed, selection, context, budget=budget)
+    assert isinstance(result, TrainingResult)
+    assert result.model == result.evaluated_model == result.assessment.model
+    assert result.model.uri.startswith(tmp_path.as_uri())
+    assert result.refit_model is None
+    assert result.assessment.validation_score == selection.winner.record.validation_score
+    assert result.assessment.test_score == assessed.test_score
+    assert result.assessment_fit_count == 1
+    assert result.assessment_duration_seconds >= 0
+    assert result.candidates == list(selection.candidates)
+    assert result.resolved_search == list(selection.resolved_search)
+    assert result.evaluated_fit == assessed.fit
+    assert result.feature_signature == assessed.feature_signature
+    pd.testing.assert_frame_equal(result.predictions.handle, assessed.predictions.handle)
+    path = Path(unquote(urlsplit(result.model.uri).path))
+    with ZipFile(path) as bundle:
+        content = bundle.read("pipeline.bin")
+        manifest = json.loads(bundle.read("manifest.json"))
+    assert result.pipeline.content == content
+    assert result.pipeline.task == "forecasting"
+    assert result.pipeline.selected_trial_id == selection.winner.record.trial_id
+    assert result.pipeline.preprocessing == []
+    assert manifest["training_result"]["pipeline"] == result.pipeline.model_dump(mode="json")
+    if algorithm == "naive.last":
+        assert result.pipeline.format == "gmldf.naive.last.json.v1"
+        restored = NaiveModel.model_validate_json(content)
+    else:
+        assert result.pipeline.format == "gmldf.statsmodels.arima.pickle.v1"
+        restored = pickle.loads(content)
+        assert restored.results.nobs == 703
+    assert restored.cutoff == result.evaluated_fit.cutoff
+    pd.testing.assert_frame_equal(restored.forecast(28), result.predictions.handle)
+    metadata_only = TrainingResult.model_validate_json(result.model_dump_json())
+    assert metadata_only.model == result.model
+    assert metadata_only.pipeline.content is None
+    assert metadata_only.predictions.handle is None
+
+
+@pytest.mark.parametrize("change", ["model", "predictions", "joint", "score", "fit"])
+def test_assessed_model_and_predictions_cannot_drift_before_publication(tmp_path, change):
+    from dataclasses import replace
+
+    from gmldf.core.errors import FrameworkError
+
+    dataset, spec, context, budget, selection = inputs(tmp_path, "naive.last")
+    assessed = assess_forecast(dataset, spec, selection, context, budget=budget)
+    if change in {"model", "joint"}:
+        assessed = replace(
+            assessed, model=assessed.model.model_copy(update={"value": assessed.model.value + 10.0})
+        )
+    if change in {"predictions", "joint"}:
+        assessed.predictions.handle["prediction"] += 10.0
+    elif change == "score":
+        assessed = replace(assessed, test_score=assessed.test_score + 10.0)
+    elif change == "fit":
+        assessed = replace(assessed, fit=assessed.fit.model_copy(update={"row_count": 704}))
+    with pytest.raises(FrameworkError) as caught:
+        publish_assessment(assessed, selection, context, budget=budget)
+    assert caught.value.error.code == "DATA_INVALID"
+    assert caught.value.error.path == "ml.assessment"
+    assert list(tmp_path.iterdir()) == []

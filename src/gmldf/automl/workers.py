@@ -15,7 +15,7 @@ from typing import Literal
 
 from gmldf.core.config import ConfigError
 from gmldf.core.errors import FrameworkError
-from gmldf.core.types import RunContext
+from gmldf.core.types import RunContext, TrainingResult
 
 
 class TrainingStopped(FrameworkError):
@@ -23,10 +23,17 @@ class TrainingStopped(FrameworkError):
         self.reason = reason
         self.worker_pid: int | None = None
         self.worker_exitcode: int | None = None
+        self.evaluated_result: TrainingResult | None = None
         super().__init__(
             "RESOURCE_LIMIT",
             path="ml.tuning.timeout_seconds" if reason == "deadline" else "ml.cancellation",
         )
+
+
+class TrainingFailed(FrameworkError):
+    def __init__(self, cause: FrameworkError, evaluated_result: TrainingResult):
+        self.evaluated_result = evaluated_result
+        super().__init__(**cause.error.model_dump(exclude={"message"}))
 
 
 class TrainingBudget:
@@ -56,10 +63,10 @@ class TrainingBudget:
             duration = min(duration, (context.deadline - utc_now()).total_seconds())
         self._expires = clock() + max(0.0, duration)
 
-    def require_binding(self, context: RunContext, timeout_seconds: float) -> None:
+    def require_binding(self, context: RunContext, timeout_seconds: float | None = None) -> None:
         if context is not self._context:
             raise ConfigError("ml.tuning", "budget_context_mismatch")
-        if self._timeout_seconds > timeout_seconds:
+        if timeout_seconds is not None and self._timeout_seconds > timeout_seconds:
             raise ConfigError("ml.tuning.timeout_seconds", "budget_exceeds_configured_timeout")
 
     def remaining(self) -> float:
@@ -91,6 +98,8 @@ def _signal_group(process, signum) -> bool:
     except ProcessLookupError:
         return False
     except OSError as cause:
+        if signum == 0 and isinstance(cause, PermissionError):
+            return True  # A denied probe cannot establish group disappearance.
         raise FrameworkError("RESOURCE_LIMIT", path="ml.worker.stop") from cause
 
 

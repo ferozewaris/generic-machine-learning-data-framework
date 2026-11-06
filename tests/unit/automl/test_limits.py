@@ -274,6 +274,7 @@ def test_host_callbacks_and_credentials_are_kept_out_of_worker_jobs():
             "credential_resolver": lambda _: "test-secret",
             "cancelled": lambda: False,
             "event_recorder": lambda _: None,
+            "artifact_saver": lambda *args: None,
         }
     )
     result = search.search_forecasts(dataset, spec, ctx)
@@ -331,3 +332,51 @@ def test_shorter_budget_binding_preserves_consumed_time():
     clock[0] = 10.0
     budget.require_binding(ctx, 30.0)
     assert budget.remaining() == 10.0
+
+
+def test_permission_denied_existence_probe_keeps_group_unconfirmed(monkeypatch):
+    from types import SimpleNamespace
+
+    from gmldf.automl import workers
+
+    def denied(*args):
+        raise PermissionError("probe denied")
+
+    monkeypatch.setattr(workers.os, "killpg", denied)
+    process = SimpleNamespace(pid=123456, poll=lambda: None)
+    assert workers._signal_group(process, 0) is True
+    assert workers._wait_group(process, 0.0) is False
+
+
+@pytest.mark.parametrize("signum", [15, 9])
+def test_permission_denied_termination_signal_remains_fatal(monkeypatch, signum):
+    from types import SimpleNamespace
+
+    from gmldf.automl import workers
+
+    def denied(*args):
+        raise PermissionError("private signal detail")
+
+    monkeypatch.setattr(workers.os, "killpg", denied)
+    with pytest.raises(FrameworkError) as caught:
+        workers._signal_group(SimpleNamespace(pid=123456), signum)
+    assert caught.value.error.code == "RESOURCE_LIMIT"
+    assert caught.value.error.path == "ml.worker.stop"
+    assert "private signal detail" not in str(caught.value)
+
+
+def test_persistent_probe_denial_cannot_report_confirmed_stop(monkeypatch):
+    from types import SimpleNamespace
+
+    from gmldf.automl import workers
+
+    def signal_group(pid, signum):
+        if signum == 0:
+            raise PermissionError("probe denied")
+
+    monkeypatch.setattr(workers.os, "killpg", signal_group)
+    monkeypatch.setattr(workers, "_wait_group", lambda *args: False)
+    with pytest.raises(FrameworkError) as caught:
+        workers._stop_process(SimpleNamespace(pid=123456, poll=lambda: None))
+    assert not isinstance(caught.value, TrainingStopped)
+    assert caught.value.error.path == "ml.worker.stop"

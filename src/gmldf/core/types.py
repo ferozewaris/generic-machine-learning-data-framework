@@ -162,6 +162,33 @@ class TrainingResult(Manifest):
     refit_fit: FitData | None = None
     predictions: DatasetRef
     pipeline: PipelinePayload | None = Field(default=None, exclude_if=lambda value: value is None)
+    assessment_fit_count: Annotated[int, Field(ge=0)] | None = None
+    assessment_duration_seconds: Annotated[float, Field(ge=0)] | None = None
+
+    def with_model_reference(self, reference: ArtifactRef) -> "TrainingResult":
+        reference = ArtifactRef.model_validate_json(reference.model_dump_json())
+        if (
+            reference.kind != "model"
+            or reference.producing_run_id != self.model.producing_run_id
+            or urlsplit(reference.uri).scheme == "memory"
+        ):
+            raise ValueError("published_model_identity_required")
+        updates = {"model": reference}
+        if self.refit_model is None:
+            updates.update(
+                evaluated_model=reference,
+                assessment=self.assessment.model_copy(update={"model": reference}),
+            )
+        else:
+            updates["refit_model"] = reference
+        return TrainingResult.model_validate(
+            {
+                **self.model_dump(),
+                "pipeline": self.pipeline,
+                "predictions": self.predictions,
+                **updates,
+            }
+        )
 
     @model_validator(mode="after")
     def model_evidence(self):
@@ -224,6 +251,9 @@ class RunContext(Manifest):
     credential_resolver: Callable[[str], str] | None = Field(default=None, exclude=True, repr=False)
     cancelled: Callable[[], bool] | None = Field(default=None, exclude=True, repr=False)
     event_recorder: Callable[[RunEvent], None] | None = Field(
+        default=None, exclude=True, repr=False
+    )
+    artifact_saver: Callable[[TrainingResult, "RunContext"], ArtifactRef] | None = Field(
         default=None, exclude=True, repr=False
     )
 

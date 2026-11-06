@@ -181,3 +181,15 @@ def test_event_error_matches_outcome(change):
 
     with pytest.raises(ValidationError):
         RunEvent(stage_id="read", timestamp=datetime.now(timezone.utc), **change)
+
+
+def test_artifact_saver_is_process_local_and_absent_after_json_restoration():
+    context = RunContext(
+        identity=identity(),
+        artifact_root="file:///tmp/run",
+        artifact_saver=lambda result, context: None,
+    )
+    assert callable(context.artifact_saver)
+    assert "artifact_saver" not in context.model_dump_json()
+    assert "artifact_saver" not in repr(context)
+    assert RunContext.model_validate_json(context.model_dump_json()).artifact_saver is None

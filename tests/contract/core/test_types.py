@@ -358,3 +358,51 @@ def test_pipeline_trial_identity_requires_unique_matching_validation_evidence(ch
         values["candidates"].append(dict(values["candidates"][0]))
     with pytest.raises(ValidationError, match="selected_pipeline_trial_mismatch"):
         TrainingResult.model_validate(values)
+
+
+@pytest.mark.parametrize("refit", [False, True])
+def test_published_model_reference_preserves_evaluation_and_native_bindings(refit):
+    from gmldf.core.types import TrainingResult
+
+    values = training_values()
+    if refit:
+        values.update(
+            model=artifact("refit"),
+            refit_model=artifact("refit"),
+            refit_fit={"dataset_ids": ["all"], "row_count": 140},
+        )
+    result = TrainingResult.model_validate_json(
+        json.dumps(values, default=lambda item: item.model_dump(mode="json"))
+    )
+    native = object()
+    result = result.model_copy(update={"predictions": result.predictions.with_handle(native)})
+    published = artifact("published")
+    updated = result.with_model_reference(published)
+    assert updated.model == published
+    assert updated.predictions.handle is native
+    assert updated.evaluated_fit == result.evaluated_fit
+    assert updated.candidates == result.candidates
+    if refit:
+        assert updated.refit_model == published
+        assert updated.assessment == result.assessment
+        assert updated.evaluated_model == result.evaluated_model
+    else:
+        assert updated.evaluated_model == published
+        assert updated.assessment.model == published
+        assert updated.assessment.test_score == result.assessment.test_score
+    assert result.model != published
+
+
+def test_published_model_reference_cannot_change_kind_or_producing_run():
+    from gmldf.core.types import TrainingResult
+
+    result = TrainingResult.model_validate_json(
+        json.dumps(training_values(), default=lambda item: item.model_dump(mode="json"))
+    )
+    for change in [
+        {"kind": "report"},
+        {"producing_run_id": "other"},
+        {"uri": "memory://run/unpublished"},
+    ]:
+        with pytest.raises(ValueError, match="published_model_identity_required"):
+            result.with_model_reference(artifact("published").model_copy(update=change))

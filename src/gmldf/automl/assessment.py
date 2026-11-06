@@ -1,6 +1,8 @@
 """Refit a validation winner, then assess its untouched test window."""
 
-from dataclasses import dataclass, replace
+import hashlib
+import json
+from dataclasses import dataclass, field, replace
 from functools import partial
 from time import monotonic
 
@@ -24,7 +26,15 @@ from gmldf.automl.search import SearchResult
 from gmldf.automl.selection import select_winner
 from gmldf.automl.workers import TrainingBudget, require_worker_support, run_in_worker
 from gmldf.core.config import ConfigError, MLSpec
-from gmldf.core.types import CandidateRecord, ColumnSpec, DatasetRef, FitData, RunContext
+from gmldf.core.types import (
+    CandidateRecord,
+    ColumnSpec,
+    DatasetRef,
+    FitData,
+    PipelinePayload,
+    RunContext,
+    TrainingResult,
+)
 
 
 @dataclass(frozen=True)
@@ -39,6 +49,8 @@ class ForecastAssessment:
     greater_is_better: bool
     fit_count: int
     duration_seconds: float
+    pipeline: PipelinePayload
+    _binding: str = field(default="", repr=False)
 
 
 def assess_forecast(
@@ -96,6 +108,8 @@ def assess_forecast(
 def _assess_split(dataset, split, selected) -> ForecastAssessment:
     import pandas as pd
 
+    from gmldf.automl.candidates.persistence import serialize_pipeline
+
     actual = split.test[split.target]
     _require_exact_targets(actual)
     fit_candidate = (
@@ -109,7 +123,9 @@ def _assess_split(dataset, split, selected) -> ForecastAssessment:
     )
     predictions = model.forecast(split.horizon)
     score = _forecast_mae(actual, predictions, split.test[split.time_column])
-    return ForecastAssessment(
+    capability = NAIVE_LAST if selected.algorithm == "naive.last" else ARIMA
+    pipeline = serialize_pipeline(model, selected, capability.dependencies)
+    result = ForecastAssessment(
         selected=selected,
         model=model,
         fit=FitData(
@@ -127,4 +143,119 @@ def _assess_split(dataset, split, selected) -> ForecastAssessment:
         greater_is_better=False,
         fit_count=1,
         duration_seconds=0.0,
+        pipeline=pipeline,
+    )
+    return replace(result, _binding=_assessment_identity(result))
+
+
+def publish_assessment(
+    assessment: ForecastAssessment,
+    selection: SearchResult,
+    context: RunContext,
+    *,
+    budget: TrainingBudget,
+) -> TrainingResult:
+    from gmldf.automl.workers import TrainingFailed, TrainingStopped
+    from gmldf.core.errors import FrameworkError
+
+    budget.require_binding(context)
+    budget.check()
+    if context.artifact_saver is None:
+        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="model.artifact_saver")
+    if (
+        selection.stop_reason not in {"exhausted", "trial_limit"}
+        or selection.winner is None
+        or assessment.selected != selection.winner.record
+        or select_winner(selection.candidates, greater_is_better=False) != assessment.selected
+        or assessment.model.cutoff != assessment.fit.cutoff
+        or assessment.feature_signature
+        != [ColumnSpec(name=assessment.model.time_column, dtype="timestamp", nullable=False)]
+    ):
+        raise FrameworkError("DATA_INVALID", path="ml.assessment")
+    result = run_in_worker(
+        _prepare_training_result,
+        assessment,
+        selection.candidates,
+        selection.resolved_search,
+        context.identity.run_id,
+        budget=budget,
+    )
+    budget.check()
+    try:
+        result = result.with_model_reference(context.artifact_saver(result, context))
+    except FrameworkError:
+        raise
+    except Exception as cause:
+        raise FrameworkError("OUTPUT_INCOMPLETE", path="model.bundle") from cause
+    try:
+        budget.check()
+    except TrainingStopped as cause:
+        cause.evaluated_result = result
+        raise
+    except FrameworkError as cause:
+        raise TrainingFailed(cause, result) from cause
+    return result
+
+
+def _assessment_identity(assessment: ForecastAssessment) -> str:
+    frame = assessment.predictions.handle
+    values = {
+        "selected": assessment.selected.model_dump(mode="json"),
+        "model": assessment.model.model_dump(mode="json"),
+        "fit": assessment.fit.model_dump(mode="json"),
+        "signature": [column.model_dump(mode="json") for column in assessment.feature_signature],
+        "prediction_metadata": assessment.predictions.model_dump(mode="json"),
+        "prediction_rows": [
+            [time.isoformat(), float(value).hex()]
+            for time, value in zip(frame["timestamp"], frame["prediction"], strict=True)
+        ],
+        "test_score": float(assessment.test_score).hex(),
+        "metric": assessment.metric,
+        "greater_is_better": assessment.greater_is_better,
+        "fit_count": assessment.fit_count,
+        "pipeline": assessment.pipeline.model_dump(mode="json"),
+    }
+    return hashlib.sha256(json.dumps(values, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def _prepare_training_result(assessment, candidates, resolved_search, run_id) -> TrainingResult:
+    from gmldf.core.errors import FrameworkError
+    from gmldf.core.types import ArtifactRef, Assessment
+
+    try:
+        if assessment._binding != _assessment_identity(assessment):
+            raise ValueError("assessment_evidence_changed")
+        payload = assessment.pipeline.with_content(assessment.pipeline.content)
+        predictions = assessment.model.forecast(assessment.predictions.row_count)
+        if not predictions.equals(assessment.predictions.handle):
+            raise ValueError("assessment_predictions_changed")
+    except FrameworkError:
+        raise
+    except Exception as cause:
+        raise FrameworkError("DATA_INVALID", path="ml.assessment") from cause
+    reference = ArtifactRef(
+        uri=f"memory://{run_id}/evaluated/{payload.checksum[7:]}",
+        version=payload.checksum,
+        kind="model",
+        checksum=payload.checksum,
+        producing_run_id=run_id,
+    )
+    return TrainingResult(
+        evaluated_model=reference,
+        model=reference,
+        assessment=Assessment(
+            model=reference,
+            metric=assessment.metric,
+            greater_is_better=assessment.greater_is_better,
+            validation_score=assessment.selected.validation_score,
+            test_score=assessment.test_score,
+        ),
+        candidates=list(candidates),
+        resolved_search=list(resolved_search),
+        feature_signature=assessment.feature_signature,
+        evaluated_fit=assessment.fit,
+        predictions=assessment.predictions.with_handle(predictions),
+        pipeline=payload,
+        assessment_fit_count=assessment.fit_count,
+        assessment_duration_seconds=assessment.duration_seconds,
     )

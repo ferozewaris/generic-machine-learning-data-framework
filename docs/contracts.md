@@ -40,5 +40,19 @@ privately; JSON and representations omit them. JSON restoration requires a store
 to supply and verify the bytes again. Optional `TrainingResult.pipeline` preserves
 older metadata-only results; when present its selected id must identify exactly one
 successful candidate with the reported validation score. It does not establish
-artifact trust or implement deserialization. The forthcoming store must reject
-metadata-only results without an actual bound pipeline.
+artifact trust or implement deserialization. The local store rejects metadata-only results without an actual bound pipeline.
+
+`RunContext.artifact_saver` is an optional process-local implementation of the
+existing `save(TrainingResult, RunContext) -> ArtifactRef` provider contract. JSON,
+representations and owned training-worker jobs omit this callback. AutoML invokes
+it after a verified assessed pipeline exists, keeping storage imports out of
+AutoML. Local composition can supply `gmldf.model_lifecycle.local.save`; full
+workflow composition remains T020.
+
+`TrainingResult.with_model_reference(reference)` validates the new model kind and
+producing run and replaces only the current model role. For an evaluated result
+it updates the assessed model reference too; for a refitted result it preserves
+the evaluated model and report. Native prediction/pipeline bindings remain private
+and attached. The provider owns publication integrity; this method does not grant
+artifact trust. `assessment_fit_count` and `assessment_duration_seconds` record
+the selected train-plus-validation refit separately from search-trial accounting.

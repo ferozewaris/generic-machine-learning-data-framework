@@ -784,7 +784,7 @@ python3 -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test
 
 <a id="t019"></a>
 
-### [ ] T019: Preserve the evaluated selected pipeline
+### [x] T019: Preserve the evaluated selected pipeline
 
 **Description:** Keep validation selection and untouched assessment attached to the exact evaluated artifact, independently of optional later refit.
 
@@ -792,9 +792,9 @@ python3 -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test
 
 **Acceptance criteria:**
 
-- [ ] The validation winner is refitted on train+validation, then assessed once on the test window.
-- [ ] Mutating test targets changes assessment only, never chosen candidate/parameters; future targets cannot change earlier features.
-- [ ] TrainingResult identifies the same refitted pipeline, cutoff, feature signature, predictions, and separately counted refit.
+- [x] The validation winner is refitted on train+validation, then assessed once on the test window.
+- [x] Mutating test targets changes assessment only, never chosen candidate/parameters; future targets cannot change earlier features.
+- [x] TrainingResult identifies the same refitted pipeline, cutoff, feature signature, predictions, and separately counted refit.
 
 **Verification:**
 
@@ -802,7 +802,7 @@ python3 -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test
 python3 -m pytest tests/contract/automl/test_refit_assessment.py tests/unit/automl/test_leakage.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T018
 
@@ -814,7 +814,7 @@ python3 -m pytest tests/contract/automl/test_refit_assessment.py tests/unit/auto
 
 **Estimated scope:** Medium (3 files).
 
-**Partial evidence:**20 native assessment/leakage cases and585 full-suite tests pass without warnings; Ruff/format/build pass. Naive/ARIMA fit only train+validation, preserve original validation accounting, and test-target mutation changes only test MAE. Shared consumed-budget deadline/cancellation stop and reap actual assessment workers. Review found current-cap stale selection; RED regression fixed before data access; final independent review clean. Durable TrainingResult/artifact identity remains pending T021; task and full-result criterion stay unchecked.
+**Evidence:**35 assessment/leakage cases and630 integrated tests pass; Ruff/format/build/diff checks pass. Native naive/ARIMA roundtrips identify the same703-row assessed pipeline, cutoff/signature, predictions, selected validation score, untouched test MAE and separate fit count. Context-injected saver preserves provider boundaries; callbacks remain private/parent-only. Review model/prediction/joint/score/fit and final-ranking drift regressions reproduced RED/fixed before publication. Completed artifacts survive late deadline/cancellation/monitor errors. Sandbox zero-probe EPERM reproduced/diagnosed; conservative present/unconfirmed handling preserves fatal delivery errors,4 guard tests pass and final default-sandbox full suite passes. Final independent review clean; no further simplification justified. Trusted public loading, optional full-data refit and complete training workflow remain later tasks; T018's refit acceptance remains unchecked.
 
 ### Checkpoint C07: After T017, T018, T019
 

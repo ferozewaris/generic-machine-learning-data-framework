@@ -240,16 +240,16 @@ A missing entire named capability blocks first-release completion; an unsupporte
 ## Review Boundary
 
 The user authorized autonomous incremental implementation, TDD, review/fix and simplification. T001–T015 and T087 are complete; the backlog records verified scope.
-Further implementation follows the remaining dependencies. Publishing, provisioning, external job management, and deployment are not part of these local implementation tasks.
+Further implementation follows the remaining dependencies. External package publishing, provisioning, remote job management and deployment are not authorized by these local implementation tasks.
 
 ## Execution status — autonomous completion
 
 - Scope: complete T005–T087 in dependency order (T080 optional), preserving T001–T004.
 - Baseline: clean `codex/library-core` at 16553d6; no applicable AGENTS.md found in repository or parent paths. Existing suite: 86 tests.
 - Checks: `.venv/bin/python -m pytest`, Ruff check/format, `build --no-isolation`, `git diff --check`. No type checker configured.
-- Current slice: T022 trusted native forecasting load following verified T021 bundles; durable T019 linkage and T018 full-data refit acceptance remain open. T001–T017, T021, T086 and T087 completed with acceptance evidence.
+- Current slice: T022 trusted native forecasting loading after verified T019/T021; T018 full-data refit acceptance remains open. T001–T017, T019, T021, T086 and T087 completed with acceptance evidence.
 - Workflow: focused RED/GREEN → five-axis review/mutation check → fix → simplify only when useful → recheck → atomic local commit. No push, merge, deploy, or provisioning.
-- Pending: T018 onward as ordered above (T021/T086/T087 complete). No other later capability is claimed implemented.
+- Pending: T018 onward as ordered above (T019/T021/T086/T087 complete). No other later capability is claimed implemented.
 - External evidence: real Kubernetes/AWS/Databricks/Snowflake/database/cloud-service checks need existing authorized environments; continue independent local work. Optional T080 needs user data and is not required for release.
 - T005a: 6 error-contract tests pass (92 total); RED confirmed missing module, plus unhashable-code regression. Message-guard mutation caught. Ruff/build pass. Five-axis review: no actionable findings; no simplification justified. Mutation restored and focused suite rechecked.
 - Findings: malformed code list initially escaped as TypeError; fixed with boundary type check. Later task evidence remains pending.
@@ -362,3 +362,7 @@ Further implementation follows the remaining dependencies. Publishing, provision
 - T021 shared-filesystem prerequisite: existing local_path, atomic publish and WriteFailure moved unchanged into core/local_files.py, with compatible data-io re-exports.131 affected data/workflow/execution/e2e tests and Ruff/format/build pass; independent AST review confirms identical function/class bodies, no dependency cycle or unresolved findings. Enables lifecycle reuse without importing data-io.
 
 - T021 completed:18 bundle-contract/607 full tests, Ruff/format/build pass. ZIP completeness, archive version and serialization-error gaps reproduced RED/fixed; staged integrity mutation caught regression and restored18green. Independent review clean; no further simplification justified.20 required tasks complete,66 remain plus optional T080. Next native persistence/trusted load and durable T019 integration; no ML workflow, public loading or external-host claim.
+
+- T019 durable integration WIP: context-injected saver preserves module boundary; native serialized snapshot, exact evidence binding and owned-worker prediction verification feed TrainingResult with separate assessment accounting and published references. Initial620 full tests passed; model/prediction/joint/score/fit drift findings reproduced RED/fixed,625 full passed. Final-ranking drift reproduced RED/fixed. Sandbox post-SIGTERM zero-probe EPERM diagnosed with actualPID/group disappearance;17 host process tests pass outside sandbox. Conservative zero-probe-as-present fix preserves fatal delivery errors and requires ESRCH; denied-probe RED fixed.75 affected cases passed plus one fixture missingpoll, now corrected. Final integrated verification/review still pending; T019 remains unchecked.
+
+- T019 completed:35 assessment/leakage and630 full tests, Ruff/format/build/diff checks pass. Native original-byte snapshot + exact evidence binding and owned-worker verification close all reproduced drift findings; final ranking rechecked beforepublication. Artifact saver provider callback excludedfromworkers/JSON; late stop/fatal monitor preservescompletedresult. Signal-zero deniedprobe nowconservativelywaitsforconfirmedabsence; true deliveryerrorsfatal,4 regressions green. Final independentreviewclean; no further usefulsimplification.21 required tasks complete,65 remain plus optional T080. Next T022 trusted native load, thenT085 optionalrefit andT020 workflow; T018 stayspartial untilrealrefitphase evidence.

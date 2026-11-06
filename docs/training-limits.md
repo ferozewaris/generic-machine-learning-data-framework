@@ -27,7 +27,10 @@ startup and IPC processing; success is checked again after result loading.
 
 Stop handling sends SIGTERM to the owned process group, allows a short grace,
 then sends SIGKILL to surviving members. It confirms group disappearance and
-reaps the leader before reporting a stopped worker. Descendants are cleaned even
+reaps the leader before reporting a stopped worker. A permission-denied
+zero-signal existence probe keeps the group unconfirmed and uses the existing
+bounded wait; it never establishes disappearance. Permission errors sending
+SIGTERM/SIGKILL remain fatal. This distinction follows the [Apple kill(2) semantics](https://developer.apple.com/library/archive/documentation/System/Conceptual/ManPages_iPhoneOS/man2/kill.2.html). Descendants are cleaned even
 when the leader exits normally or abruptly. Failure to confirm group termination
 raises a resource error and does not report confirmed cancellation. Supported
 jobs stay in their assigned process group; providers that detach work need a
@@ -53,3 +56,10 @@ reap a real running worker after search has consumed part of the same budget.
 ```sh
 .venv/bin/python -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test_worker_stop.py -q
 ```
+
+Assessment snapshots serialization and evidence under the owned-worker budget.
+Publication uses the same bound budget, verifies a fresh prediction snapshot,
+and checks again after the saver returns. A completed artifact remains available
+in `TrainingStopped.evaluated_result` after late expiry/cancellation or in
+`TrainingFailed.evaluated_result` after a fatal monitor error. Full-data refit
+reuse and CLI cancellation remain pending.

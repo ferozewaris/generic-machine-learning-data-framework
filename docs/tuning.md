@@ -83,7 +83,8 @@ search. No finite completed candidate means no winner.
 MAE is minimized using validation targets alone. Equal scores retain configured
 trial order. An installed unlisted algorithm is never fitted, and a listed
 baseline may win. Test targets do not participate in selection. This result is
-not yet the assessed `TrainingResult`: durable artifact identity and optional full-data refit remain later tasks.
+not itself the assessed `TrainingResult`; the assessment and publication APIs below
+produce that result. Optional full-data refit remains a later task.
 The native assessment primitive below now performs train+validation refitting and
 untouched test assessment.
 
@@ -105,10 +106,10 @@ visible with their error and known split identity. Their native fit count is
 `None` when it cannot be established. Monitor callback failures are fatal;
 candidate-specific native execution/convergence failures may continue to the
 next listed configuration. These exceptions do not indicate a successfully
-assessed training result. Durable results, optional full-data refit and CLI
-integration remain later tasks.
+assessed training result. Optional full-data refit and CLI integration remain
+later tasks.
 
-## Native selected-model assessment (T019 in progress)
+## Selected-model assessment and publication
 
 `gmldf.automl.assessment.assess_forecast(dataset, ml_spec, selection, context,
 budget=shared_budget)` accepts a completed compatible search, refits only its
@@ -122,8 +123,29 @@ Unversioned inputs do not gain a source snapshot guarantee.
 trial fit count. Its separate fit count, actual fit row count/cutoff, input time
 signature, model state, test predictions and test MAE describe the assessment
 pipeline. Test-target changes cannot influence fitting, parameters or forecasts.
-This native result does not yet supply the durable artifact references required
-by `TrainingResult`; publishing and full-data refit remain unfinished.
+The owned assessment worker also snapshots serialized pipeline bytes and binds
+model metadata, fit/source provenance, signatures, selected-trial/test evidence
+and exact prediction rows.
+
+`publish_assessment(assessment, selection, context, budget=shared_budget)` checks
+that candidate ranking still selects the assessed winner. An owned worker then
+verifies the evidence binding, payload checksum and native forecast consistency,
+returning a snapshot result for publication. Changes to models, predictions,
+scores or provenance reject before saving; verification neither fits again nor
+reads test targets. Naive models use `gmldf.naive.last.json.v1`; ARIMA uses
+`gmldf.statsmodels.arima.pickle.v1`. Payload metadata records exact dependency
+versions, actual Python version and explicit identity preprocessing.
+
+The caller supplies `RunContext.artifact_saver`, such as the [local bundle store](model-bundles.md).
+The returned core `TrainingResult` identifies the published evaluated pipeline,
+its cutoff, feature signature and prediction snapshot, validation/test evidence,
+versioned resolved search and separately counted assessment refit. The saver is
+kept out of worker jobs and public JSON. Missing or failing savers fail visibly.
+If expiry/cancellation follows completed publication, `TrainingStopped` retains
+`evaluated_result`; other fatal budget-monitor errors use `TrainingFailed` with
+the same completed result and original safe error. Neither is a successful run.
+Public trusted loading, optional full-data refit and complete CLI training remain
+unfinished.
 
 ```sh
 .venv/bin/python -m pytest tests/contract/automl/test_refit_assessment.py tests/unit/automl/test_leakage.py -q

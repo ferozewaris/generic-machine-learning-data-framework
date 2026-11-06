@@ -92,6 +92,7 @@ def search_forecasts(
                 "credential_resolver": None,
                 "cancelled": None,
                 "event_recorder": None,
+                "artifact_saver": None,
             }
         )
         evaluators = {"naive.last": evaluate_naive, "statsmodels.arima": evaluate_arima}

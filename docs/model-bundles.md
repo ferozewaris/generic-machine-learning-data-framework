@@ -5,7 +5,8 @@ core results with pandas prediction metadata in the local CPython3.11.18/macOS
 arm64 profile. It needs `local_model_bundle_save` in the context capability
 allowlist and a local file URI as `artifact_root`. No ML backend, AutoML search,
 cloud SDK or MLflow import is needed to save already serialized pipeline bytes.
-Native serializer compatibility and trusted loading remain T022.
+Naive/ARIMA producing serializers have local assessed-pipeline roundtrip evidence
+from T019; public trusted loading remains T022.
 
 The result must contain a `PipelinePayload` bound to actual checksum-verified
 bytes. Its current model reference identifies those producer bytes and belongs
