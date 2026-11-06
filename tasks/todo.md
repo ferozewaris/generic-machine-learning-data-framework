@@ -861,17 +861,19 @@ python3 -m pytest tests/contract/model_lifecycle/test_local_store.py -q
 
 <a id="t022"></a>
 
-### [ ] T022: Load trusted forecasting pipelines
+### [x] T022: Load trusted forecasting pipelines
 
 **Description:** Deliver this model-lifecycle capability through the provider contracts, keeping previously completed paths working.
+
+**Implementation slices:** explicit source trust; bounded archive decoding; compatible native loading; public signature-checked Predictor. Each slice was implemented, tested and reviewed separately.
 
 **Spec:** [SPEC-model-lifecycle.md](../SPEC-model-lifecycle.md)
 
 **Acceptance criteria:**
 
-- [ ] Naive and ARIMA bundles reload with matching predictions within approved tolerance and unchanged feature/cutoff identity.
-- [ ] Untrusted origins, missing preprocessing, incompatible dependencies/signatures, and checksum errors fail before deserialization; evaluation scores identify only the evaluated artifact.
-- [ ] Checksums are not treated as a trust decision; no hidden refit occurs on load or invalid inference input.
+- [x] Naive and ARIMA bundles reload with matching predictions within approved tolerance and unchanged feature/cutoff identity.
+- [x] Untrusted origins, missing preprocessing, incompatible dependencies/signatures, and checksum errors fail before deserialization; evaluation scores identify only the evaluated artifact.
+- [x] Checksums are not treated as a trust decision; no hidden refit occurs on load or invalid inference input.
 
 **Verification:**
 
@@ -879,7 +881,7 @@ python3 -m pytest tests/contract/model_lifecycle/test_local_store.py -q
 python3 -m pytest tests/contract/model_lifecycle/test_roundtrip.py tests/unit/model_lifecycle/test_trust.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T021, T019
 
@@ -891,6 +893,8 @@ python3 -m pytest tests/contract/model_lifecycle/test_roundtrip.py tests/unit/mo
 - `tests/unit/model_lifecycle/test_trust.py`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence:**52 native/public roundtrip and12 trust tests, plus bounded decoding contracts;715 full-suite tests and Ruff/format/build/diff checks pass. Missing APIs reproduced RED before each slice. Review found frequency/grid, optimizer-setting and timezone consistency gaps; regressions reproduced RED/fixed and final independent review clean. Exact original naive/ARIMA predictions, dependency/signature/preprocessing rejection before native execution, separate pickle permission, no hidden fit, distinct evaluated/refit report identity and fresh-process no-orchestration imports verified. No additional simplification justified. Local CPython3.11.18 macOS arm64 evidence only; workflow/refit APIs and remote profiles remain pending.
 
 <a id="t085"></a>
 

@@ -1,5 +1,6 @@
 """Immutable atomic model bundles on the caller's local filesystem."""
 
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -7,7 +8,10 @@ from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRe
 from gmldf.core.errors import FrameworkError
 from gmldf.core.local_files import local_path, publish
 from gmldf.core.types import ArtifactRef, RunContext, TrainingResult
-from gmldf.model_lifecycle.bundles import checksum, encode_bundle
+from gmldf.model_lifecycle.bundles import BundleManifest, checksum, encode_bundle
+
+if TYPE_CHECKING:
+    from gmldf.model_lifecycle.predictor import Predictor
 
 LOCAL_SAVE = Capability(
     id="local_model_bundle_save",
@@ -54,7 +58,7 @@ def save(result: TrainingResult, context: RunContext) -> ArtifactRef:
     )
 
 
-def read_bundle(reference: ArtifactRef, context: RunContext):
+def read_bundle(reference: ArtifactRef, context: RunContext) -> BundleManifest:
     from gmldf.model_lifecycle.bundles import decode_bundle
     from gmldf.model_lifecycle.trust import read_artifact
 
@@ -65,3 +69,28 @@ def read_bundle(reference: ArtifactRef, context: RunContext):
     ):
         raise FrameworkError("DATA_INVALID", path="model.bundle.identity")
     return manifest
+
+
+def load(reference: ArtifactRef, context: RunContext) -> "Predictor":
+    from pydantic import ValidationError
+
+    from gmldf.model_lifecycle.predictor import LOCAL_PREDICT, Predictor
+    from gmldf.model_lifecycle.serializers import load_native
+
+    try:
+        context = RunContext.model_validate_json(context.model_dump_json())
+    except (ValidationError, ValueError, TypeError, AttributeError) as cause:
+        raise FrameworkError("DATA_INVALID", path="context") from cause
+    CapabilityRegistry([LOCAL_PREDICT]).require(
+        CapabilityRequest(operation="predict", engine="pandas", profile="local"),
+        allowed=context.allowed_capabilities,
+        path="model.predict",
+    )
+    native, result = load_native(reference, context)
+    fit = result.refit_fit if result.refit_model is not None else result.evaluated_fit
+    return Predictor(
+        model=result.model,
+        feature_signature=tuple(result.feature_signature),
+        fit=fit,
+        _native=native,
+    )

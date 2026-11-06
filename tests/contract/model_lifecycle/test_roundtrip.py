@@ -387,3 +387,234 @@ def test_equivalent_offset_timezone_native_fit_roundtrips(native_bundle):
     pd.testing.assert_frame_equal(
         restored.forecast(8), original_predictions, rtol=1e-12, atol=1e-12
     )
+
+
+@pytest.mark.parametrize("native_bundle", ["naive.last", "statsmodels.arima"], indirect=True)
+def test_public_predictor_reuses_exact_loaded_model_without_fitting(native_bundle, monkeypatch):
+    from gmldf.automl.candidates import arima, naive
+    from gmldf.core.types import DatasetRef, PredictionResult
+    from gmldf.model_lifecycle.local import load
+
+    result, context, native, frame = native_bundle
+    reference = save(result, context)
+    context = context.model_copy(
+        update={"allowed_capabilities": [*context.allowed_capabilities, "local_forecast_predict"]}
+    )
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("prediction must never fit")
+
+    monkeypatch.setattr(arima, "fit_arima", forbidden)
+    monkeypatch.setattr(naive, "fit_naive", forbidden)
+    predictor = load(reference, context)
+    future = frame[["date"]].iloc[32:].reset_index(drop=True)
+    before = future.copy(deep=True)
+    dataset = DatasetRef(
+        id="future",
+        engine="pandas",
+        materialization="memory",
+        row_count=8,
+        columns=result.feature_signature,
+        source_uri="file:///approved/future.csv",
+        source_version="v2",
+    ).with_handle(future)
+    predicted = predictor.predict(dataset)
+    assert isinstance(predicted, PredictionResult)
+    assert predicted.model == predictor.model == reference
+    assert predictor.feature_signature == tuple(result.feature_signature)
+    assert predictor.fit == result.evaluated_fit
+    assert predictor.fit.cutoff == native.cutoff
+    assert predicted.predictions.row_count == 8
+    assert predicted.predictions.source_uri == dataset.source_uri
+    assert predicted.predictions.source_version == "v2"
+    pd.testing.assert_frame_equal(
+        predicted.predictions.handle, native.forecast(8), rtol=1e-12, atol=1e-12
+    )
+    pd.testing.assert_frame_equal(future, before)
+    assert "_native" not in repr(predictor)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "empty",
+        "missing",
+        "extra",
+        "duplicate",
+        "metadata",
+        "nullable",
+        "row_count",
+        "naive_time",
+        "string_time",
+        "null",
+        "gap",
+        "past",
+        "reordered",
+        "engine",
+        "unbound",
+    ],
+)
+def test_invalid_inference_input_fails_before_forecast_or_fit(native_bundle, change, monkeypatch):
+    from gmldf.automl.candidates.naive import NaiveModel
+    from gmldf.core.types import DatasetRef
+    from gmldf.model_lifecycle.local import load
+
+    result, context, _, frame = native_bundle
+    reference = save(result, context)
+    context = context.model_copy(
+        update={"allowed_capabilities": [*context.allowed_capabilities, "local_forecast_predict"]}
+    )
+    predictor = load(reference, context)
+    future = frame[["date"]].iloc[32:].reset_index(drop=True)
+    columns = result.feature_signature
+    updates = {}
+    if change == "empty":
+        future = future.iloc[:0]
+    elif change == "missing":
+        future = future.rename(columns={"date": "other"})
+    elif change == "extra":
+        future["target"] = 1.0
+    elif change == "duplicate":
+        future = pd.concat([future, future], axis=1)
+    elif change == "metadata":
+        columns = [columns[0].model_copy(update={"dtype": "string"})]
+    elif change == "nullable":
+        columns = [columns[0].model_copy(update={"nullable": True})]
+    elif change == "row_count":
+        updates["row_count"] = 7
+    elif change == "naive_time":
+        future["date"] = future["date"].dt.tz_localize(None)
+    elif change == "string_time":
+        future["date"] = future["date"].astype(str)
+    elif change == "null":
+        future.loc[0, "date"] = pd.NaT
+    elif change == "gap":
+        future.loc[1, "date"] += pd.Timedelta(days=1)
+    elif change == "past":
+        future["date"] -= pd.Timedelta(days=1)
+    elif change == "reordered":
+        future = future.iloc[::-1]
+    elif change == "engine":
+        updates["engine"] = "polars"
+    dataset = DatasetRef(
+        id="future", engine="pandas", materialization="memory", columns=columns, row_count=8
+    ).with_handle(None if change == "unbound" else future)
+    dataset = dataset.model_copy(update=updates)
+    monkeypatch.setattr(
+        NaiveModel,
+        "forecast",
+        lambda *args, **kwargs: pytest.fail("invalid input reached forecast"),
+    )
+    with pytest.raises(FrameworkError) as caught:
+        predictor.predict(dataset)
+    assert caught.value.error.code == (
+        "CAPABILITY_UNSUPPORTED" if change == "engine" else "DATA_INVALID"
+    )
+
+
+def test_prediction_permission_is_required_before_loading_a_model(native_bundle, monkeypatch):
+    from gmldf.model_lifecycle import local
+
+    result, context, _, _ = native_bundle
+    reference = save(result, context)
+    monkeypatch.setattr(
+        local, "read_bundle", lambda *args: pytest.fail("read before prediction approval")
+    )
+    with pytest.raises(FrameworkError) as caught:
+        local.load(reference, context)
+    assert caught.value.error.code == "POLICY_DENIED"
+
+
+@pytest.mark.parametrize("native_bundle", ["naive.last", "statsmodels.arima"], indirect=True)
+def test_loaded_refit_identity_keeps_scores_on_evaluated_artifact(native_bundle):
+    from gmldf.core.types import DatasetRef, FitData
+    from gmldf.model_lifecycle.local import load, read_bundle
+
+    result, context, _, frame = native_bundle
+    evaluated = save(result, context)
+    parameters = result.candidates[0].parameters
+    options = dict(time_column="date", target="value", frequency="D")
+    native = (
+        fit_arima(frame, parameters=parameters, **options)
+        if parameters
+        else fit_naive(frame, **options)
+    )
+    profile = ARIMA if parameters else NAIVE_LAST
+    pipeline = serialize_pipeline(native, result.candidates[0], profile.dependencies)
+    reference = result.model.model_copy(
+        update={"uri": "memory://run/refit", "version": "refit", "checksum": pipeline.checksum}
+    )
+    refitted = result.model_copy(
+        update={
+            "pipeline": pipeline,
+            "evaluated_model": evaluated,
+            "refit_model": reference,
+            "model": reference,
+            "assessment": result.assessment.model_copy(update={"model": evaluated}),
+            "refit_fit": FitData(dataset_ids=["raw"], row_count=40, cutoff=native.cutoff),
+        }
+    )
+    published = save(refitted, context)
+    context = context.model_copy(
+        update={"allowed_capabilities": [*context.allowed_capabilities, "local_forecast_predict"]}
+    )
+    predictor = load(published, context)
+    future = pd.DataFrame({"date": native.future_dates(3)})
+    data = DatasetRef(
+        id="future", engine="pandas", materialization="memory", columns=result.feature_signature
+    ).with_handle(future)
+    predicted = predictor.predict(data)
+    assert predicted.model == published != evaluated
+    assert predictor.fit.row_count == 40
+    assert predictor.fit.cutoff == frame["date"].iloc[-1]
+    pd.testing.assert_frame_equal(
+        predicted.predictions.handle, native.forecast(3), rtol=1e-12, atol=1e-12
+    )
+    metadata = read_bundle(published, context).training_result
+    assert metadata.assessment.model == metadata.evaluated_model == evaluated
+    assert metadata.assessment.test_score == result.assessment.test_score
+    assert metadata.evaluated_fit == result.evaluated_fit
+
+
+@pytest.mark.parametrize("native_bundle", ["naive.last", "statsmodels.arima"], indirect=True)
+def test_public_load_and_prediction_do_not_import_automl_orchestration(native_bundle):
+    import subprocess
+    import sys
+    import textwrap
+
+    result, context, _, _ = native_bundle
+    reference = save(result, context)
+    context = context.model_copy(
+        update={"allowed_capabilities": [*context.allowed_capabilities, "local_forecast_predict"]}
+    )
+    script = textwrap.dedent("""
+        import importlib.abc, sys
+        blocked = tuple("gmldf.automl."+name for name in ("search", "selection", "assessment", "workers", "forecasting", "forecast_data", "default_spaces"))
+        class Blocker(importlib.abc.MetaPathFinder):
+            def find_spec(self, fullname, path=None, target=None):
+                if fullname.startswith(blocked):
+                    raise RuntimeError("orchestration imported by predictor")
+        sys.meta_path.insert(0, Blocker())
+        from gmldf.core.types import ArtifactRef, DatasetRef, RunContext
+        from gmldf.model_lifecycle.local import load
+        import pandas as pd
+        predictor = load(ArtifactRef.model_validate_json(sys.argv[1]), RunContext.model_validate_json(sys.argv[2]))
+        frame = pd.DataFrame({"date":pd.date_range("2024-02-02", periods=3, freq="D", tz="UTC")})
+        dataset = DatasetRef(id="future",engine="pandas",materialization="memory",columns=list(predictor.feature_signature)).with_handle(frame)
+        assert predictor.predict(dataset).predictions.row_count == 3
+        assert not any(name.startswith(blocked) for name in sys.modules)
+    """)
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            script,
+            reference.model_dump_json(),
+            context.model_dump_json(),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert completed.returncode == 0, completed.stderr
