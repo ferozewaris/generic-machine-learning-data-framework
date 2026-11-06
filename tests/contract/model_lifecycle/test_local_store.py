@@ -352,3 +352,142 @@ def test_incomplete_archive_is_rejected_before_publication(training, monkeypatch
     with pytest.raises(FrameworkError):
         save(result, context)
     assert list(Path(unquote(urlsplit(context.artifact_root).path)).iterdir()) == []
+
+
+def repack(content, change):
+    import io
+
+    with ZipFile(io.BytesIO(content)) as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+    change(files)
+    with io.BytesIO() as stream:
+        with ZipFile(stream, "w") as archive:
+            for name, value in files.items():
+                archive.writestr(name, value)
+        return stream.getvalue()
+
+
+def test_trusted_bundle_read_restores_bound_bytes_without_native_loading(training):
+    from gmldf.model_lifecycle.local import read_bundle
+
+    result, context = training
+    reference = save(result, context)
+    context = context.model_copy(
+        update={
+            "allowed_capabilities": ["local_model_bundle_load"],
+            "trusted_artifact_roots": [context.artifact_root],
+        }
+    )
+    manifest = read_bundle(reference, context)
+    assert manifest.bundle_version == reference.version
+    assert manifest.training_result.model_dump() == result.model_dump()
+    assert manifest.training_result.pipeline.content == result.pipeline.content
+    assert manifest.training_result.predictions.handle is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "missing",
+        "extra",
+        "pipeline",
+        "metrics",
+        "trials",
+        "checksum_keys",
+        "preprocessing",
+        "schema",
+        "model_checksum",
+        "run",
+        "duplicate_json",
+        "compressed",
+        "duplicate_entry",
+        "comment",
+        "truncated",
+        "directory_size",
+    ],
+)
+def test_decoder_rejects_malformed_or_inconsistent_archives(training, change):
+    import io
+    import struct
+    from zipfile import ZIP_DEFLATED
+
+    from gmldf.model_lifecycle.bundles import decode_bundle, encode_bundle
+
+    result, context = training
+    original = encode_bundle(result, context.identity, bundle_version="v1")
+
+    def modify(files):
+        if change == "missing":
+            del files["trials.json"]
+        elif change == "extra":
+            files["../escape"] = b"unwanted"
+        elif change in {"pipeline", "metrics", "trials"}:
+            name = {"pipeline": "pipeline.bin", "metrics": "metrics.json", "trials": "trials.json"}[
+                change
+            ]
+            files[name] += b"corrupt"
+            # Consistent file hashes do not excuse contradictory evidence.
+            manifest = json.loads(files["manifest.json"])
+            manifest["checksums"][name] = digest(files[name])
+            files["manifest.json"] = json.dumps(manifest).encode()
+        else:
+            manifest = json.loads(files["manifest.json"])
+            if change == "checksum_keys":
+                del manifest["checksums"]["trials.json"]
+            elif change == "preprocessing":
+                del manifest["training_result"]["pipeline"]["preprocessing"]
+            elif change == "schema":
+                manifest["schema_version"] = 2
+            elif change == "model_checksum":
+                for name in ("model", "evaluated_model"):
+                    manifest["training_result"][name]["checksum"] = "sha256:" + "e" * 64
+                manifest["training_result"]["assessment"]["model"]["checksum"] = (
+                    "sha256:" + "e" * 64
+                )
+            elif change == "run":
+                manifest["identity"]["run_id"] = "other"
+            files["manifest.json"] = json.dumps(manifest).encode()
+            if change == "duplicate_json":
+                files["manifest.json"] = files["manifest.json"].replace(
+                    b'"schema_version": 1', b'"schema_version": 1, "schema_version": 1', 1
+                )
+
+    if change in {"compressed", "duplicate_entry", "comment"}:
+        with ZipFile(io.BytesIO(original)) as archive, io.BytesIO() as stream:
+            with ZipFile(
+                stream, "w", compression=ZIP_DEFLATED if change == "compressed" else 0
+            ) as target:
+                for name in archive.namelist():
+                    target.writestr(name, archive.read(name))
+                if change == "duplicate_entry":
+                    with pytest.warns(UserWarning):
+                        target.writestr("pipeline.bin", b"duplicate")
+                if change == "comment":
+                    target.comment = b"unsupported"
+            content = stream.getvalue()
+    elif change == "truncated":
+        content = original[:-1]
+    elif change == "directory_size":
+        content = original[:-10] + struct.pack("<L", 5000) + original[-6:]
+    else:
+        content = repack(original, modify)
+    with pytest.raises(FrameworkError) as caught:
+        decode_bundle(content)
+    assert caught.value.error.code == "DATA_INVALID"
+
+
+@pytest.mark.parametrize("field", ["version", "producing_run_id"])
+def test_read_bundle_checks_external_identity_before_native_loading(training, field):
+    from gmldf.model_lifecycle.local import read_bundle
+
+    result, context = training
+    reference = save(result, context).model_copy(update={field: "other"})
+    context = context.model_copy(
+        update={
+            "allowed_capabilities": ["local_model_bundle_load"],
+            "trusted_artifact_roots": [context.artifact_root],
+        }
+    )
+    with pytest.raises(FrameworkError) as caught:
+        read_bundle(reference, context)
+    assert caught.value.error.code == "DATA_INVALID"

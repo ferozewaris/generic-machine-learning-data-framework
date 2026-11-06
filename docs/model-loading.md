@@ -1,8 +1,9 @@
 # Model source trust and loading
 
 T022 is in progress. The current `gmldf.model_lifecycle.trust.read_artifact`
-primitive returns verified bytes; bundle decoding, native compatibility checks
-and the public predictor are not implemented yet.
+primitive returns verified bytes. `local.read_bundle` decodes the bounded version-1
+archive and verifies its internal evidence and external version/run identity. Native
+compatibility checks and the public predictor are not implemented yet.
 
 The caller explicitly configures `RunContext.trusted_artifact_roots`. An empty
 list denies every model source. The output `artifact_root` grants no read trust.
@@ -31,8 +32,10 @@ The loader threat model covers these boundaries and assets:
   roots, descriptor traversal and immutable checksums protect source selection.
 - Model bytes may expose learned state or training history. User-owned storage
   permissions remain important; errors omit bytes and internal exception text.
-- Malformed archives and oversized inputs can exhaust resources. Byte limits
-  exist; bounded archive structure/metadata checks are the next slice.
+- Malformed archives and oversized inputs can exhaust resources. The reader accepts exactly four stored, unencrypted entries with bounded sizes
+  and central directory; it never extracts files. Duplicate manifest keys, missing
+  preprocessing metadata and inconsistent metrics/trial evidence reject before
+  any model deserialization. Version 1 does not accept ZIP64 or archive comments.
 - Executable serialization can run code with the caller's OS permissions.
   Source approval, format/dependency validation and a separate pickle capability
   will precede deserialization; checksum equality alone never enables execution.

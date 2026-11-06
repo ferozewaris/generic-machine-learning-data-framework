@@ -52,3 +52,16 @@ def save(result: TrainingResult, context: RunContext) -> ArtifactRef:
         checksum=receipt.commit_id,
         producing_run_id=context.identity.run_id,
     )
+
+
+def read_bundle(reference: ArtifactRef, context: RunContext):
+    from gmldf.model_lifecycle.bundles import decode_bundle
+    from gmldf.model_lifecycle.trust import read_artifact
+
+    manifest = decode_bundle(read_artifact(reference, context))
+    if (
+        manifest.bundle_version != reference.version
+        or manifest.identity.run_id != reference.producing_run_id
+    ):
+        raise FrameworkError("DATA_INVALID", path="model.bundle.identity")
+    return manifest
