@@ -142,6 +142,14 @@ def preflight(
                 profile=workflow.execution.profile,
             )
             requests.append((request, "ml.input_transfer"))
+        requests.append(
+            (
+                CapabilityRequest(
+                    operation="save", engine=training_engine, profile=workflow.execution.profile
+                ),
+                "model.bundle",
+            )
+        )
     if workflow.model is not None:
         requests.append((CapabilityRequest(**shared, operation="predict"), "model.uri"))
     policy.check(workflow, context, operations=[request.operation for request, _ in requests])

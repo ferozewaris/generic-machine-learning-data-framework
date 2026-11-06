@@ -196,6 +196,7 @@ def test_explicit_transfer_checks_training_on_target_engine_only(workflow, conte
             declaration(
                 "fit", "fit", task="classification", algorithm="random_forest", status="verified"
             ),
+            declaration("save", "save", status="verified"),
             Capability(
                 id="transfer",
                 operation="transfer",
@@ -206,7 +207,7 @@ def test_explicit_transfer_checks_training_on_target_engine_only(workflow, conte
             ),
         ]
     )
-    allowed = context.allowed_capabilities + ["fit", "transfer"]
+    allowed = context.allowed_capabilities + ["fit", "transfer", "save"]
     result = preflight(
         training,
         context.model_copy(update={"allowed_capabilities": allowed}),
@@ -284,6 +285,7 @@ def test_transferred_training_predictions_use_target_engine_writer(workflow, con
             declaration(
                 "fit", "fit", task="classification", algorithm="random_forest", status="verified"
             ),
+            declaration("save", "save", status="verified"),
             Capability(
                 id="transfer",
                 operation="transfer",
@@ -297,9 +299,55 @@ def test_transferred_training_predictions_use_target_engine_writer(workflow, con
     result = preflight(
         validate_config(values),
         context.model_copy(
-            update={"allowed_capabilities": context.allowed_capabilities + ["fit", "transfer"]}
+            update={
+                "allowed_capabilities": context.allowed_capabilities + ["fit", "transfer", "save"]
+            }
         ),
         CapabilityRegistry(capabilities),
         Policy(),
     )
     assert next(item for item in result if item.operation == "write").engine == "pandas"
+
+
+@pytest.mark.parametrize("denial", ["missing", "allowlist", "policy", "wrong_engine"])
+def test_training_requires_an_explicit_compatible_save_capability(workflow, context, denial):
+    from gmldf.core.config import validate_config
+
+    values = workflow.model_dump(exclude_unset=True)
+    values.update(
+        kind="train",
+        ml={
+            "task": "classification",
+            "algorithms": [{"name": "random_forest"}],
+            "evaluation": {"metric": "accuracy"},
+            "tuning": {"max_trials": 1, "timeout_seconds": 30.0},
+        },
+    )
+    capabilities = declarations() + [
+        declaration(
+            "fit", "fit", task="classification", algorithm="random_forest", status="verified"
+        ),
+        declaration("save", "save", status="verified"),
+    ]
+    allowed = context.allowed_capabilities + ["fit", "save"]
+    policy = Policy()
+    if denial == "missing":
+        capabilities.pop()
+    elif denial == "allowlist":
+        allowed.remove("save")
+    elif denial == "policy":
+        policy = Policy(operations=["read", "select", "write", "fit"])
+    else:
+        capabilities[-1] = capabilities[-1].model_copy(update={"engine": "spark"})
+    with pytest.raises(FrameworkError) as caught:
+        preflight(
+            validate_config(values),
+            context.model_copy(update={"allowed_capabilities": allowed}),
+            CapabilityRegistry(capabilities),
+            policy,
+        )
+    assert caught.value.error.code == (
+        "POLICY_DENIED" if denial in {"allowlist", "policy"} else "CAPABILITY_UNSUPPORTED"
+    )
+    if denial in {"missing", "wrong_engine"}:
+        assert caught.value.error.path == "model.bundle"

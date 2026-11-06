@@ -138,6 +138,7 @@ def provider_context_and_declarations():
             dependencies={"unlisted-package": "1.0"},
             install_extra="forecasting",
         ),
+        Capability(**shared, id="save", operation="save"),
     ]
     context = RunContext(
         identity=RunIdentity(

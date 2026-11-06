@@ -75,3 +75,8 @@ model references must also appear in `artifacts`, and `trials` must equal the
 training candidate evidence. Dataset handles and pipeline bytes remain private
 and absent from JSON. Runs without training omit this field from serialized
 output, preserving the data-only result shape.
+
+Training preflight includes a mandatory `save` capability on the actual training
+engine (the transfer target when explicitly enabled). Both capability permission
+and operation policy must allow saving before any provider reads or fits data.
+This prerequisite does not itself compose a training workflow.
