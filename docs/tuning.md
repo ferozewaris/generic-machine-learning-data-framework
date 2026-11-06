@@ -84,7 +84,7 @@ MAE is minimized using validation targets alone. Equal scores retain configured
 trial order. An installed unlisted algorithm is never fitted, and a listed
 baseline may win. Test targets do not participate in selection. This result is
 not itself the assessed `TrainingResult`; the assessment and publication APIs below
-produce that result. Optional full-data refit remains a later task.
+produce that result. Optional full-data refit is now available through [the separate refit phase](refit.md).
 The native assessment primitive below now performs train+validation refitting and
 untouched test assessment.
 
@@ -150,3 +150,7 @@ unfinished.
 ```sh
 .venv/bin/python -m pytest tests/contract/automl/test_refit_assessment.py tests/unit/automl/test_leakage.py -q
 ```
+
+The explicit optional [full-data refit phase](refit.md) preserves this evaluated
+artifact/report and returns a distinct refitted artifact only when requested.
+CLI workflow composition remains T020.

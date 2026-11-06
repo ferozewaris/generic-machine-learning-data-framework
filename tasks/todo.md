@@ -749,7 +749,7 @@ python3 -m pytest tests/unit/automl/test_search.py tests/unit/automl/test_select
 
 <a id="t018"></a>
 
-### [ ] T018: Enforce training deadlines and cancellation
+### [x] T018: Enforce training deadlines and cancellation
 
 **Description:** Deliver this automl capability through the provider contracts, keeping previously completed paths working.
 
@@ -757,14 +757,14 @@ python3 -m pytest tests/unit/automl/test_search.py tests/unit/automl/test_select
 
 **Acceptance criteria:**
 
-- [ ] Expiry prevents new fits and supported workers stop on cancellation/deadline, including refit/test stages.
+- [x] Expiry prevents new fits and supported workers stop on cancellation/deadline, including refit/test stages.
 - [x] Controlled-clock tests distinguish candidate failures from fatal policy/auth/shared-data failures.
 - [x] Unsupported enforcement modes fail preflight instead of promising a timeout they cannot enforce.
 
 **Verification:**
 
 ```sh
-python3 -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test_worker_stop.py -q
+python3 -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test_worker_stop.py tests/unit/automl/test_leakage.py tests/contract/automl/test_refit.py -q
 ```
 
 - [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
@@ -781,6 +781,8 @@ python3 -m pytest tests/unit/automl/test_limits.py tests/integration/automl/test
 **Estimated scope:** Medium (4 files).
 
 **Partial evidence:**33 controlled/search-limit cases and15 real-process tests/565 full tests, Ruff/format/build pass. Exact expiry, context binding, consumed budgets, fatal error classification, process-group cleanup and interrupted-trial evidence verified. Independent final review clean. Actual assessment/refit phase reuse is pending T019/T085; the first criterion and task remain unchecked.
+
+**Completion evidence:**T019 assessment/publication and T085 refit now reuse the same bound budget. Actual active assessment/refit workers stop/reap under consumed-budget expiry/cancellation; no new fit starts at expiry; late publication/monitor failures retain completed references.734 integrated tests and required lint/format/build checks pass; independent reviews clean. CLI cancellation remains separate T031; other host profiles are unverified.
 
 <a id="t019"></a>
 
@@ -818,9 +820,9 @@ python3 -m pytest tests/contract/automl/test_refit_assessment.py tests/unit/auto
 
 ### Checkpoint C07: After T017, T018, T019
 
-- [ ] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
-- [ ] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
-- [ ] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
+- [x] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
+- [x] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
+- [x] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
 
 
 ## Stage 08: T021, T022, T085
@@ -898,25 +900,27 @@ python3 -m pytest tests/contract/model_lifecycle/test_roundtrip.py tests/unit/mo
 
 <a id="t085"></a>
 
-### [ ] T085: Refit the selected pipeline only when configured
+### [x] T085: Refit the selected pipeline only when configured
 
 **Description:** Implement the confirmed optional full-data refit while preserving evaluated model identity and assessment evidence.
+
+**Implementation slices:** selected full-data fit/publication and accounting; failure/budget regression checks; real CSV/YAML provider composition and documentation.
 
 **Spec:** [SPEC-automl.md](../SPEC-automl.md)
 
 **Acceptance criteria:**
 
-- [ ] Default false returns the evaluated model; true fits only the selected configuration on all eligible supplied training-run data and returns a distinct refitted model.
-- [ ] Retain both immutable artifact identities and the original report; scores never imply refitted performance, and forecast cutoffs reflect each artifact's fitted data.
-- [ ] Requested refit obeys the same overall deadline, fails visibly if incomplete, and never triggers another search or ordinary-inference refit.
+- [x] Default false returns the evaluated model; true fits only the selected configuration on all eligible supplied training-run data and returns a distinct refitted model.
+- [x] Retain both immutable artifact identities and the original report; scores never imply refitted performance, and forecast cutoffs reflect each artifact's fitted data.
+- [x] Requested refit obeys the same overall deadline, fails visibly if incomplete, and never triggers another search or ordinary-inference refit.
 
 **Verification:**
 
 ```sh
-python3 -m pytest tests/contract/automl/test_refit.py tests/e2e/test_refit.py -q
+python3 -m pytest tests/contract/automl/test_refit.py tests/e2e/test_refit_pipeline.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T019, T022
 
@@ -925,15 +929,17 @@ python3 -m pytest tests/contract/automl/test_refit.py tests/e2e/test_refit.py -q
 - `src/gmldf/automl/refit.py`
 - `src/gmldf/model_lifecycle/bundles.py`
 - `tests/contract/automl/test_refit.py`
-- `tests/e2e/test_refit.py`
+- `tests/e2e/test_refit_pipeline.py`
 
 **Estimated scope:** Medium (4 files).
 
+**Evidence:**17 real refit contracts plus2 CSV/config provider e2e cases;734 full-suite tests and Ruff/format/build/diff checks pass. Initial missing-module and incompatible pipeline-intent tests reproduced RED/fixed. Actual naive/ARIMA full-data models reload with unchanged selected parameters and new cutoff; evaluated bytes/report/test predictions remain unchanged. Expiry, cancellation, context/allowance binding, saver failure and late monitor errors preserve truthful completed references; active owned workers are stopped/reaped. Final independent review clean; no useful simplification. CLI training composition remains T020.
+
 ### Checkpoint C08: After T021, T022, T085
 
-- [ ] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
-- [ ] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
-- [ ] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
+- [x] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
+- [x] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
+- [x] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
 
 
 ## Stage 09: T020, T023, T024

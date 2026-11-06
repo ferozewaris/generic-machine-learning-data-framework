@@ -10,7 +10,7 @@ For the user's explicit ML task, algorithm list, and metric, return the best suc
 
 The [confirmed intent](docs/intent/generic-data-ml-library.md) requires classification, regression, forecasting, and clustering in the first release. None is a follow-up release.
 
-Implemented subset: T014 temporal data validation and T015–T016 explicit local naive/ARIMA candidate evaluation, plus T086 offline versioned domains and T017 finite validation search; see docs/forecasting-fixture.md and docs/tuning.md. T018 shared budgets/owned workers are integrated with search and assessment. T019 preserves a serialized assessed naive/ARIMA pipeline in a published core TrainingResult with exact evidence and separate fit accounting. Trusted public loading is verified in T022. Full-data-refit phase verification, workflow integration and other requested algorithms remain pending.
+Implemented subset: T014 temporal data validation and T015–T016 explicit local naive/ARIMA candidate evaluation, plus T086 offline versioned domains and T017 finite validation search; see docs/forecasting-fixture.md and docs/tuning.md. T018 shared budgets/owned workers are integrated with search and assessment. T019 preserves a serialized assessed naive/ARIMA pipeline in a published core TrainingResult with exact evidence and separate fit accounting. Trusted public loading is verified in T022. [Optional full-data refit](docs/refit.md) is verified in T085, including shared-budget enforcement. Workflow integration and other requested algorithms remain pending.
 
 ## Tech Stack
 

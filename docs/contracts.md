@@ -62,3 +62,9 @@ source roots, separate from the output artifact root. It defaults to empty and
 survives JSON restoration as policy metadata. It does not imply pickle permission
 or convert an integrity checksum into proof of trust. The local verified-byte
 reader additionally requires its load capability and secure descriptor traversal.
+
+Optional full-data refit records `TrainingResult.refit_fit_count` and
+`refit_duration_seconds` separately from candidate/assessment accounting.
+The returned `model` selects `refit_model` when requested; `assessment` and
+`predictions` continue to describe the evaluated artifact and its untouched test
+window. See [refit semantics](refit.md).

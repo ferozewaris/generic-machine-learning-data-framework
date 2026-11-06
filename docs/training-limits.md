@@ -1,15 +1,15 @@
 # Local training budgets and workers
 
-T018 is in progress. These primitives are verified on CPython3.11.18/macOS arm64;
-search and native test assessment use the worker/budget path; optional full-data
-refit and CLI training remain pending.
+The local primitives are verified on CPython3.11.18/macOS arm64. Search, native
+test assessment and optional full-data refit share the worker/budget path. CLI
+training integration remains T020.
 
 `TrainingBudget(context, timeout_seconds)` captures a positive finite relative
 budget using a monotonic clock. An earlier `RunContext.deadline` shortens that
 budget. Callers reuse the same object across phases. `check()` raises
 `TrainingStopped` with reason `deadline` or `cancelled`; a cancellation callback
 must return a boolean. Callback failures become safe fatal execution errors.
-A supplied test clock can verify exact expiry without sleeping. Search and assessment validate
+A supplied test clock can verify exact expiry without sleeping. Search, assessment and refit validate
 that a supplied budget belongs to the same context object and was created with a
 relative allowance no greater than its configured timeout. Incompatible reuse
 rejects; checking the binding preserves consumed time.
@@ -61,5 +61,7 @@ Assessment snapshots serialization and evidence under the owned-worker budget.
 Publication uses the same bound budget, verifies a fresh prediction snapshot,
 and checks again after the saver returns. A completed artifact remains available
 in `TrainingStopped.evaluated_result` after late expiry/cancellation or in
-`TrainingFailed.evaluated_result` after a fatal monitor error. Full-data refit
-reuse and CLI cancellation remain pending.
+`TrainingFailed.evaluated_result` after a fatal monitor error. Optional full-data
+refit uses the same budget, preserves earlier evaluated artifacts on failure, and
+retains a completed refit artifact after a late stop. CLI cancellation remains
+pending T031. See [refit semantics](refit.md).

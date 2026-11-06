@@ -165,6 +165,9 @@ class TrainingResult(Manifest):
     assessment_fit_count: Annotated[int, Field(ge=0)] | None = None
     assessment_duration_seconds: Annotated[float, Field(ge=0)] | None = None
 
+    refit_fit_count: Annotated[int, Field(ge=0)] | None = None
+    refit_duration_seconds: Annotated[float, Field(ge=0)] | None = None
+
     def with_model_reference(self, reference: ArtifactRef) -> "TrainingResult":
         reference = ArtifactRef.model_validate_json(reference.model_dump_json())
         if (
