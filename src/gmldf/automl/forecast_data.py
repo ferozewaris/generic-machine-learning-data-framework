@@ -48,6 +48,8 @@ def validate_forecast_spec(
             raise ConfigError(f"ml.{name}", "required_for_forecasting")
     if spec.task != "forecasting":
         raise ConfigError("ml.task", "forecasting_required")
+    if spec.time_column == spec.target:
+        raise ConfigError("ml", "distinct_time_and_target_required")
     if spec.group_columns:
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.group_columns")
     try:
@@ -68,6 +70,13 @@ def validate_forecast_spec(
     train_end, validation_end, test_end = cutoffs
     if not train_end < validation_end < test_end:
         raise ConfigError("ml.split", "strictly_ordered_cutoffs_required")
+    try:
+        expected_validation = train_end + offset * spec.horizon
+        expected_test = validation_end + offset * spec.horizon
+    except (ValueError, OverflowError) as cause:
+        raise ConfigError("ml.frequency", "invalid_frequency_range") from cause
+    if expected_validation != validation_end or expected_test != test_end:
+        raise ConfigError("ml.split", "each_holdout_must_match_horizon")
     return spec, offset, cutoffs
 
 
