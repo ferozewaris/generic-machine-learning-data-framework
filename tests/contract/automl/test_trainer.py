@@ -328,3 +328,28 @@ def test_naive_trainer_does_not_import_unlisted_optional_backends(training_input
         timeout=30,
     )
     assert completed.returncode == 0, completed.stderr
+
+
+def test_all_native_candidates_failed_is_execution_failure_with_trial_evidence(training_inputs):
+    from gmldf.automl.base import TrainingFailure
+    from gmldf.automl.local import LocalForecastTrainer
+
+    data, spec, context = training_inputs
+    spec = MLSpec.model_validate(
+        {
+            **spec.model_dump(),
+            "algorithms": [
+                {
+                    "name": "statsmodels.arima",
+                    "parameters": {"order": [2, 1, 2], "trend": "t", "maxiter": 1},
+                }
+            ],
+        }
+    )
+    with pytest.raises(TrainingFailure) as caught:
+        LocalForecastTrainer().train(data, spec, context)
+    assert caught.value.error.code == "EXECUTION_FAILED"
+    assert len(caught.value.trials) == 1
+    assert caught.value.trials[0].status == "failed"
+    assert caught.value.completed is None
+    assert caught.value.cancelled is False

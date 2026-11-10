@@ -90,6 +90,8 @@ class LocalForecastTrainer:
                 raise FrameworkError("CAPABILITY_UNSUPPORTED", path="model.artifact_saver")
             spec, budget = self._prepare(spec, context)
             selection = search_forecasts(dataset, spec, context, budget=budget)
+            if selection.winner is None:
+                raise FrameworkError("EXECUTION_FAILED", path="ml.algorithms")
             assessment = assess_forecast(dataset, spec, selection, context, budget=budget)
             evaluated = publish_assessment(assessment, selection, context, budget=budget)
             return refit_forecast(dataset, spec, evaluated, context, budget=budget)
