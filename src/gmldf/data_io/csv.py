@@ -12,6 +12,7 @@ from pydantic import Field, ValidationError
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
 from gmldf.core.config import ConfigError, OutputSpec, SourceSpec, Spec, Text
 from gmldf.core.errors import FrameworkError
+from gmldf.core.runtime_profiles import PANDAS_LOCAL
 from gmldf.core.types import ColumnSpec, DatasetRef, RunContext, WriteReceipt
 from gmldf.data_io.local_paths import local_path
 from gmldf.data_io.local_publish import publish
@@ -25,12 +26,7 @@ CSV_READ = Capability(
     format="csv",
     status="verified",
     install_extra="pandas",
-    dependencies={
-        "pandas": "3.1.1",
-        "numpy": "2.4.6",
-        "python-dateutil": "4.0.0",
-        "tzdata": "2026.6",
-    },
+    dependencies=PANDAS_LOCAL,
 )
 COLUMN_TYPES = {"string", "int64", "float64", "boolean", "decimal", "date", "timestamp"}
 

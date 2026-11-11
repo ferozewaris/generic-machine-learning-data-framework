@@ -4,6 +4,7 @@ import platform
 from importlib.metadata import version
 
 from gmldf.core.capabilities import Capability
+from gmldf.core.runtime_profiles import PANDAS_LOCAL
 
 NAIVE_LAST = Capability(
     id="pandas_naive_last",
@@ -14,12 +15,7 @@ NAIVE_LAST = Capability(
     algorithm="naive.last",
     status="verified",
     install_extra="pandas",
-    dependencies={
-        "pandas": "3.1.1",
-        "numpy": "2.4.6",
-        "python-dateutil": "4.0.0",
-        "tzdata": "2026.6",
-    },
+    dependencies=PANDAS_LOCAL,
 )
 
 
