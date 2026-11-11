@@ -174,3 +174,124 @@ def test_invalid_training_intent_rejects_before_run_reservation_or_source_read(t
     assert json.loads(response.stderr.splitlines()[-1])["error"]["code"] == "CONFIG_INVALID"
     assert not (training_path.parent / "runs").exists()
     assert not (training_path.parent / "predictions.csv").exists()
+
+
+@pytest.fixture
+def inference_path(training_path, request):
+    from datetime import timedelta
+
+    from gmldf.execution.local import run_local
+
+    algorithm, refit = getattr(request, "param", ("naive.last", False))
+    values = yaml.safe_load(training_path.read_text())
+    values["ml"]["algorithms"] = [{"name": algorithm}]
+    if algorithm == "statsmodels.arima":
+        values["ml"]["algorithms"][0]["parameters"] = {"order": [1, 0, 0], "trend": "c"}
+    values["ml"]["refit_on_all_data"] = refit
+    training_path.write_text(yaml.safe_dump(values))
+    training = run_local(training_path, run_id="training", output_dir=Path("runs"))
+    assert training.status == "succeeded"
+    fit = training.training.refit_fit if refit else training.training.evaluated_fit
+    (training_path.parent / "future.csv").write_text(
+        "date\n"
+        + "".join(
+            (fit.cutoff + timedelta(days=i + 1)).strftime("%Y-%m-%d") + "\n" for i in range(3)
+        )
+    )
+    values.update(kind="infer", name="inference-cli", model={"uri": training.training.model.uri})
+    values.pop("ml")
+    values["sources"][0].update(location="future.csv", columns={"date": "timestamp"})
+    values["outputs"][0].update(dataset="ml.predictions", location="future-predictions.csv")
+    path = training_path.parent / "inference.yaml"
+    path.write_text(yaml.safe_dump(values))
+    return path, training, fit
+
+
+def invoke_inference(path, *options):
+    return subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-m",
+            "gmldf",
+            "run",
+            "--config",
+            str(path),
+            "--run-id",
+            "inference",
+            "--output-dir",
+            "runs",
+            *options,
+        ],
+        cwd=path.parent.parent,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+@pytest.mark.parametrize(
+    "inference_path",
+    [
+        ("naive.last", False),
+        ("naive.last", True),
+        ("statsmodels.arima", False),
+        ("statsmodels.arima", True),
+    ],
+    indirect=True,
+)
+def test_cli_inference_uses_explicit_trust_and_actual_returned_artifact_origin(inference_path):
+    from datetime import timedelta
+
+    import pandas as pd
+
+    path, training, fit = inference_path
+    options = ["--trusted-artifact-root", str(path.parent / "runs/training")]
+    if training.trials[0].algorithm == "statsmodels.arima":
+        options.append("--allow-pickle")
+    response = invoke_inference(path, *options)
+    assert response.returncode == 0, response.stderr
+    result = json.loads(response.stdout)
+    assert result["status"] == "succeeded"
+    assert result["artifacts"] == [training.training.model.model_dump(mode="json")]
+    assert result["trials"] == [] and "training" not in result
+    assert json.loads((path.parent / "runs/inference/result.json").read_text()) == result
+    output = pd.read_csv(path.parent / "future-predictions.csv")
+    assert pd.to_datetime(output["timestamp"], utc=True).to_list() == [
+        fit.cutoff + timedelta(days=i + 1) for i in range(3)
+    ]
+    assert result["writes"][0]["row_count"] == 3
+
+
+def test_cli_inference_does_not_treat_the_output_root_as_model_trust(inference_path):
+    path, _, _ = inference_path
+    response = invoke_inference(path)
+    assert response.returncode == 2
+    assert response.stdout == ""
+    assert json.loads(response.stderr.splitlines()[-1])["error"]["code"] == "POLICY_DENIED"
+    assert not (path.parent / "runs/inference").exists()
+    assert not (path.parent / "future-predictions.csv").exists()
+
+
+@pytest.mark.parametrize("inference_path", [("statsmodels.arima", False)], indirect=True)
+def test_cli_inference_requires_separate_executable_serialization_permission(inference_path):
+    path, training, _ = inference_path
+    response = invoke_inference(path, "--trusted-artifact-root", str(path.parent / "runs/training"))
+    assert response.returncode == 2
+    result = json.loads(response.stdout)
+    assert result["status"] == "failed"
+    assert result["errors"][0]["code"] == "POLICY_DENIED"
+    assert result["artifacts"] == [training.training.model.model_dump(mode="json")]
+    assert not (path.parent / "future-predictions.csv").exists()
+
+
+@pytest.mark.parametrize(
+    "options", [{"allow_pickle": "false"}, {"trusted_artifact_roots": "/approved"}]
+)
+def test_python_execution_rejects_ambiguous_trust_parameters_before_work(training_path, options):
+    from gmldf.core.config import ConfigError
+    from gmldf.execution.local import run_local
+
+    with pytest.raises(ConfigError):
+        run_local(training_path, run_id="training", output_dir=Path("runs"), **options)
+    assert not (training_path.parent / "runs").exists()

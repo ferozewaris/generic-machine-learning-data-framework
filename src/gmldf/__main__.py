@@ -15,7 +15,12 @@ def _run(args) -> int:
     print(json.dumps({"event": "started"}), file=sys.stderr)
     try:
         result = run_local(
-            args.config, profile=args.profile, run_id=args.run_id, output_dir=args.output_dir
+            args.config,
+            profile=args.profile,
+            run_id=args.run_id,
+            output_dir=args.output_dir,
+            trusted_artifact_roots=args.trusted_artifact_root,
+            allow_pickle=args.allow_pickle,
         )
     except (Exception, KeyboardInterrupt) as cause:
         error = public_error(cause)
@@ -40,6 +45,18 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--profile")
     run.add_argument("--run-id", required=True)
     run.add_argument("--output-dir", type=Path, required=True)
+    run.add_argument(
+        "--trusted-artifact-root",
+        type=Path,
+        action="append",
+        default=[],
+        help="approve a local directory for model reads (repeatable)",
+    )
+    run.add_argument(
+        "--allow-pickle",
+        action="store_true",
+        help="permit executable pickle loading from approved model roots",
+    )
     args = parser.parse_args(argv)
     if args.command == "run":
         return _run(args)

@@ -6,7 +6,7 @@ Install the local optional profile (`python -m pip install '.[pandas]'`, or `'.[
 python -m gmldf run --config /path/to/workflow.yaml --profile local --run-id data_demo --output-dir runs
 ```
 
-This executes data-only pandas CSV/Parquet workflows with select/cast/sort and local forecasting training with explicitly listed naive/ARIMA candidates. Training requires `input_dataset`, complete temporal split settings, an explicit metric and bounded tuning configuration. Install `.[arima]` when selecting ARIMA; the naive path uses `.[pandas]`. Unsupported engines, host profiles, connectors and workflow kinds reject before business data access. Engine selection comes only from config. The command uses the same workflow runner as Python coordination; `gmldf.execution.local.run_local(config_path, profile=..., run_id=..., output_dir=Path(...))` returns its `RunResult`.
+This executes data-only pandas CSV/Parquet workflows with select/cast/sort and local forecasting train/infer workflows with explicitly listed naive/ARIMA candidates. Training requires `input_dataset`, complete temporal split settings, an explicit metric and bounded tuning configuration. Install `.[arima]` when selecting ARIMA; the naive path uses `.[pandas]`. Unsupported engines, host profiles, connectors and workflow kinds reject before business data access. Engine selection comes only from config. The command uses the same workflow runner as Python coordination; `gmldf.execution.local.run_local(config_path, profile=..., run_id=..., output_dir=Path(...))` returns its `RunResult`.
 
 Relative source/output locations, relative local `file:` URIs and relative `--output-dir` resolve against the config directory. Absolute paths remain absolute. The output directory holds a per-run subdirectory, so this command reserves `<config directory>/runs/data_demo/`. It writes `identity.json` and `result.json` there using atomic no-replacement publication. Configured business outputs may not alias those reserved paths.
 
@@ -23,4 +23,24 @@ use `dataset: ml.test_predictions`. The default returned model is evaluated;
 assessment and heldout predictions. Required output failure retains completed
 models in the failed result and does not replace existing destinations. Only
 selected capability dependencies enter runtime identity, so a naive run does not
-require installed ARIMA packages. Inference CLI composition remains pending T023.
+require installed ARIMA packages. Inference uses an absolute bundle URI in `model.uri` and an explicit named
+`input_dataset`; only the configured future feature rows are read.
+
+```sh
+python -m gmldf run --config /path/to/inference.yaml --run-id infer_demo --output-dir runs --trusted-artifact-root /approved/models
+```
+
+`--trusted-artifact-root` is repeatable and defaults to no approved model source.
+Relative root paths resolve against the config directory. The output directory
+does not grant read trust. ARIMA's executable serialization additionally requires
+`--allow-pickle`; JSON naive loading does not. The Python helper takes
+`trusted_artifact_roots=[Path("/approved/models")]` and `allow_pickle=True` when
+explicitly authorized. A string standing in for a path sequence or boolean is
+rejected before work. Native-format permission failures after resolution retain
+the pinned model reference in the failed result; no prediction output is written.
+
+Failed results containing only configuration, capability or policy rejections
+return exit2, including a denied native-format permission discovered after model
+resolution. A mixed result containing an execution/data/output/resource failure
+returns1. The JSON result remains failed and preserves completed references and
+receipts; an exit code alone is not proof that nothing committed.

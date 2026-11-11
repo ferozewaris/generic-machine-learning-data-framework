@@ -9,7 +9,7 @@ Depends on: data-io, processing, automl, model-lifecycle
 Execute one validated data-only, training, or inference workflow through the module contracts and report truthful stage and output status.
 
 The [confirmed intent](docs/intent/generic-data-ml-library.md) defines first-release scope; shared conventions are indexed in [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
-Implementation status: T010 data-only and T020 local pandas naive/ARIMA training coordination are implemented; see [workflow behavior](docs/workflow.md). Training uses the local CLI and provider contracts. Inference, further task/backend combinations, progress, general invocation cancellation and recovery remain pending. Requirements below retain the full agreed scope.
+Implementation status: T010 data-only, T020 training and T023 local pandas naive/ARIMA inference coordination are implemented; see [workflow behavior](docs/workflow.md). Local training and trusted inference use the CLI and provider contracts. Further task/backend combinations, progress, general invocation cancellation and recovery remain pending. Requirements below retain the full agreed scope.
 
 ## Tech Stack
 

@@ -225,3 +225,37 @@ def test_relative_file_uris_resolve_against_config_directory(config_path):
     assert response.returncode == 0, response.stderr
     assert (config_path.parent / "output.csv").read_text() == "x\n1\n2\n"
     assert not (config_path.parent.parent / "output.csv").exists()
+
+
+@pytest.mark.parametrize(
+    "codes, expected",
+    [
+        (["CONFIG_INVALID"], 2),
+        (["CAPABILITY_UNSUPPORTED"], 2),
+        (["POLICY_DENIED"], 2),
+        (["POLICY_DENIED", "EXECUTION_FAILED"], 1),
+    ],
+)
+def test_failed_result_exit_code_preserves_rejection_and_mixed_failure_semantics(codes, expected):
+    from datetime import datetime, timezone
+
+    from gmldf.core.errors import ErrorInfo
+    from gmldf.core.types import RunIdentity, RunResult
+    from gmldf.execution.local import exit_code
+
+    now = datetime.now(timezone.utc)
+    result = RunResult(
+        identity=RunIdentity(
+            run_id="run",
+            attempt_id="attempt",
+            config_digest="sha256:" + "a" * 64,
+            code_version="test",
+            environment={"python": "3.11"},
+        ),
+        status="failed",
+        reason="failed",
+        started_at=now,
+        finished_at=now,
+        errors=[ErrorInfo(code=code) for code in codes],
+    )
+    assert exit_code(result) == expected

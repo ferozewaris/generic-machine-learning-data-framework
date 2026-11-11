@@ -1,6 +1,6 @@
 # Workflow coordination
 
-`gmldf.workflow.runner.run(config, context, providers)` executes a validated `WorkflowSpec` with a caller-owned `RunContext` and `ProviderSet`. The current runner supports `kind: data` and `kind: train`; inference coordination remains pending.
+`gmldf.workflow.runner.run(config, context, providers)` executes a validated `WorkflowSpec` with a caller-owned `RunContext` and `ProviderSet`. The runner supports local pandas `kind: data`, `kind: train` and `kind: infer` through supplied providers.
 
 Construct providers explicitly in the execution environment:
 
@@ -54,3 +54,24 @@ Explicit cross-engine transfer is rejected until its runtime provider is impleme
 See [local training](training.md) for the concrete forecasting trainer. Local CLI
 training composition uses these same providers; other engines/tasks retain their
 full agreed scope in the backlog.
+
+Inference requires `input_dataset`, `model.uri`, and a lifecycle provider. After
+pure load/predict preflight, `model_resolve` pins an immutable reference once,
+then `model_load` completes before source ingestion. Failure in either skips
+source reads. The prediction stage verifies batch features and predicts without
+fitting, exposing `ml.predictions` for outputs. `RunResult.artifacts` records the
+chosen model's exact URI/version/checksum/producing run, including when later
+prediction/output work fails. Inference has no training result or trials.
+
+Forecast input rows explicitly supply the requested future dates/horizon. Dates
+must start immediately after the chosen artifact's actual fit cutoff and follow
+its stored frequency. A refitted artifact can have a different origin from the
+evaluated artifact; inference never substitutes one for the other. Feature
+validation refines only verified batch nullability; source schemas and native
+values remain unchanged. See [model loading](model-loading.md).
+
+Synchronous stage coordination observes a strict boolean cancellation callback
+before/after actions; later work is skipped only when no action is still running.
+This does not interrupt an in-progress synchronous provider call. General process
+interrupt/resource ownership remains T031. CLI trust options are documented in
+[local execution](local-execution.md).

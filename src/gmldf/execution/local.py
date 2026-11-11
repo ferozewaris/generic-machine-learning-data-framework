@@ -3,6 +3,7 @@
 import hashlib
 import json
 import platform
+from collections.abc import Sequence
 from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -34,11 +35,14 @@ def _providers(config) -> ProviderSet:
         if any(output.connector == "parquet" for output in config.outputs):
             writers["parquet"] = PandasParquetWriter()
     trainer, lifecycle = None, None
-    if config.kind == "train":
-        from gmldf.automl.local import LocalForecastTrainer
+    if config.kind in {"train", "infer"}:
         from gmldf.model_lifecycle import local
 
-        trainer, lifecycle = LocalForecastTrainer(), local
+        lifecycle = local
+        if config.kind == "train":
+            from gmldf.automl.local import LocalForecastTrainer
+
+            trainer = LocalForecastTrainer()
     return ProviderSet(
         readers=readers,
         writers=writers,
@@ -49,8 +53,20 @@ def _providers(config) -> ProviderSet:
 
 
 def run_local(
-    config_path: Path, *, profile: str | None = None, run_id: str, output_dir: Path
+    config_path: Path,
+    *,
+    profile: str | None = None,
+    run_id: str,
+    output_dir: Path,
+    trusted_artifact_roots: Sequence[Path] = (),
+    allow_pickle: bool = False,
 ) -> RunResult:
+    if type(allow_pickle) is not bool:
+        raise ConfigError("allow_pickle", "boolean_required")
+    if not isinstance(trusted_artifact_roots, Sequence) or any(
+        not isinstance(root, Path) for root in trusted_artifact_roots
+    ):
+        raise ConfigError("trusted_artifact_roots", "path_sequence_required")
     config_path = Path(config_path).absolute()
     config = load_config(config_path).model_dump(exclude_unset=True)
     if profile is not None:
@@ -77,8 +93,6 @@ def run_local(
                     if not path.is_absolute():
                         spec["location"] = (config_path.parent / path).absolute().as_uri()
     workflow = validate_config(config)
-    if workflow.kind not in {"data", "train"}:
-        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="kind")
     providers = _providers(workflow)
     selected = (*providers.readers.values(), *providers.writers.values(), providers.processing)
     selected += tuple(
@@ -110,9 +124,13 @@ def run_local(
     context = RunContext(
         identity=identity,
         artifact_root=folder.as_uri(),
+        trusted_artifact_roots=[
+            (config_path.parent / root).absolute().as_uri() for root in trusted_artifact_roots
+        ],
         allowed_capabilities=[
             capability.id for provider in selected for capability in provider.capabilities
-        ],
+        ]
+        + (["local_pickle_load"] if allow_pickle else []),
     )
     capabilities = providers.validate(workflow, context)
     environment = dict(identity.environment)
@@ -150,4 +168,9 @@ def run_local(
 
 
 def exit_code(result: RunResult) -> int:
+    if result.status == "failed" and all(
+        error.code in {"CONFIG_INVALID", "CAPABILITY_UNSUPPORTED", "POLICY_DENIED"}
+        for error in result.errors
+    ):
+        return 2
     return {"succeeded": 0, "failed": 1, "cancelled": 130}.get(result.status, 1)

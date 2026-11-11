@@ -93,7 +93,7 @@ and obtains the bundle version/producing run from validated metadata; it execute
 no native model bytes. Loading rereads against that pinned checksum, so replacing
 the selected path after resolution fails. A trusted root or computed hash does
 not grant executable-serialization permission: ARIMA still requires the separate
-pickle capability. Full inference workflow/CLI composition remains T023 work.
+pickle capability. Workflow/CLI inference uses this same resolution and loading path.
 
 Workflow inference calls `predictor.validate_features(dataset)` before strict
 `predict`. This boundary checks bound pandas batch column names/types, row-count
