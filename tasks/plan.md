@@ -1,6 +1,6 @@
 # Implementation Plan: Generic Data and Machine Learning Library
 
-Updated: 2026-11-06
+Updated: 2026-11-10
 Status: implementation in progress; completed tasks and evidence are recorded in the backlog.
 Task status source: [todo.md](todo.md).
 
@@ -247,9 +247,9 @@ Further implementation follows the remaining dependencies. External package publ
 - Scope: complete T005–T087 in dependency order (T080 optional), preserving T001–T004.
 - Baseline: clean `codex/library-core` at 16553d6; no applicable AGENTS.md found in repository or parent paths. Existing suite: 86 tests.
 - Checks: `.venv/bin/python -m pytest`, Ruff check/format, `build --no-isolation`, `git diff --check`. No type checker configured.
-- Current slice: T020 training workflow composition after verified T085 optional refit and completed T018 shared-budget acceptance. T001–T019, T021–T022, T085–T087 completed with acceptance evidence.
+- Current slice: T023 immutable inference workflow after completed T020 training workflow/CLI. T001–T022, T085–T087 completed with acceptance evidence.
 - Workflow: focused RED/GREEN → five-axis review/mutation check → fix → simplify only when useful → recheck → atomic local commit. No push, merge, deploy, or provisioning.
-- Pending: T018 onward as ordered above (T019/T021/T086/T087 complete). No other later capability is claimed implemented.
+- Pending: T023–T084 in dependency order; T080 is optional. No other later capability is claimed implemented.
 - External evidence: real Kubernetes/AWS/Databricks/Snowflake/database/cloud-service checks need existing authorized environments; continue independent local work. Optional T080 needs user data and is not required for release.
 - T005a: 6 error-contract tests pass (92 total); RED confirmed missing module, plus unhashable-code regression. Message-guard mutation caught. Ruff/build pass. Five-axis review: no actionable findings; no simplification justified. Mutation restored and focused suite rechecked.
 - Findings: malformed code list initially escaped as TypeError; fixed with boundary type check. Later task evidence remains pending.
@@ -399,3 +399,9 @@ Further implementation follows the remaining dependencies. External package publ
 
 - T020 trainer review fix: real maxiter1 ARIMA nonconvergence reproduced CONFIG_INVALID RED; explicit no-winner handling now reports EXECUTION_FAILED while preserving the failed trial.26 trainer cases pass, Ruff/format/build/diff checks pass; independent final review clean and no useful simplification. Prior session6935 handle is missing, so fresh full suite22317 is running before checkpointing. Coordinator/CLI remain next; T020 unchecked.
 - T020 concrete trainer slice verified:780 full-suite tests pass in100.35s; final independent review clean, no simplification justified.26 focused trainer cases cover both native profiles/refit policies and safe failure evidence. New coordinator contracts are being developed separately; T020 remains unchecked.
+
+- T020 coordinator WIP:8 unsupported-kind RED contracts preceded provider-based training coordination.53 workflow tests now pass, including real CSV→prepared named input→native trainer→immutable store→heldout predictions for both refit policies. Mandatory assessment/save/output failure, independent data outputs, completed artifacts and confirmed cancellation are truthful. Model-role/trial-evidence gaps reproduced RED/fixed. Independent review found unsafe model-copy references, malformed trials and truthy nonboolean cancellation;6 regression cases reproduce/fix those boundaries, including raw serializer-warning privacy. Refit-policy mutation caught1failure, restored/rechecked. Full suite19789 running; build/format/diff pass, one test import-layout lint finding queued for correction. T020 remains unchecked pending final checks and CLI slice.
+- T020 coordinator review completion:805 full tests passed before final allowlist guard; review then reproduced a schema-valid unlisted failed trial. Shared configured-id guard fixes it,54 workflow cases pass; no further simplification justified beyond reusing that set. Artifact-role/trial-evidence validation prevents escaping core errors, serializer warnings cannot expose provider values. Test import layout corrected.7 local CLI contracts now reproduce unsupported-kind RED and will drive the immediately following runtime slice; final integrated full-suite recheck follows that implementation.
+- T020 local runtime composition:7 CLI missing-kind RED cases now pass for naive/ARIMA with both returned-model policies, persisted exact results, collision-preserved artifacts, no unselected dependency queries, and invalid intent before reservation/source access. Provider preflight now returns the canonical selected capability tuple for exact runtime identity; its missing-return RED contract passes.89 affected workflow/execution/e2e cases pass; Ruff/format/build/diff pass. Independent runtime/CLI review clean; no useful simplification. Final integrated suite89888 running before task acceptance is marked.
+
+- T020 completed:35 training/workflow contracts plus7 CLI cases;814 full-suite tests and Ruff/format/build/diff pass. Final coordinator/runtime independent reviews clean; all reproduced in-scope findings fixed, no further simplification justified.25 required tasks complete,61 remain plus optional T080. Next T023: trusted URI→immutable reference resolution, provider-based load/predict before data and inference outputs; then T024 recipe. No inference/other-profile/external-host completion claim.

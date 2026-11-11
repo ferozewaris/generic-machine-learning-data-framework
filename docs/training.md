@@ -1,9 +1,9 @@
 # Local forecasting trainer
 
-T020 is in progress. `gmldf.automl.local.LocalForecastTrainer` now implements the
+`gmldf.automl.local.LocalForecastTrainer` now implements the
 training provider contract for configured local pandas naive/ARIMA forecasting.
 It composes the existing search, untouched assessment, immutable publication and
-optional full-data refit. Workflow/CLI coordination is the next slice. Other
+optional full-data refit. Workflow and local CLI coordination use these same provider contracts. Other
 requested first-release task/backend profiles remain in the agreed backlog.
 
 ```python

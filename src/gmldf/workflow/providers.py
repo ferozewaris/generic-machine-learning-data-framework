@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from gmldf.automl.base import Trainer
-from gmldf.core.capabilities import CapabilityRegistry, preflight
+from gmldf.core.capabilities import Capability, CapabilityRegistry, preflight
 from gmldf.core.config import ConfigError, Connector, WorkflowSpec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.policy import Policy
@@ -28,7 +28,7 @@ class ProviderSet:
         object.__setattr__(self, "readers", MappingProxyType(dict(self.readers)))
         object.__setattr__(self, "writers", MappingProxyType(dict(self.writers)))
 
-    def validate(self, config: WorkflowSpec, context: RunContext) -> None:
+    def validate(self, config: WorkflowSpec, context: RunContext) -> tuple[Capability, ...]:
         for collection, mapping in (("sources", self.readers), ("outputs", self.writers)):
             for index, spec in enumerate(getattr(config, collection)):
                 if spec.connector not in mapping:
@@ -53,7 +53,7 @@ class ProviderSet:
             )
         except ValueError as cause:
             raise FrameworkError("CONFIG_INVALID", path="providers") from cause
-        preflight(config, context, registry, self.policy)
+        selected = preflight(config, context, registry, self.policy)
         if config.kind == "train":
             self.trainer.validate(config.ml, context)
             self.lifecycle.validate_save(context)
@@ -63,3 +63,4 @@ class ProviderSet:
             self.processing.validate_step(step, context)
         for output in config.outputs:
             self.writers[output.connector].validate(output, context)
+        return selected

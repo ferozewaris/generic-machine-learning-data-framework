@@ -946,7 +946,7 @@ python3 -m pytest tests/contract/automl/test_refit.py tests/e2e/test_refit_pipel
 
 <a id="t020"></a>
 
-### [ ] T020: Compose a training workflow
+### [x] T020: Compose a training workflow
 
 **Description:** The fake is confined to tests; the production path requires a real supplied lifecycle provider and never reports success with a stub.
 
@@ -954,9 +954,9 @@ python3 -m pytest tests/contract/automl/test_refit.py tests/e2e/test_refit_pipel
 
 **Acceptance criteria:**
 
-- [ ] Training uses the explicit engine/task/candidates/metric, then exports predictions and distinct evaluated/optional-refit references through core contracts.
-- [ ] Model lifecycle is invoked through its declared interface using a contract fake until the concrete store is ready.
-- [ ] Mandatory assessment/save/output failures prevent a successful run; unsupported ML config fails before reads.
+- [x] Training uses the explicit engine/task/candidates/metric, then exports predictions and distinct evaluated/optional-refit references through core contracts.
+- [x] Model lifecycle is invoked through its declared interface using a contract fake until the concrete store is ready.
+- [x] Mandatory assessment/save/output failures prevent a successful run; unsupported ML config fails before reads.
 
 **Verification:**
 
@@ -964,7 +964,7 @@ python3 -m pytest tests/contract/automl/test_refit.py tests/e2e/test_refit_pipel
 python3 -m pytest tests/contract/workflow/test_training.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T019, T011, T085
 
@@ -975,6 +975,8 @@ python3 -m pytest tests/contract/workflow/test_training.py -q
 - `tests/contract/workflow/test_training.py`
 
 **Estimated scope:** Medium (3 files).
+
+**Evidence:**35 training-provider/workflow contracts plus7 local training CLI cases;814 full-suite tests and Ruff/format/build/diff checks pass. Real CSV pipelines and CLI cover naive/ARIMA, both returned-model policies, immutable publication, untouched prediction exports, safe partial artifacts/trials and mandatory failure states. Independent coordinator/runtime review findings reproduced RED and fixed; final review clean. No useful further simplification. Other task/backend profiles remain separately scoped in the backlog.
 
 <a id="t023"></a>
 

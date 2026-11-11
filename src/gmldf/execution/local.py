@@ -33,7 +33,19 @@ def _providers(config) -> ProviderSet:
             readers["parquet"] = PandasParquetReader()
         if any(output.connector == "parquet" for output in config.outputs):
             writers["parquet"] = PandasParquetWriter()
-    return ProviderSet(readers=readers, writers=writers, processing=PandasEngine())
+    trainer, lifecycle = None, None
+    if config.kind == "train":
+        from gmldf.automl.local import LocalForecastTrainer
+        from gmldf.model_lifecycle import local
+
+        trainer, lifecycle = LocalForecastTrainer(), local
+    return ProviderSet(
+        readers=readers,
+        writers=writers,
+        processing=PandasEngine(),
+        trainer=trainer,
+        lifecycle=lifecycle,
+    )
 
 
 def run_local(
@@ -65,10 +77,13 @@ def run_local(
                     if not path.is_absolute():
                         spec["location"] = (config_path.parent / path).absolute().as_uri()
     workflow = validate_config(config)
-    if workflow.kind != "data":
+    if workflow.kind not in {"data", "train"}:
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="kind")
     providers = _providers(workflow)
     selected = (*providers.readers.values(), *providers.writers.values(), providers.processing)
+    selected += tuple(
+        provider for provider in (providers.trainer, providers.lifecycle) if provider is not None
+    )
     root = (config_path.parent / output_dir).absolute()
     digest = (
         "sha256:"
@@ -99,11 +114,10 @@ def run_local(
             capability.id for provider in selected for capability in provider.capabilities
         ],
     )
-    providers.validate(workflow, context)
+    capabilities = providers.validate(workflow, context)
     environment = dict(identity.environment)
-    for provider in selected:
-        for capability in provider.capabilities:
-            environment.update({package: version(package) for package in capability.dependencies})
+    for capability in capabilities:
+        environment.update({package: version(package) for package in capability.dependencies})
     identity = identity.model_copy(update={"environment": environment})
     context = context.model_copy(update={"identity": identity})
     reserved = {(folder / name).resolve() for name in ("identity.json", "result.json")}
