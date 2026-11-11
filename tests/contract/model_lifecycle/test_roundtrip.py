@@ -618,3 +618,18 @@ def test_public_load_and_prediction_do_not_import_automl_orchestration(native_bu
         timeout=15,
     )
     assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.parametrize("native_bundle", ["naive.last", "statsmodels.arima"], indirect=True)
+def test_uri_resolution_feeds_existing_native_loader_without_changing_predictions(native_bundle):
+    from gmldf.model_lifecycle.local import resolve
+    from gmldf.model_lifecycle.serializers import load_native
+
+    result, context, native, _ = native_bundle
+    reference = save(result, context)
+    resolved = resolve(reference.uri, context)
+    assert resolved == reference
+    restored, metadata = load_native(resolved, context)
+    pd.testing.assert_frame_equal(restored.forecast(8), native.forecast(8), rtol=1e-12, atol=1e-12)
+    assert metadata.model == resolved
+    assert metadata.assessment.model == resolved

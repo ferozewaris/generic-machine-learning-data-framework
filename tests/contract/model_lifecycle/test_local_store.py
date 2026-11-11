@@ -506,3 +506,92 @@ def test_local_store_exposes_pure_save_preflight_without_payload_or_files(traini
     with pytest.raises(FrameworkError) as caught:
         local.validate_save(context.model_copy(update={"allowed_capabilities": []}))
     assert caught.value.error.code == "POLICY_DENIED"
+
+
+def test_resolve_approved_uri_returns_exact_published_reference_without_native_loading(
+    training, monkeypatch
+):
+    import pickle
+
+    from gmldf.model_lifecycle.local import resolve
+
+    result, context = training
+    reference = save(result, context)
+    context = context.model_copy(
+        update={
+            "trusted_artifact_roots": [context.artifact_root],
+            "allowed_capabilities": [*context.allowed_capabilities, "local_model_bundle_load"],
+        }
+    )
+    monkeypatch.setattr(
+        pickle, "loads", lambda *a, **kw: pytest.fail("resolution executed native bytes")
+    )
+    assert resolve(reference.uri, context) == reference
+
+
+@pytest.mark.parametrize("denial", ["root", "capability", "outside", "credentials", "malformed"])
+def test_uri_resolution_preserves_trust_policy_and_safe_errors(training, denial):
+    from gmldf.model_lifecycle.local import resolve
+
+    result, context = training
+    reference = save(result, context)
+    values = {
+        "trusted_artifact_roots": [context.artifact_root],
+        "allowed_capabilities": [*context.allowed_capabilities, "local_model_bundle_load"],
+    }
+    uri = reference.uri
+    if denial == "root":
+        values["trusted_artifact_roots"] = []
+    elif denial == "capability":
+        values["allowed_capabilities"] = []
+    elif denial == "outside":
+        values["trusted_artifact_roots"] = [context.artifact_root + "/elsewhere"]
+    elif denial == "credentials":
+        uri = "file://user:SENTINEL@host/model.zip"
+    else:
+        artifact_path(reference).write_bytes(b"not-a-bundle")
+    with pytest.raises(FrameworkError) as caught:
+        resolve(uri, context.model_copy(update=values))
+    assert caught.value.error.code == (
+        "POLICY_DENIED" if denial in {"root", "capability", "outside"} else "DATA_INVALID"
+    )
+    assert "SENTINEL" not in str(caught.value)
+
+
+def test_resolution_pins_content_so_later_replacement_cannot_load(training):
+    from gmldf.model_lifecycle.local import read_bundle, resolve
+
+    result, context = training
+    reference = save(result, context)
+    context = context.model_copy(
+        update={
+            "trusted_artifact_roots": [context.artifact_root],
+            "allowed_capabilities": [*context.allowed_capabilities, "local_model_bundle_load"],
+        }
+    )
+    resolved = resolve(reference.uri, context)
+    artifact_path(reference).write_bytes(b"replaced")
+    with pytest.raises(FrameworkError) as caught:
+        read_bundle(resolved, context)
+    assert caught.value.error.path == "model.checksum"
+
+
+def test_resolution_checksum_memory_failure_is_controlled(training, monkeypatch):
+    from gmldf.model_lifecycle import local
+
+    result, context = training
+    reference = save(result, context)
+    context = context.model_copy(
+        update={
+            "trusted_artifact_roots": [context.artifact_root],
+            "allowed_capabilities": [*context.allowed_capabilities, "local_model_bundle_load"],
+        }
+    )
+
+    def fail(*args):
+        raise MemoryError("PRIVATE")
+
+    monkeypatch.setattr(local, "checksum", fail)
+    with pytest.raises(FrameworkError) as caught:
+        local.resolve(reference.uri, context)
+    assert caught.value.error.code == "RESOURCE_LIMIT"

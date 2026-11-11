@@ -81,6 +81,24 @@ def read_bundle(reference: ArtifactRef, context: RunContext) -> BundleManifest:
     return manifest
 
 
+def resolve(uri: str, context: RunContext) -> ArtifactRef:
+    from gmldf.model_lifecycle.bundles import decode_bundle
+    from gmldf.model_lifecycle.trust import read_uri
+
+    try:
+        content = read_uri(uri, context)
+        manifest = decode_bundle(content)
+        return ArtifactRef(
+            uri=uri,
+            version=manifest.bundle_version,
+            kind="model",
+            checksum=checksum(content),
+            producing_run_id=manifest.identity.run_id,
+        )
+    except MemoryError as cause:
+        raise FrameworkError("RESOURCE_LIMIT", path="model.bundle") from cause
+
+
 def load(reference: ArtifactRef, context: RunContext) -> "Predictor":
     from pydantic import ValidationError
 

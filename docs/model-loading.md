@@ -76,3 +76,21 @@ audits and external-host checks remain in the release backlog.
 ```sh
 .venv/bin/python -m pytest tests/contract/model_lifecycle tests/unit/model_lifecycle -q
 ```
+
+For a configured local bundle URI, resolve approved metadata once before loading:
+
+```python
+from gmldf.model_lifecycle.local import resolve, load
+
+reference = resolve(bundle_uri, context)
+# Record this immutable reference for the inference run.
+predictor = load(reference, context)
+```
+
+Resolution uses the same explicit load permission, approved roots, descriptor-safe
+bounded read and complete archive checks. It computes the external content hash
+and obtains the bundle version/producing run from validated metadata; it executes
+no native model bytes. Loading rereads against that pinned checksum, so replacing
+the selected path after resolution fails. A trusted root or computed hash does
+not grant executable-serialization permission: ARIMA still requires the separate
+pickle capability. Full inference workflow/CLI composition remains T023 work.

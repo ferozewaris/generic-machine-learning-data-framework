@@ -152,3 +152,33 @@ def test_missing_descriptor_relative_open_support_is_a_capability_error(tmp_path
         read_artifact(reference, context)
     assert caught.value.error.code == "CAPABILITY_UNSUPPORTED"
     assert caught.value.error.path == "model.local_read"
+
+
+@pytest.mark.parametrize("boundary", [ArtifactRef, RunContext])
+def test_validation_memory_exhaustion_remains_a_safe_resource_failure(
+    tmp_path, monkeypatch, boundary
+):
+    _, _, reference, context = inputs(tmp_path)
+
+    def fail(*args, **kwargs):
+        raise MemoryError("PRIVATE")
+
+    monkeypatch.setattr(boundary, "model_dump_json", fail)
+    with pytest.raises(FrameworkError) as caught:
+        read_artifact(reference, context)
+    assert caught.value.error.code == "RESOURCE_LIMIT"
+    assert "PRIVATE" not in str(caught.value)
+
+
+def test_checksum_memory_exhaustion_remains_a_safe_resource_failure(tmp_path, monkeypatch):
+    from gmldf.model_lifecycle import trust
+
+    _, _, reference, context = inputs(tmp_path)
+
+    def fail(*args):
+        raise MemoryError("PRIVATE")
+
+    monkeypatch.setattr(trust, "checksum", fail)
+    with pytest.raises(FrameworkError) as caught:
+        read_artifact(reference, context)
+    assert caught.value.error.code == "RESOURCE_LIMIT"

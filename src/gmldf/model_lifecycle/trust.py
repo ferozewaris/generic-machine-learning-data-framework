@@ -6,12 +6,12 @@ import stat
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
 from gmldf.core.errors import FrameworkError
 from gmldf.core.local_files import local_path
-from gmldf.core.types import ArtifactRef, RunContext
+from gmldf.core.types import ArtifactRef, RunContext, SafeURI
 from gmldf.model_lifecycle.bundles import MAX_METADATA_BYTES, MAX_PIPELINE_BYTES, checksum
 
 MAX_ARTIFACT_BYTES = MAX_PIPELINE_BYTES + 3 * MAX_METADATA_BYTES + 4096
@@ -24,18 +24,52 @@ LOCAL_LOAD = Capability(
 )
 
 
-def read_artifact(reference: ArtifactRef, context: RunContext) -> bytes:
+def _prepare_read(context: RunContext) -> RunContext:
     try:
-        context = RunContext.model_validate_json(context.model_dump_json())
-        CapabilityRegistry([LOCAL_LOAD]).require(
-            CapabilityRequest(operation="load", engine="pandas", profile="local"),
-            allowed=context.allowed_capabilities,
-            path="model.bundle",
-        )
-        reference = ArtifactRef.model_validate_json(reference.model_dump_json())
+        context = RunContext.model_validate_json(context.model_dump_json(warnings=False))
+    except MemoryError as cause:
+        raise FrameworkError("RESOURCE_LIMIT", path="model.bundle") from cause
+    except (AttributeError, TypeError, ValueError) as cause:
+        raise FrameworkError("DATA_INVALID", path="model.uri") from cause
+    CapabilityRegistry([LOCAL_LOAD]).require(
+        CapabilityRequest(operation="load", engine="pandas", profile="local"),
+        allowed=context.allowed_capabilities,
+        path="model.bundle",
+    )
+    return context
+
+
+def read_artifact(reference: ArtifactRef, context: RunContext) -> bytes:
+    context = _prepare_read(context)
+    try:
+        reference = ArtifactRef.model_validate_json(reference.model_dump_json(warnings=False))
         if reference.kind != "model":
             raise FrameworkError("DATA_INVALID", path="model.kind")
-        if urlsplit(reference.uri).scheme != "file":
+        content = _read_uri(reference.uri, context)
+        if checksum(content) != reference.checksum:
+            raise FrameworkError("DATA_INVALID", path="model.checksum")
+        return content
+    except MemoryError as cause:
+        raise FrameworkError("RESOURCE_LIMIT", path="model.bundle") from cause
+    except (AttributeError, TypeError, ValueError) as cause:
+        raise FrameworkError("DATA_INVALID", path="model.uri") from cause
+
+
+def read_uri(uri: str, context: RunContext) -> bytes:
+    """Read bounded approved bytes for metadata resolution; does not approve native loading."""
+    context = _prepare_read(context)
+    try:
+        uri = TypeAdapter(SafeURI).validate_python(uri, strict=True)
+    except MemoryError as cause:
+        raise FrameworkError("RESOURCE_LIMIT", path="model.bundle") from cause
+    except (TypeError, ValueError) as cause:
+        raise FrameworkError("DATA_INVALID", path="model.uri") from cause
+    return _read_uri(uri, context)
+
+
+def _read_uri(uri: str, context: RunContext) -> bytes:
+    try:
+        if urlsplit(uri).scheme != "file":
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path="model.uri")
         if not context.trusted_artifact_roots:
             raise FrameworkError("POLICY_DENIED", path="trusted_artifact_roots")
@@ -43,7 +77,7 @@ def read_artifact(reference: ArtifactRef, context: RunContext) -> bytes:
             hasattr(os, flag) for flag in ("O_NOFOLLOW", "O_DIRECTORY", "O_NONBLOCK")
         ):
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path="model.local_read")
-        source = local_path(reference.uri, "model").resolve(strict=True)
+        source = local_path(uri, "model").resolve(strict=True)
         roots = []
         for uri in context.trusted_artifact_roots:
             if urlsplit(uri).scheme != "file":
@@ -57,10 +91,7 @@ def read_artifact(reference: ArtifactRef, context: RunContext) -> bytes:
         if not roots:
             raise FrameworkError("POLICY_DENIED", path="model.uri")
         root = max(roots, key=lambda value: len(value.parts))
-        content = _read_beneath(root, source.relative_to(root))
-        if checksum(content) != reference.checksum:
-            raise FrameworkError("DATA_INVALID", path="model.checksum")
-        return content
+        return _read_beneath(root, source.relative_to(root))
     except FrameworkError:
         raise
     except NotImplementedError as cause:
