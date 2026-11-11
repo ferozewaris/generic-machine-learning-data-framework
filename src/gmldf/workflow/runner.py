@@ -14,6 +14,7 @@ from gmldf.core.types import (
     ArtifactRef,
     CandidateRecord,
     DatasetRef,
+    PredictionResult,
     RunContext,
     RunResult,
     StageRecord,
@@ -26,18 +27,25 @@ from gmldf.workflow.providers import ProviderSet
 
 def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> RunResult:
     config = validate_config(config.model_dump(exclude_unset=True))
-    if config.kind not in {"data", "train"}:
-        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="kind")
     if config.ml is not None and config.ml.input_transfer.enabled:
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.input_transfer")
     providers.validate(config, context)
     started = datetime.now(timezone.utc)
     datasets, stages, writes, errors = {}, [], [], []
+    ready = set()
     training, trials, artifacts, cancelled = None, [], [], False
+    reference, predictor = None, None
     algorithms = {algorithm.name for algorithm in config.ml.algorithms} if config.ml else set()
 
+    def cancellation_requested():
+        requested = context.cancelled() if context.cancelled is not None else False
+        if type(requested) is not bool:
+            raise FrameworkError("EXECUTION_FAILED", path="context.cancelled")
+        return requested
+
     def execute(stage_id, dependencies, action, accept):
-        if cancelled or any(name not in datasets for name in dependencies):
+        nonlocal cancelled
+        if cancelled or any(name not in ready for name in dependencies):
             stages.append(
                 StageRecord(
                     stage_id=stage_id, status="skipped", finished_at=datetime.now(timezone.utc)
@@ -47,8 +55,11 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         stage_start = datetime.now(timezone.utc)
         error = None
         try:
-            value = action()
-            accept(value)
+            cancelled = cancellation_requested()
+            if not cancelled:
+                value = action()
+                accept(value)
+                cancelled = cancellation_requested()
         except Exception as cause:
             if not cancelled:
                 error = public_error(cause).model_copy(update={"stage_id": stage_id})
@@ -67,11 +78,48 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         if not isinstance(value, DatasetRef) or value.id != name or value.engine != config.engine:
             raise FrameworkError("DATA_INVALID", path="dataset")
         datasets[name] = value
+        ready.add(name)
+
+    def retain_reference(value):
+        nonlocal reference
+        try:
+            value = ArtifactRef.model_validate_json(value.model_dump_json(warnings=False))
+        except (AttributeError, TypeError, ValueError) as cause:
+            raise FrameworkError("DATA_INVALID", path="model.reference") from cause
+        if value.kind != "model" or urlsplit(value.uri).scheme == "memory":
+            raise FrameworkError("DATA_INVALID", path="model.reference")
+        reference = value
+        artifacts.append(value)
+        ready.add("model.resolved")
+
+    def retain_predictor(value):
+        nonlocal predictor
+        if getattr(value, "model", None) != reference or any(
+            not callable(getattr(value, method, None))
+            for method in ("validate_features", "predict")
+        ):
+            raise FrameworkError("DATA_INVALID", path="model.predictor")
+        predictor = value
+        ready.add("model.loaded")
+
+    if config.kind == "infer":
+        execute(
+            "model_resolve",
+            [],
+            lambda: providers.lifecycle.resolve(config.model.uri, context),
+            retain_reference,
+        )
+        execute(
+            "model_load",
+            ["model.resolved"],
+            lambda: providers.lifecycle.load(reference, context),
+            retain_predictor,
+        )
 
     for index, source in enumerate(config.sources):
         execute(
             f"source_{index}",
-            [],
+            ["model.loaded"] if config.kind == "infer" else [],
             lambda: providers.readers[source.connector].read(source, context),
             lambda value: store(value, source.id),
         )
@@ -125,6 +173,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         training, trials = value, value.candidates
         if complete:
             datasets["ml.test_predictions"] = value.predictions
+            ready.add("ml.test_predictions")
 
     def train():
         nonlocal trials, cancelled
@@ -159,6 +208,24 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
             [config.input_dataset],
             train,
             lambda value: retain_training(value, complete=True),
+        )
+
+    def retain_predictions(value):
+        try:
+            metadata = PredictionResult.model_validate_json(value.model_dump_json(warnings=False))
+        except (AttributeError, TypeError, ValueError) as cause:
+            raise FrameworkError("DATA_INVALID", path="model.predictions") from cause
+        if metadata.model != reference or metadata.predictions.engine != config.engine:
+            raise FrameworkError("DATA_INVALID", path="model.predictions")
+        datasets["ml.predictions"] = metadata.predictions.with_handle(value.predictions.handle)
+        ready.add("ml.predictions")
+
+    if config.kind == "infer":
+        execute(
+            "prediction",
+            [config.input_dataset, "model.loaded"],
+            lambda: predictor.predict(predictor.validate_features(datasets[config.input_dataset])),
+            retain_predictions,
         )
 
     def record_receipt(value, output):

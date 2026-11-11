@@ -17,7 +17,9 @@ from gmldf.model_lifecycle.local import load, save
 
 
 @pytest.mark.parametrize("enabled", [False, True])
-def test_csv_config_to_assessment_optional_refit_and_loaded_future_predictions(tmp_path, enabled):
+def test_csv_config_to_assessment_optional_refit_and_loaded_future_predictions(
+    tmp_path, enabled, monkeypatch
+):
     source = tmp_path / "input.csv"
     dates = pd.date_range("2024-01-01", periods=40)
     source.write_text(
@@ -131,3 +133,70 @@ def test_csv_config_to_assessment_optional_refit_and_loaded_future_predictions(t
     assert prediction.predictions.handle["prediction"].to_list() == [39.0 if enabled else 31.0] * 3
     assert predictor.fit.cutoff == cutoff
     assert predictor.fit.row_count == (40 if enabled else 32)
+
+    # The workflow must keep the selected artifact's own origin, including a full-data refit.
+    from gmldf.automl.candidates import naive
+    from gmldf.core.config import validate_config
+    from gmldf.model_lifecycle import local
+    from gmldf.processing.pandas import PandasEngine
+    from gmldf.workflow.providers import ProviderSet
+    from gmldf.workflow.runner import run
+
+    future.to_csv(tmp_path / "future.csv", index=False, date_format="%Y-%m-%d")
+    inference_config = validate_config(
+        {
+            "schema_version": 1,
+            "name": "origin-inference",
+            "kind": "infer",
+            "engine": "pandas",
+            "execution": {"profile": "local"},
+            "input_dataset": "future",
+            "model": {"uri": result.model.uri},
+            "sources": [
+                {
+                    **config_data["sources"][0],
+                    "id": "future",
+                    "location": str(tmp_path / "future.csv"),
+                    "columns": {"date": "timestamp"},
+                }
+            ],
+            "steps": [],
+            "outputs": [
+                {
+                    **config_data["outputs"][0],
+                    "id": "future_out",
+                    "dataset": "ml.predictions",
+                    "location": str(tmp_path / "future-predictions.csv"),
+                }
+            ],
+        }
+    )
+    inference_context = context.model_copy(
+        update={
+            "identity": context.identity.model_copy(
+                update={
+                    "run_id": "inference",
+                    "config_digest": "sha256:"
+                    + hashlib.sha256(inference_config.model_dump_json().encode()).hexdigest(),
+                }
+            )
+        }
+    )
+    providers = ProviderSet(
+        readers={"csv": PandasCSVReader()},
+        writers={"csv": PandasCSVWriter()},
+        processing=PandasEngine(),
+        lifecycle=local,
+    )
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("inference fitted a model")
+
+    monkeypatch.setattr(naive, "fit_naive", forbidden)
+    inference = run(inference_config, inference_context, providers)
+    assert inference.status == "succeeded", inference.errors
+    assert inference.artifacts == [result.model]
+    assert inference.training is None and inference.trials == []
+    output = pd.read_csv(tmp_path / "future-predictions.csv")
+    assert pd.to_datetime(output["timestamp"], utc=True).to_list() == future["date"].to_list()
+    assert output["prediction"].to_list() == [39.0 if enabled else 31.0] * 3

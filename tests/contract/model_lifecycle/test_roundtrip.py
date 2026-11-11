@@ -633,3 +633,126 @@ def test_uri_resolution_feeds_existing_native_loader_without_changing_prediction
     pd.testing.assert_frame_equal(restored.forecast(8), native.forecast(8), rtol=1e-12, atol=1e-12)
     assert metadata.model == resolved
     assert metadata.assessment.model == resolved
+
+
+@pytest.mark.parametrize("format", ["csv", "parquet"])
+@pytest.mark.parametrize("native_bundle", ["naive.last", "statsmodels.arima"], indirect=True)
+def test_real_saved_model_inference_workflow_uses_its_origin_without_fitting(
+    native_bundle, tmp_path, monkeypatch, format
+):
+    from gmldf.automl.candidates import arima, naive
+    from gmldf.core.config import validate_config
+    from gmldf.data_io.csv import PandasCSVReader, PandasCSVWriter
+    from gmldf.model_lifecycle import local
+    from gmldf.processing.pandas import PandasEngine
+    from gmldf.workflow.providers import ProviderSet
+    from gmldf.workflow.runner import run
+
+    result, context, native, _ = native_bundle
+    reference = save(result, context)
+    dates = native.future_dates(3)
+    (tmp_path / "future.csv").write_text(
+        "date\n" + "".join(date.strftime("%Y-%m-%d") + "\n" for date in dates)
+    )
+    config = validate_config(
+        {
+            "schema_version": 1,
+            "name": "real-inference",
+            "kind": "infer",
+            "engine": "pandas",
+            "execution": {"profile": "local"},
+            "input_dataset": "future",
+            "model": {"uri": reference.uri},
+            "sources": [
+                {
+                    "id": "future",
+                    "connector": "csv",
+                    "location": str(tmp_path / "future.csv"),
+                    "columns": {"date": "timestamp"},
+                    "options": {
+                        "encoding": "utf-8",
+                        "delimiter": ",",
+                        "null_values": ["NULL"],
+                        "date_formats": {"date": "%Y-%m-%d"},
+                        "utc": True,
+                    },
+                }
+            ],
+            "steps": [],
+            "outputs": [
+                {
+                    "id": "out",
+                    "dataset": "ml.predictions",
+                    "connector": "csv",
+                    "location": str(tmp_path / "predictions.csv"),
+                    "options": {
+                        "encoding": "utf-8",
+                        "delimiter": ",",
+                        "null_value": "NULL",
+                        "date_formats": {"timestamp": "%Y-%m-%dT%H:%M:%S%z"},
+                    },
+                }
+            ],
+        }
+    )
+    if format == "parquet":
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        table = pa.Table.from_pandas(pd.DataFrame({"date": dates}), preserve_index=False)
+        assert table.schema.field("date").nullable is True
+        pq.write_table(table, tmp_path / "future.parquet")
+        values = config.model_dump()
+        values["sources"][0].update(
+            connector="parquet", location=str(tmp_path / "future.parquet"), options={}
+        )
+        config = validate_config(values)
+    context = context.model_copy(
+        update={
+            "identity": context.identity.model_copy(update={"run_id": "inference"}),
+            "allowed_capabilities": [
+                *context.allowed_capabilities,
+                "local_forecast_predict",
+                "pandas_csv_read",
+                "pandas_csv_write_new",
+            ],
+        }
+    )
+    providers = ProviderSet(
+        readers={"csv": PandasCSVReader()},
+        writers={"csv": PandasCSVWriter()},
+        processing=PandasEngine(),
+        lifecycle=local,
+    )
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("inference refitted a model")
+
+    monkeypatch.setattr(naive, "fit_naive", forbidden)
+    monkeypatch.setattr(arima, "fit_arima", forbidden)
+    if hasattr(native, "parameters"):
+        from statsmodels.tsa.arima.model import ARIMA as NativeARIMA
+
+        monkeypatch.setattr(NativeARIMA, "fit", forbidden)
+    if format == "parquet":
+        from gmldf.data_io.parquet import PandasParquetReader
+
+        providers = ProviderSet(
+            readers={"parquet": PandasParquetReader()},
+            writers=providers.writers,
+            processing=providers.processing,
+            lifecycle=local,
+        )
+        context = context.model_copy(
+            update={"allowed_capabilities": [*context.allowed_capabilities, "pandas_parquet_read"]}
+        )
+    completed = run(config, context, providers)
+    assert completed.status == "succeeded", completed.errors
+    assert completed.artifacts == [reference]
+    assert completed.training is None and completed.trials == []
+    output = pd.read_csv(tmp_path / "predictions.csv")
+    assert pd.to_datetime(output["timestamp"], utc=True).to_list() == dates.to_list()
+    assert output["prediction"].to_list() == pytest.approx(
+        native.forecast(3)["prediction"].to_list(), rel=1e-12, abs=1e-12
+    )
+    assert completed.writes[0].row_count == 3

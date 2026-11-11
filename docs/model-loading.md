@@ -94,3 +94,13 @@ no native model bytes. Loading rereads against that pinned checksum, so replacin
 the selected path after resolution fails. A trusted root or computed hash does
 not grant executable-serialization permission: ARIMA still requires the separate
 pickle capability. Full inference workflow/CLI composition remains T023 work.
+
+Workflow inference calls `predictor.validate_features(dataset)` before strict
+`predict`. This boundary checks bound pandas batch column names/types, row-count
+metadata and required nonnull values, then returns a new `DatasetRef` whose column
+metadata matches the stored signature. The native dataframe, input metadata and
+source identity are unchanged. This permits a nonnull batch from a nullable CSV
+or Parquet source schema without pretending the source guarantees future nonnull
+values. Native timestamp types and the exact future grid remain checked by
+`predict`; direct `predict` retains its strict signature contract. Neither step
+fits preprocessing or a model.

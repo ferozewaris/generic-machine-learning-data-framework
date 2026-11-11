@@ -151,6 +151,7 @@ def preflight(
             )
         )
     if workflow.model is not None:
+        requests.append((CapabilityRequest(**shared, operation="load"), "model.uri"))
         requests.append((CapabilityRequest(**shared, operation="predict"), "model.uri"))
     policy.check(workflow, context, operations=[request.operation for request, _ in requests])
     return tuple(

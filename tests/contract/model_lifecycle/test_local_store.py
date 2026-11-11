@@ -497,7 +497,7 @@ def test_local_store_exposes_pure_save_preflight_without_payload_or_files(traini
     from gmldf.model_lifecycle import local
 
     _, context = training
-    assert local.capabilities == (local.LOCAL_SAVE,)
+    assert local.capabilities == (local.LOCAL_SAVE, local.LOCAL_LOAD, local.LOCAL_PREDICT)
     local.validate_save(context)
     assert list(Path(unquote(urlsplit(context.artifact_root).path)).iterdir()) == []
     with pytest.raises(FrameworkError) as caught:
@@ -595,3 +595,48 @@ def test_resolution_checksum_memory_failure_is_controlled(training, monkeypatch)
     with pytest.raises(FrameworkError) as caught:
         local.resolve(reference.uri, context)
     assert caught.value.error.code == "RESOURCE_LIMIT"
+
+
+def test_load_preflight_is_pure_and_exposes_declared_load_predict_capabilities(
+    training, monkeypatch
+):
+    import os
+
+    from gmldf.core.config import ModelSpec
+    from gmldf.model_lifecycle import local
+
+    _, context = training
+    context = context.model_copy(
+        update={
+            "trusted_artifact_roots": [context.artifact_root],
+            "allowed_capabilities": ["local_model_bundle_load", "local_forecast_predict"],
+        }
+    )
+    monkeypatch.setattr(os, "open", lambda *a, **kw: pytest.fail("preflight opened business file"))
+    local.validate_load(ModelSpec(uri=context.artifact_root + "/missing.zip"), context)
+    assert {item.operation for item in local.capabilities} == {"save", "load", "predict"}
+
+
+@pytest.mark.parametrize("denial", ["roots", "load", "predict", "scheme", "uri"])
+def test_load_preflight_rejects_unsupported_or_unapproved_intent_before_access(training, denial):
+    from gmldf.core.config import ConfigError, ModelSpec
+    from gmldf.model_lifecycle import local
+
+    _, context = training
+    values = {
+        "trusted_artifact_roots": [context.artifact_root],
+        "allowed_capabilities": ["local_model_bundle_load", "local_forecast_predict"],
+    }
+    uri = context.artifact_root + "/missing.zip"
+    if denial == "roots":
+        values["trusted_artifact_roots"] = []
+    elif denial == "load":
+        values["allowed_capabilities"].remove("local_model_bundle_load")
+    elif denial == "predict":
+        values["allowed_capabilities"].remove("local_forecast_predict")
+    elif denial == "scheme":
+        uri = "https://example.test/model.zip"
+    else:
+        uri = "file://user:SENTINEL@host/model.zip"
+    with pytest.raises((ConfigError, FrameworkError)):
+        local.validate_load(ModelSpec(uri=uri), context.model_copy(update=values))

@@ -351,3 +351,37 @@ def test_training_requires_an_explicit_compatible_save_capability(workflow, cont
     )
     if denial in {"missing", "wrong_engine"}:
         assert caught.value.error.path == "model.bundle"
+
+
+@pytest.mark.parametrize("denial", ["missing", "allowlist", "policy", "wrong_engine"])
+def test_inference_requires_explicit_load_permission_in_addition_to_prediction(
+    workflow, context, denial
+):
+    from gmldf.core.config import validate_config
+
+    values = workflow.model_dump()
+    values.update(kind="infer", model={"uri": "file:///approved/model.zip"})
+    capabilities = declarations() + [
+        declaration("predict", "predict", status="verified"),
+        declaration("load", "load", status="verified"),
+    ]
+    allowed = context.allowed_capabilities + ["load", "predict"]
+    policy = Policy()
+    if denial == "missing":
+        capabilities.pop()
+    elif denial == "allowlist":
+        allowed.remove("load")
+    elif denial == "policy":
+        policy = Policy(operations=["read", "select", "write", "predict"])
+    else:
+        capabilities[-1] = capabilities[-1].model_copy(update={"engine": "spark"})
+    with pytest.raises(FrameworkError) as caught:
+        preflight(
+            validate_config(values),
+            context.model_copy(update={"allowed_capabilities": allowed}),
+            CapabilityRegistry(capabilities),
+            policy,
+        )
+    assert caught.value.error.code == (
+        "POLICY_DENIED" if denial in {"allowlist", "policy"} else "CAPABILITY_UNSUPPORTED"
+    )

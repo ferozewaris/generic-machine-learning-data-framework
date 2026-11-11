@@ -36,14 +36,16 @@ class ProviderSet:
                         "CAPABILITY_UNSUPPORTED", path=f"{collection}.{index}.connector"
                     )
         active = [*self.readers.values(), *self.writers.values(), self.processing]
-        if config.kind == "train":
+        if config.kind in {"train", "infer"}:
             if config.input_dataset is None:
-                raise ConfigError("input_dataset", "required_for_training")
-            if self.trainer is None:
+                raise ConfigError("input_dataset", "required_for_ml_workflow")
+            if config.kind == "train" and self.trainer is None:
                 raise FrameworkError("CAPABILITY_UNSUPPORTED", path="providers.trainer")
             if self.lifecycle is None:
                 raise FrameworkError("CAPABILITY_UNSUPPORTED", path="providers.lifecycle")
-            active.extend([self.trainer, self.lifecycle])
+            active.append(self.lifecycle)
+            if config.kind == "train":
+                active.append(self.trainer)
         providers = {id(provider): provider for provider in active}
         try:
             registry = CapabilityRegistry(
@@ -57,6 +59,8 @@ class ProviderSet:
         if config.kind == "train":
             self.trainer.validate(config.ml, context)
             self.lifecycle.validate_save(context)
+        elif config.kind == "infer":
+            self.lifecycle.validate_load(config.model, context)
         for source in config.sources:
             self.readers[source.connector].validate(source, context)
         for step in config.steps:

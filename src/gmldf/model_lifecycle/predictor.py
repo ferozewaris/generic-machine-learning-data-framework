@@ -2,20 +2,9 @@
 
 from dataclasses import dataclass, field
 
-from gmldf.automl.candidates.profiles import NAIVE_LAST
-from gmldf.core.capabilities import Capability
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import ArtifactRef, ColumnSpec, DatasetRef, FitData, PredictionResult
-
-LOCAL_PREDICT = Capability(
-    id="local_forecast_predict",
-    operation="predict",
-    engine="pandas",
-    profile="local",
-    status="verified",
-    dependencies=NAIVE_LAST.dependencies,
-    install_extra="pandas",
-)
+from gmldf.model_lifecycle.profiles import LOCAL_PREDICT as LOCAL_PREDICT
 
 
 @dataclass(frozen=True)
@@ -24,6 +13,38 @@ class Predictor:
     feature_signature: tuple[ColumnSpec, ...]
     fit: FitData
     _native: object = field(repr=False)
+
+    def validate_features(self, dataset: DatasetRef) -> DatasetRef:
+        """Verify batch features before refining source nullability to the stored signature."""
+        import pandas as pd
+
+        try:
+            metadata = DatasetRef.model_validate_json(dataset.model_dump_json(warnings=False))
+            frame = dataset.handle
+            if metadata.engine != "pandas":
+                raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
+            if (
+                metadata.materialization != "memory"
+                or not isinstance(frame, pd.DataFrame)
+                or list(frame.columns) != [column.name for column in self.feature_signature]
+                or [(column.name, column.dtype) for column in metadata.columns]
+                != [(column.name, column.dtype) for column in self.feature_signature]
+                or (metadata.row_count is not None and metadata.row_count != len(frame))
+                or any(
+                    not column.nullable and frame[column.name].isna().any()
+                    for column in self.feature_signature
+                )
+            ):
+                raise ValueError("compatible_batch_features_required")
+            return metadata.model_copy(
+                update={"columns": list(self.feature_signature)}
+            ).with_handle(frame)
+        except FrameworkError:
+            raise
+        except MemoryError as cause:
+            raise FrameworkError("RESOURCE_LIMIT", path="model.features") from cause
+        except Exception as cause:
+            raise FrameworkError("DATA_INVALID", path="model.features") from cause
 
     def predict(self, dataset: DatasetRef) -> PredictionResult:
         import pandas as pd

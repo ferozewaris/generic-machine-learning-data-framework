@@ -4,11 +4,16 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from pydantic import TypeAdapter
+
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
+from gmldf.core.config import ConfigError, ModelSpec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.local_files import local_path, publish
-from gmldf.core.types import ArtifactRef, RunContext, TrainingResult
+from gmldf.core.types import ArtifactRef, RunContext, SafeURI, TrainingResult
 from gmldf.model_lifecycle.bundles import BundleManifest, checksum, encode_bundle
+from gmldf.model_lifecycle.profiles import LOCAL_PREDICT
+from gmldf.model_lifecycle.trust import LOCAL_LOAD
 
 if TYPE_CHECKING:
     from gmldf.model_lifecycle.predictor import Predictor
@@ -21,7 +26,25 @@ LOCAL_SAVE = Capability(
     status="verified",
 )
 
-capabilities = (LOCAL_SAVE,)
+capabilities = (LOCAL_SAVE, LOCAL_LOAD, LOCAL_PREDICT)
+
+
+def validate_load(model: ModelSpec, context: RunContext) -> None:
+    try:
+        uri = TypeAdapter(SafeURI).validate_python(model.uri, strict=True)
+    except (ValueError, TypeError, AttributeError) as cause:
+        raise ConfigError("model.uri", "absolute_credential_free_uri_required") from cause
+    registry = CapabilityRegistry([LOCAL_LOAD, LOCAL_PREDICT])
+    for operation in ("load", "predict"):
+        registry.require(
+            CapabilityRequest(operation=operation, engine="pandas", profile="local"),
+            allowed=context.allowed_capabilities,
+            path="model.uri",
+        )
+    if urlsplit(uri).scheme != "file":
+        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="model.uri")
+    if not context.trusted_artifact_roots:
+        raise FrameworkError("POLICY_DENIED", path="trusted_artifact_roots")
 
 
 def _prepare_save(context: RunContext, engine: str):

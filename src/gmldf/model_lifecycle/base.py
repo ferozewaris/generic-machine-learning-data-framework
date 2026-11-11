@@ -3,7 +3,16 @@
 from typing import Protocol
 
 from gmldf.core.capabilities import Capability
-from gmldf.core.types import ArtifactRef, RunContext, TrainingResult
+from gmldf.core.config import ModelSpec
+from gmldf.core.types import ArtifactRef, DatasetRef, PredictionResult, RunContext, TrainingResult
+
+
+class LoadedModel(Protocol):
+    model: ArtifactRef
+
+    def validate_features(self, dataset: DatasetRef) -> DatasetRef: ...
+
+    def predict(self, dataset: DatasetRef) -> PredictionResult: ...
 
 
 class ModelLifecycle(Protocol):
@@ -12,3 +21,9 @@ class ModelLifecycle(Protocol):
     def validate_save(self, context: RunContext) -> None: ...
 
     def save(self, result: TrainingResult, context: RunContext) -> ArtifactRef: ...
+
+    def validate_load(self, model: ModelSpec, context: RunContext) -> None: ...
+
+    def resolve(self, uri: str, context: RunContext) -> ArtifactRef: ...
+
+    def load(self, reference: ArtifactRef, context: RunContext) -> LoadedModel: ...
