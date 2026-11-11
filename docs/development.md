@@ -6,8 +6,8 @@ Initial tested interpreter: CPython 3.11.18 on macOS arm64. Use an isolated virt
 uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -e '.[dev,pandas,parquet,arima]'
 .venv/bin/python -m pytest -q
-.venv/bin/python -m ruff check src tests
-.venv/bin/python -m ruff format --check src tests
+.venv/bin/python -m ruff check src tests examples
+.venv/bin/python -m ruff format --check src tests examples
 .venv/bin/python -m build
 ```
 

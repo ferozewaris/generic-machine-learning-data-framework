@@ -1,0 +1,35 @@
+schema_version: 1
+name: generic-forecasting-inference-csv
+kind: infer
+engine: pandas
+execution:
+  profile: local
+input_dataset: future
+model:
+  uri: file:///REPLACE_WITH_RETURNED_IMMUTABLE_MODEL.gmldf.zip
+sources:
+- id: future
+  connector: csv
+  location: generated/future-evaluated.csv
+  columns:
+    date: timestamp
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_values:
+    - 'NULL'
+    date_formats:
+      date: '%Y-%m-%d'
+    utc: true
+steps: []
+outputs:
+- id: future_predictions
+  dataset: ml.predictions
+  connector: csv
+  location: future-predictions.csv
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_value: 'NULL'
+    date_formats:
+      timestamp: '%Y-%m-%dT%H:%M:%S%z'

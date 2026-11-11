@@ -14,7 +14,7 @@ The [confirmed intent](docs/intent/generic-data-ml-library.md) defines scope. Fi
 ## Tech Stack
 
 Uses the library and independently installed optional environments. Synthetic data is local and non-sensitive.
-T012 verifies the [local data quickstart](docs/quickstart.md) through fresh isolated wheel installations. Other examples and full backend compatibility remain pending; all first-release requirements below remain in scope.
+T012 verifies the [local data quickstart](docs/quickstart.md) through fresh isolated wheel installations. T024 adds the [local forecasting recipe](docs/forecasting.md), with CSV/Parquet, evaluated/refit models and trusted inference. Other task examples and full backend compatibility remain pending; all first-release requirements below remain in scope.
 
 ## Example Requirements
 

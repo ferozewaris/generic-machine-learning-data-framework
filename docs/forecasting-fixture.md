@@ -26,7 +26,7 @@ Cutoffs must explicitly specify UTC, lie on actual records and be strictly order
 
 A separate two-hourly fixture test uses different column names, cutoffs and a two-step horizon. Other positive pandas frequencies can work when they match the UTC timeline; frequency interpretation across local daylight-saving transitions is not inferred. Grouped forecasting rejects in this current validator; grouped/backtesting support remains a later task.
 
-The data-validator slice validates partitions only. The candidate primitive below fits an explicitly listed naive model; selection, untouched assessment and optional refit remain subsequent tasks. For this fixture, a future evaluated model fits through the validation cutoff and an explicitly requested full-data refit fits through the test cutoff; their forecast origins must remain distinct. These data-validator checks make no model-quality claim; the candidate-level validation result below is separate from final test assessment.
+The data-validator slice validates partitions only. The candidate primitive below fits an explicitly listed naive model; selection, untouched assessment and optional refit are exercised by the [complete local recipe](forecasting.md). For this fixture, a future evaluated model fits through the validation cutoff and an explicitly requested full-data refit fits through the test cutoff; their forecast origins must remain distinct. These data-validator checks make no model-quality claim; the candidate-level validation result below is separate from final test assessment.
 
 ## Explicit naive validation candidate
 
@@ -36,7 +36,7 @@ The model fits the training partition only and repeats the last observed target 
 
 The internal `ForecastEvaluation` contains core `CandidateRecord`, `FitData`, and prediction `DatasetRef` contracts plus the native `NaiveModel`. It records one initiated fit, seed, elapsed trial duration, split metadata digest, actual fitted cutoff and available source versions. The split digest contains partition/source metadata, not target values; unknown source versions remain unknown and do not establish snapshots. There is no fabricated durable model artifact or test assessment.
 
-Naive state roundtrips through strict JSON. Its datetime metadata requires a microsecond-aligned fitted cutoff; finer origins reject rather than truncate. Integer targets requiring implicit precision loss in float64 fitting/scoring reject; users may choose an explicit processing cast. Horizon/frequency validation and range errors are controlled. Whole-run training deadlines/worker cancellation, bounded multi-candidate search, final train+validation refit/test assessment, artifact publication and ordinary inference remain subsequent tasks. The CLI still rejects `kind: train` until workflow integration is implemented.
+Naive state roundtrips through strict JSON. Its datetime metadata requires a microsecond-aligned fitted cutoff; finer origins reject rather than truncate. Integer targets requiring implicit precision loss in float64 fitting/scoring reject; users may choose an explicit processing cast. Horizon/frequency validation and range errors are controlled. Shared training budgets/owned workers, bounded search, untouched test assessment, publication, optional full-data refit and trusted inference are now integrated into the [local workflow/CLI recipe](forecasting.md). General invocation interruption remains T031.
 
 ## Native ARIMA candidate (T016)
 
@@ -52,7 +52,7 @@ p/q in 0–24 and d in 0–2. Optional settings are `trend` (`n` default,
 (both true), and `maxiter` (1–10000, default100). Trends eliminated by
 differencing reject before fitting. Unknown parameters reject. These are
 library profile bounds, not a promise of convergence or a whole-run deadline.
-Omitted search domains will be resolved in T086, not by guessing in this primitive.
+Omitted search domains are resolved by the T086 versioned resolver, not by guessing in this primitive.
 
 Fitting uses the [statsmodels ARIMA API](https://www.statsmodels.org/stable/generated/statsmodels.tsa.arima.model.ARIMA.html)
 and its [statespace fit method](https://www.statsmodels.org/stable/generated/statsmodels.tsa.arima.model.ARIMA.fit.html).
@@ -63,4 +63,4 @@ parameters are accepted by this profile. `gmldf.automl.forecasting.evaluate_arim
 engine, policy and explicitly listed candidate before data access, then records
 resolved parameters, causal fit metadata and validation MAE. It accepts one resolved
 `statsmodels.arima` candidate; domain resolution, multi-candidate search and bounded
-workers remain the next slices. CLI training is still unsupported.
+workers are integrated into the local recipe. Other requested profiles remain pending.

@@ -980,7 +980,7 @@ python3 -m pytest tests/contract/workflow/test_training.py -q
 
 <a id="t023"></a>
 
-### [ ] T023: Run inference from an immutable bundle
+### [x] T023: Run inference from an immutable bundle
 
 **Description:** Deliver this workflow capability through the provider contracts, keeping previously completed paths working.
 
@@ -988,9 +988,9 @@ python3 -m pytest tests/contract/workflow/test_training.py -q
 
 **Acceptance criteria:**
 
-- [ ] Inference loads the chosen immutable pipeline, validates feature input, and writes predictions without any fit call.
-- [ ] Forecasting emits the requested horizon from the selected artifact's actual fit cutoff; evaluated and optional full-data-refitted models can have different origins.
-- [ ] Missing model/features, cancelled work, and required output failures produce truthful run states.
+- [x] Inference loads the chosen immutable pipeline, validates feature input, and writes predictions without any fit call.
+- [x] Forecasting emits the requested horizon from the selected artifact's actual fit cutoff; evaluated and optional full-data-refitted models can have different origins.
+- [x] Missing model/features, cancelled work, and required output failures produce truthful run states.
 
 **Verification:**
 
@@ -998,7 +998,7 @@ python3 -m pytest tests/contract/workflow/test_training.py -q
 python3 -m pytest tests/contract/workflow/test_inference.py tests/unit/workflow/test_feature_signature.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T022, T020
 
@@ -1010,9 +1010,11 @@ python3 -m pytest tests/contract/workflow/test_inference.py tests/unit/workflow/
 
 **Estimated scope:** Medium (3 files).
 
+**Evidence:**23 inference/feature contracts, four real model/format workflows, evaluated/refit-origin e2e checks and eight new CLI/trust-argument cases;880 full tests and Ruff/format/build/diff pass. URI resolution pins immutable identity before loading/ingestion; strict prediction follows validated batch-feature refinement, with no fit calls. Missing models/features, stopped synchronous work and required outputs preserve truthful states. Default-denied roots and separate pickle permission are explicit. Pure rejections exit2; mixed execution failures exit1. Final independent review clean; no useful simplification.
+
 <a id="t024"></a>
 
-### [ ] T024: Deliver the local forecasting recipe
+### [x] T024: Deliver the local forecasting recipe
 
 **Description:** Deliver this recipes capability through the provider contracts, keeping previously completed paths working.
 
@@ -1020,9 +1022,9 @@ python3 -m pytest tests/contract/workflow/test_inference.py tests/unit/workflow/
 
 **Acceptance criteria:**
 
-- [ ] Complete forecast train/infer configs explicitly choose engine/task/algorithms/metric and retain immutable evaluated/refitted identities without source edits.
-- [ ] CSV/Parquet variants match within 1e-6 relative/absolute tolerance, with leaderboard, baseline, metrics, manifest, and predictions.
-- [ ] Saved MAE and 28-date windows are independently recomputable; future inference follows the approved artifact cutoff.
+- [x] Complete forecast train/infer configs explicitly choose engine/task/algorithms/metric and retain immutable evaluated/refitted identities without source edits.
+- [x] CSV/Parquet variants match within 1e-6 relative/absolute tolerance, with leaderboard, baseline, metrics, manifest, and predictions.
+- [x] Saved MAE and 28-date windows are independently recomputable; future inference follows the approved artifact cutoff.
 
 **Verification:**
 
@@ -1030,7 +1032,7 @@ python3 -m pytest tests/contract/workflow/test_inference.py tests/unit/workflow/
 python3 -m pytest tests/e2e/test_forecasting.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T023, T013
 
@@ -1043,11 +1045,13 @@ python3 -m pytest tests/e2e/test_forecasting.py -q
 
 **Estimated scope:** Medium (4 files).
 
+**Evidence:**Four recipe e2e cases verify CSV/Parquet training/inference for default and full-data-refit policies, explicit candidates/domains, complete bundle/leaderboard evidence, independent MAE and exact28date origins. Standard-library generator CSV mode blocks optional imports; exclusive writes cannot replace existing inputs. Numerical parity meets1e-6 relative/absolute tolerance.880 full tests and Ruff/format/build/diff pass; independent review clean, no useful simplification.
+
 ### Checkpoint C09: After T020, T023, T024
 
-- [ ] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
-- [ ] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
-- [ ] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
+- [x] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
+- [x] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
+- [x] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
 
 
 ## Stage 10: T025, T026, T027

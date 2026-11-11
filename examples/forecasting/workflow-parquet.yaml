@@ -1,0 +1,60 @@
+schema_version: 1
+name: generic-forecasting-parquet
+kind: train
+engine: pandas
+execution:
+  profile: local
+input_dataset: prepared
+sources:
+- id: raw
+  connector: parquet
+  location: generated/input.parquet
+  columns:
+    date: timestamp
+    value: float64
+  options: {}
+steps:
+- id: prepared
+  operation: select
+  inputs:
+  - raw
+  params:
+    columns:
+    - date
+    - value
+outputs:
+- id: test_predictions
+  dataset: ml.test_predictions
+  connector: parquet
+  location: test-predictions.parquet
+  options: {}
+ml:
+  task: forecasting
+  algorithms:
+  - name: naive.last
+  - name: statsmodels.arima
+    search_space:
+      order:
+      - - 1
+        - 0
+        - 0
+      - - 1
+        - 1
+        - 0
+  evaluation:
+    metric: mae
+    greater_is_better: false
+  tuning:
+    max_trials: 3
+    timeout_seconds: 120.0
+    seed: 42
+  target: value
+  time_column: date
+  frequency: D
+  horizon: 28
+  refit_on_all_data: false
+  split:
+    method: temporal_holdout
+    train_end: '2024-11-05T00:00:00Z'
+    validation_end: '2024-12-03T00:00:00Z'
+    test_end: '2024-12-31T00:00:00Z'

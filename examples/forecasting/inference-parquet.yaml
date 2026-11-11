@@ -1,0 +1,23 @@
+schema_version: 1
+name: generic-forecasting-inference-parquet
+kind: infer
+engine: pandas
+execution:
+  profile: local
+input_dataset: future
+model:
+  uri: file:///REPLACE_WITH_RETURNED_IMMUTABLE_MODEL.gmldf.zip
+sources:
+- id: future
+  connector: parquet
+  location: generated/future-evaluated.parquet
+  columns:
+    date: timestamp
+  options: {}
+steps: []
+outputs:
+- id: future_predictions
+  dataset: ml.predictions
+  connector: parquet
+  location: future-predictions.parquet
+  options: {}
