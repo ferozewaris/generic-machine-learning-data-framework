@@ -458,3 +458,68 @@ def test_run_result_exposes_selected_training_result_with_bound_evidence(refit):
     metadata_only = RunResult(identity=identity, status="pending")
     assert metadata_only.training is None
     assert "training" not in metadata_only.model_dump()
+
+
+def test_run_result_retains_artifact_publication_receipts_without_changing_empty_reports():
+    from datetime import datetime, timezone
+
+    from gmldf.core.types import RunIdentity, RunResult, WriteReceipt
+
+    identity = RunIdentity(
+        run_id="run",
+        attempt_id="attempt",
+        config_digest="sha256:" + "a" * 64,
+        code_version="test",
+        environment={"python": "3.11"},
+    )
+    receipt = WriteReceipt(
+        output_id="model_bundle",
+        destination="file:///tmp/model.zip",
+        mode="error_if_exists",
+        commit_status="unknown",
+        retry_safety="unknown",
+    )
+    now = datetime.now(timezone.utc)
+    result = RunResult(
+        identity=identity,
+        status="failed",
+        reason="failed",
+        started_at=now,
+        finished_at=now,
+        errors=[{"code": "OUTPUT_INCOMPLETE"}],
+        artifact_writes=[receipt],
+    )
+    assert result.artifact_writes == [receipt]
+    assert RunResult.model_validate_json(result.model_dump_json()).artifact_writes == [receipt]
+    assert "artifact_writes" not in RunResult(identity=identity, status="pending").model_dump()
+
+
+def test_unconfirmed_artifact_publication_can_never_form_a_successful_result():
+    from datetime import datetime, timezone
+
+    from gmldf.core.types import RunIdentity, RunResult, WriteReceipt
+
+    now = datetime.now(timezone.utc)
+    with pytest.raises(ValidationError, match="incomplete_work_cannot_succeed"):
+        RunResult(
+            identity=RunIdentity(
+                run_id="run",
+                attempt_id="attempt",
+                config_digest="sha256:" + "a" * 64,
+                code_version="test",
+                environment={"python": "3.11"},
+            ),
+            status="succeeded",
+            reason="completed",
+            started_at=now,
+            finished_at=now,
+            artifact_writes=[
+                WriteReceipt(
+                    output_id="model_bundle",
+                    destination="file:///tmp/model.zip",
+                    mode="error_if_exists",
+                    commit_status="unknown",
+                    retry_safety="unknown",
+                )
+            ],
+        )

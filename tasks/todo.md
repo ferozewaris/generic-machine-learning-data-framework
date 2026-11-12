@@ -1058,7 +1058,7 @@ python3 -m pytest tests/e2e/test_forecasting.py -q
 
 <a id="t025"></a>
 
-### [ ] T025: Harden workflow failure and retry semantics
+### [x] T025: Harden workflow failure and retry semantics
 
 **Description:** Deliver this workflow capability through the provider contracts, keeping previously completed paths working.
 
@@ -1066,9 +1066,9 @@ python3 -m pytest tests/e2e/test_forecasting.py -q
 
 **Acceptance criteria:**
 
-- [ ] Injected failures at every stage skip dependants and preserve committed/partial output receipts.
-- [ ] Completed run-id/config reuse and ambiguous append retries are blocked; multiple sinks never imply a transaction.
-- [ ] Cancellation is terminal only when work actually stops; missing required tracking/artifact completion cannot masquerade as success.
+- [x] Injected failures at every stage skip dependants and preserve committed/partial output receipts.
+- [x] Completed run-id/config reuse and ambiguous append retries are blocked; multiple sinks never imply a transaction.
+- [x] Cancellation is terminal only when work actually stops; missing required tracking/artifact completion cannot masquerade as success.
 
 **Verification:**
 
@@ -1076,7 +1076,7 @@ python3 -m pytest tests/e2e/test_forecasting.py -q
 python3 -m pytest tests/unit/workflow/test_failure_matrix.py tests/contract/workflow/test_retries.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T024
 
@@ -1088,6 +1088,8 @@ python3 -m pytest tests/unit/workflow/test_failure_matrix.py tests/contract/work
 - `tests/contract/workflow/test_retries.py`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence:**914 full tests and Ruff/format/build/diff checks pass. Native pre-/post-/uncertain publication faults preserve distinct receipts and only verified references for evaluated/refit roles, for direct and workflow surfaces. Shared failure contract keeps generic commit IDs separate from local hashes; required failures cannot be swallowed into success. Six-position failure matrix and real failed-attempt/append checks verify skipping, independent commits and no retries. Confirmed pure preflight cancellation returns a terminal state without business reads; unsupported required tracking rejects. Actual tracking and general invocation signals/deadlines remain their separate tasks. Final independent review clean; no further simplification justified.
 
 <a id="t026"></a>
 

@@ -9,8 +9,9 @@ from pydantic import TypeAdapter
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
 from gmldf.core.config import ConfigError, ModelSpec
 from gmldf.core.errors import FrameworkError
-from gmldf.core.local_files import local_path, publish
+from gmldf.core.local_files import WriteFailure, local_path, publish
 from gmldf.core.types import ArtifactRef, RunContext, SafeURI, TrainingResult
+from gmldf.model_lifecycle.base import SaveFailure
 from gmldf.model_lifecycle.bundles import BundleManifest, checksum, encode_bundle
 from gmldf.model_lifecycle.profiles import LOCAL_PREDICT
 from gmldf.model_lifecycle.trust import LOCAL_LOAD
@@ -80,8 +81,24 @@ def save(result: TrainingResult, context: RunContext) -> ArtifactRef:
     try:
         root.mkdir(parents=True, exist_ok=True)
         receipt = publish(root / f"{version}.gmldf.zip", output_id="model_bundle", writer=write)
+    except WriteFailure as cause:
+        reference = None
+        if (
+            cause.receipt.commit_status == "committed"
+            and cause.receipt.commit_id == expected_checksum
+        ):
+            reference = ArtifactRef(
+                uri=cause.receipt.destination,
+                version=version,
+                kind="model",
+                checksum=expected_checksum,
+                producing_run_id=context.identity.run_id,
+            )
+        raise SaveFailure(cause.receipt, reference) from cause
     except OSError as cause:
         raise FrameworkError("OUTPUT_INCOMPLETE", path="model.bundle") from cause
+    if receipt.commit_id != expected_checksum:
+        raise SaveFailure(receipt)
     return ArtifactRef(
         uri=receipt.destination,
         version=version,

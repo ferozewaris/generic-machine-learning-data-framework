@@ -92,6 +92,6 @@ Provider compatibility is a separate offline preflight step (`gmldf.core.capabil
 Train/infer workflow coordination uses top-level `input_dataset` to name a source
 or processing-step result. It is never selected from graph/list order. Offline
 validation accepts omission as `None` for existing configuration tooling, but the
-training workflow provider will require an explicit name before reading data.
-Unknown names and a nonempty value on a data-only workflow reject offline. This
-field is a T020 prerequisite; full training coordination remains in progress.
+training and inference workflow providers require an explicit name before reading data.
+Unknown names and a nonempty value on a data-only workflow reject offline. Local training/inference coordination uses this field; see the
+[forecasting recipe](forecasting.md).

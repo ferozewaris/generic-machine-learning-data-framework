@@ -58,3 +58,26 @@ remain unfinished.
 ```sh
 .venv/bin/python -m pytest tests/contract/model_lifecycle/test_local_store.py -q
 ```
+
+A publication error is always a failure, even if the atomic filesystem operation
+already committed. `gmldf.model_lifecycle.base.SaveFailure` carries the validated
+write receipt and an immutable `reference` only for a confirmed commit. A failed
+write or uncertain publication carries no committed model reference. The store
+does not infer success by checking whether a destination happens to exist.
+
+Workflow reports retain these receipts in optional `RunResult.artifact_writes`,
+separately from configured data-output `writes`. Confirmed references remain in
+`artifacts`; a completed evaluated/refit result is retained when its publication
+is confirmed. The run remains failed and dependent prediction outputs are skipped.
+An uncertain refit preserves the earlier evaluated model without substituting it
+as a successful requested refit. No automatic retry occurs. Empty artifact-write
+receipts are omitted from JSON, preserving existing data-only reports.
+
+Commit identifiers are provider-specific and need not equal content checksums.
+The generic failure contract keeps those identities separate. The local filesystem
+store specifically verifies its receipt checksum against the encoded bundle hash;
+a confirmed physical write with unverified model integrity retains the receipt
+without claiming a usable model reference. The shared core failure contract keeps
+AutoML independent of lifecycle implementations. Direct trainer/refit callers also
+receive publication receipts in `TrainingFailure.artifact_writes` and any known
+completed model result.

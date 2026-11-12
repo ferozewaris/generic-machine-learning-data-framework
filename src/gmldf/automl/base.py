@@ -3,10 +3,11 @@
 from collections.abc import Sequence
 from typing import Protocol
 
+from gmldf.core.artifacts import SaveFailure
 from gmldf.core.capabilities import Capability
 from gmldf.core.config import MLSpec
 from gmldf.core.errors import ErrorInfo, FrameworkError
-from gmldf.core.types import CandidateRecord, DatasetRef, RunContext, TrainingResult
+from gmldf.core.types import CandidateRecord, DatasetRef, RunContext, TrainingResult, WriteReceipt
 
 
 class Trainer(Protocol):
@@ -27,8 +28,28 @@ class TrainingFailure(FrameworkError):
         completed: TrainingResult | None = None,
         trials: Sequence[CandidateRecord] = (),
         cancelled: bool = False,
+        artifact_writes: Sequence[WriteReceipt] = (),
     ):
         self.completed = completed
         self.trials = tuple(trials)
         self.cancelled = cancelled
+        self.artifact_writes = tuple(artifact_writes)
         super().__init__(**error.model_dump(exclude={"message"}))
+
+
+def publication_failure(
+    result: TrainingResult, failure: SaveFailure, *, previous: TrainingResult | None = None
+) -> TrainingFailure:
+    try:
+        failure = SaveFailure(failure.receipt, failure.reference)
+        completed = (
+            result.with_model_reference(failure.reference) if failure.reference else previous
+        )
+    except (AttributeError, TypeError, ValueError) as cause:
+        raise FrameworkError("OUTPUT_INCOMPLETE", path="model.bundle") from cause
+    return TrainingFailure(
+        failure.error,
+        completed=completed,
+        trials=result.candidates,
+        artifact_writes=(failure.receipt,),
+    )

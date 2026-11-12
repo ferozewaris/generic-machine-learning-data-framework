@@ -640,3 +640,155 @@ def test_load_preflight_rejects_unsupported_or_unapproved_intent_before_access(t
         uri = "file://user:SENTINEL@host/model.zip"
     with pytest.raises((ConfigError, FrameworkError)):
         local.validate_load(ModelSpec(uri=uri), context.model_copy(update=values))
+
+
+@pytest.mark.parametrize(
+    "phase, status",
+    [
+        ("before_publish", "not_committed"),
+        ("after_commit", "committed"),
+        ("uncertain_publish", "unknown"),
+    ],
+)
+def test_save_failure_exposes_receipt_and_only_a_confirmed_artifact_reference(
+    training, monkeypatch, phase, status
+):
+    from gmldf.core import local_files
+    from gmldf.model_lifecycle.base import SaveFailure
+
+    result, context = training
+    if phase == "before_publish":
+        original = Path.write_bytes
+
+        def fail_write(path, content):
+            if path.name == "output":
+                raise OSError("PRIVATE-WRITE-ERROR")
+            return original(path, content)
+
+        monkeypatch.setattr(Path, "write_bytes", fail_write)
+    elif phase == "after_commit":
+        original = local_files.TemporaryDirectory
+
+        class FailedFinalization:
+            def __init__(self, *args, **kwargs):
+                self.temporary = original(*args, **kwargs)
+
+            def __enter__(self):
+                return self.temporary.__enter__()
+
+            def __exit__(self, kind, value, traceback):
+                self.temporary.__exit__(kind, value, traceback)
+                if kind is None:
+                    raise OSError("PRIVATE-CLEANUP-ERROR")
+
+        monkeypatch.setattr(local_files, "TemporaryDirectory", FailedFinalization)
+    else:
+        original = local_files.os.link
+
+        def uncertain_link(*args, **kwargs):
+            original(*args, **kwargs)
+            raise OSError("PRIVATE-LINK-RESULT")
+
+        monkeypatch.setattr(local_files.os, "link", uncertain_link)
+    with pytest.raises(SaveFailure) as caught:
+        save(result, context)
+    failure = caught.value
+    assert failure.error.code == "OUTPUT_INCOMPLETE"
+    assert failure.error.path == "model.bundle"
+    assert failure.receipt.commit_status == status
+    assert failure.receipt.output_id == "model_bundle"
+    assert "PRIVATE" not in str(failure)
+    if status == "committed":
+        assert failure.reference is not None
+        assert failure.reference.uri == failure.receipt.destination
+        assert failure.reference.checksum == failure.receipt.commit_id
+        assert failure.reference.producing_run_id == context.identity.run_id
+        assert digest(artifact_path(failure.reference).read_bytes()) == failure.reference.checksum
+    else:
+        assert failure.reference is None
+        assert failure.receipt.commit_id is None
+    if status == "unknown":
+        assert failure.error.retry_safety == "unknown"
+        assert (
+            len(list(Path(context.artifact_root.removeprefix("file://")).glob("*.gmldf.zip"))) == 1
+        )
+
+
+@pytest.mark.parametrize("invalid", ["memory", "unconfirmed", "checksum", "destination", "kind"])
+def test_save_failure_rejects_unbound_or_unconfirmed_model_evidence(training, invalid):
+    from gmldf.core.types import WriteReceipt
+    from gmldf.model_lifecycle.base import SaveFailure
+
+    result, context = training
+    reference = result.model.model_copy(update={"uri": context.artifact_root + "/model.zip"})
+    receipt = WriteReceipt(
+        output_id="model_bundle",
+        destination=reference.uri,
+        mode="error_if_exists",
+        commit_status="committed",
+        commit_id=reference.checksum,
+    )
+    if invalid == "memory":
+        reference = reference.model_copy(update={"uri": "memory://run/model"})
+        receipt = receipt.model_copy(update={"destination": reference.uri})
+    elif invalid == "unconfirmed":
+        receipt = receipt.model_copy(update={"commit_status": "unknown"})
+    elif invalid == "checksum":
+        reference = reference.model_copy(update={"checksum": "invalid-checksum"})
+    elif invalid == "destination":
+        reference = reference.model_copy(update={"uri": context.artifact_root + "/other.zip"})
+    else:
+        reference = reference.model_copy(update={"kind": "report"})
+    with pytest.raises(
+        ValueError,
+        match="checksum"
+        if invalid == "checksum"
+        else "matching_confirmed_model_reference_required",
+    ):
+        SaveFailure(receipt, reference)
+
+
+@pytest.mark.parametrize("commit_id", [None, "version-2"])
+def test_generic_save_failure_does_not_confuse_commit_identity_with_content_hash(
+    training, commit_id
+):
+    from gmldf.core.types import WriteReceipt
+    from gmldf.model_lifecycle.base import SaveFailure
+
+    result, context = training
+    reference = result.model.model_copy(update={"uri": context.artifact_root + "/model.zip"})
+    receipt = WriteReceipt(
+        output_id="model_bundle",
+        destination=reference.uri,
+        mode="error_if_exists",
+        commit_status="committed",
+        commit_id=commit_id,
+    )
+    failure = SaveFailure(receipt, reference)
+    assert failure.reference == reference
+    assert failure.receipt.commit_id == commit_id
+
+
+@pytest.mark.parametrize("raises", [False, True])
+def test_local_store_keeps_hash_integrity_checks_local_to_its_publication_receipt(
+    training, monkeypatch, raises
+):
+    from gmldf.core.local_files import WriteFailure
+    from gmldf.model_lifecycle import local
+    from gmldf.model_lifecycle.base import SaveFailure
+
+    result, context = training
+    original = local.publish
+
+    def mismatched_receipt(*args, **kwargs):
+        receipt = original(*args, **kwargs).model_copy(update={"commit_id": "sha256:" + "f" * 64})
+        if raises:
+            raise WriteFailure(receipt)
+        return receipt
+
+    monkeypatch.setattr(local, "publish", mismatched_receipt)
+    with pytest.raises(SaveFailure) as caught:
+        local.save(result, context)
+    assert caught.value.receipt.commit_status == "committed"
+    assert caught.value.reference is None
+    assert len(list(Path(context.artifact_root.removeprefix("file://")).glob("*.gmldf.zip"))) == 1

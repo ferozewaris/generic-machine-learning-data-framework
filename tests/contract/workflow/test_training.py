@@ -628,3 +628,158 @@ def test_preflight_returns_only_selected_capabilities_for_runtime_identity(suppl
     )
     selected = provider_set(supplied).validate(workflow, context)
     assert [item.id for item in selected] == ["read", "select", "write", "fit", "save"]
+
+
+@pytest.mark.parametrize("refit", [False, True])
+@pytest.mark.parametrize(
+    "phase,status",
+    [
+        ("before_publish", "not_committed"),
+        ("after_commit", "committed"),
+        ("uncertain_publish", "unknown"),
+    ],
+)
+def test_model_publication_failures_keep_receipts_and_confirmed_roles(
+    real_training, monkeypatch, tmp_path, refit, phase, status
+):
+    from pathlib import Path
+
+    from gmldf.core import local_files
+    from gmldf.workflow.runner import run
+
+    workflow, context, providers = real_training
+    workflow.ml.refit_on_all_data = refit
+    target = 2 if refit else 1
+    attempts = []
+    if phase == "before_publish":
+        original = Path.write_bytes
+
+        def fail_write(path, content):
+            if path.name == "output":
+                attempts.append(path)
+                if len(attempts) == target:
+                    raise OSError("PRIVATE-WRITE")
+            return original(path, content)
+
+        monkeypatch.setattr(Path, "write_bytes", fail_write)
+    elif phase == "after_commit":
+        original = local_files.TemporaryDirectory
+
+        class FailedFinalization:
+            def __init__(self, *args, **kwargs):
+                self.temporary = original(*args, **kwargs)
+                attempts.append(self)
+                self.fail = len(attempts) == target
+
+            def __enter__(self):
+                return self.temporary.__enter__()
+
+            def __exit__(self, kind, value, traceback):
+                self.temporary.__exit__(kind, value, traceback)
+                if kind is None and self.fail:
+                    raise OSError("PRIVATE-CLEANUP")
+
+        monkeypatch.setattr(local_files, "TemporaryDirectory", FailedFinalization)
+    else:
+        original = local_files.os.link
+
+        def uncertain_link(*args, **kwargs):
+            original(*args, **kwargs)
+            attempts.append(args)
+            if len(attempts) == target:
+                raise OSError("PRIVATE-LINK-RESULT")
+
+        monkeypatch.setattr(local_files.os, "link", uncertain_link)
+    result = run(workflow, context, providers)
+    assert result.status == "failed"
+    assert result.errors[0].code == "OUTPUT_INCOMPLETE"
+    assert result.writes == []
+    assert result.stages[-1].status == "skipped"
+    assert len(result.artifact_writes) == 1
+    receipt = result.artifact_writes[0]
+    assert receipt.commit_status == status
+    assert receipt.retry_safety == ("unknown" if status == "unknown" else "never")
+    assert len(result.artifacts) == int(refit) + int(status == "committed")
+    assert len(result.trials) == 1 and result.trials[0].status == "succeeded"
+    assert "PRIVATE" not in result.model_dump_json()
+    if refit or status == "committed":
+        assert result.training is not None
+        assert result.training.assessment.model == result.training.evaluated_model
+        if refit and status == "committed":
+            assert (
+                result.training.model
+                == result.training.refit_model
+                != result.training.evaluated_model
+            )
+        else:
+            assert result.training.model == result.training.evaluated_model
+            assert result.training.refit_model is None
+    else:
+        assert result.training is None
+    if status == "committed":
+        assert result.artifacts[-1].uri == receipt.destination
+        assert result.artifacts[-1].checksum == receipt.commit_id
+    if status == "unknown":
+        assert len(list(tmp_path.glob("*.gmldf.zip"))) == target
+        assert all(reference.uri != receipt.destination for reference in result.artifacts)
+    assert not (tmp_path / "predictions.csv").exists()
+
+
+def test_trainer_cannot_hide_a_required_publication_failure_by_returning_completed_metadata(
+    executing,
+):
+    from gmldf.automl.base import TrainingFailure
+    from gmldf.core.types import WriteReceipt
+    from gmldf.model_lifecycle.base import SaveFailure
+    from gmldf.workflow.runner import run
+
+    workflow, context, _, _, _, trainer, lifecycle, events = executing
+    original_save, original_train = lifecycle.save, trainer.train
+
+    def fail(result, ctx):
+        reference = original_save(result, ctx)
+        raise SaveFailure(
+            WriteReceipt(
+                output_id="model_bundle",
+                destination=reference.uri,
+                mode="error_if_exists",
+                commit_status="committed",
+                commit_id=reference.checksum,
+            ),
+            reference,
+        )
+
+    def swallow(*args):
+        try:
+            return original_train(*args)
+        except TrainingFailure as cause:
+            return cause.completed
+
+    lifecycle.save, trainer.train = fail, swallow
+    result = run(workflow, context, provider_set(executing))
+    assert result.status == "failed"
+    assert result.errors[0].code == "OUTPUT_INCOMPLETE"
+    assert result.training is not None
+    assert len(result.artifact_writes) == 1
+    assert "write_test_predictions" not in events
+
+
+def test_confirmed_cancellation_during_training_preflight_returns_terminal_state(
+    real_training, monkeypatch
+):
+    from gmldf.data_io.csv import PandasCSVReader
+    from gmldf.workflow.runner import run
+
+    workflow, context, providers = real_training
+    context = context.model_copy(update={"cancelled": lambda: True})
+    monkeypatch.setattr(
+        PandasCSVReader, "read", lambda *args: pytest.fail("read after preflight cancellation")
+    )
+    result = run(workflow, context, providers)
+    assert result.status == "cancelled"
+    assert result.reason == "cancelled"
+    assert result.errors == []
+    assert result.artifacts == [] and result.artifact_writes == []
+    assert result.training is None and result.trials == []
+    assert result.stages[0].stage_id == "preflight"
+    assert result.stages[0].status == "cancelled"

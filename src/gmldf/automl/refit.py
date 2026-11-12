@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
+from gmldf.automl.base import TrainingFailure, publication_failure
 from gmldf.automl.candidates.arima import fit_arima
 from gmldf.automl.candidates.naive import fit_naive
 from gmldf.automl.candidates.persistence import serialize_pipeline
@@ -26,6 +27,7 @@ from gmldf.automl.workers import (
     require_worker_support,
     run_in_worker,
 )
+from gmldf.core.artifacts import SaveFailure
 from gmldf.core.config import ConfigError, MLSpec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import (
@@ -138,6 +140,8 @@ def refit_forecast(
         budget.check()
         try:
             completed = result.with_model_reference(context.artifact_saver(result, context))
+        except SaveFailure as cause:
+            raise publication_failure(result, cause, previous=evaluated) from cause
         except FrameworkError:
             raise
         except Exception as cause:
@@ -146,6 +150,8 @@ def refit_forecast(
         return completed
     except TrainingStopped as cause:
         cause.evaluated_result = completed
+        raise
+    except TrainingFailure:
         raise
     except FrameworkError as cause:
         raise TrainingFailed(cause, completed) from cause

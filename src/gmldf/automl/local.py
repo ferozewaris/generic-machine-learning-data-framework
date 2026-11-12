@@ -95,5 +95,7 @@ class LocalForecastTrainer:
             assessment = assess_forecast(dataset, spec, selection, context, budget=budget)
             evaluated = publish_assessment(assessment, selection, context, budget=budget)
             return refit_forecast(dataset, spec, evaluated, context, budget=budget)
+        except TrainingFailure:
+            raise
         except Exception as cause:
             raise _failure(cause, selection, evaluated) from cause

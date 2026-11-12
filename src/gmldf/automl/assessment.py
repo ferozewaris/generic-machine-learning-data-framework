@@ -8,6 +8,7 @@ from time import monotonic
 
 from pydantic import ValidationError
 
+from gmldf.automl.base import publication_failure
 from gmldf.automl.candidates.arima import ArimaModel, fit_arima
 from gmldf.automl.candidates.naive import NaiveModel, fit_naive
 from gmldf.automl.default_spaces import resolve_search
@@ -25,6 +26,7 @@ from gmldf.automl.forecasting import (
 from gmldf.automl.search import SearchResult
 from gmldf.automl.selection import select_winner
 from gmldf.automl.workers import TrainingBudget, require_worker_support, run_in_worker
+from gmldf.core.artifacts import SaveFailure
 from gmldf.core.config import ConfigError, MLSpec
 from gmldf.core.types import (
     CandidateRecord,
@@ -183,6 +185,8 @@ def publish_assessment(
     budget.check()
     try:
         result = result.with_model_reference(context.artifact_saver(result, context))
+    except SaveFailure as cause:
+        raise publication_failure(result, cause) from cause
     except FrameworkError:
         raise
     except Exception as cause:

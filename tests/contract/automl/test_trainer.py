@@ -353,3 +353,80 @@ def test_all_native_candidates_failed_is_execution_failure_with_trial_evidence(t
     assert caught.value.trials[0].status == "failed"
     assert caught.value.completed is None
     assert caught.value.cancelled is False
+
+
+@pytest.mark.parametrize("refit", [False, True])
+def test_direct_trainer_retains_committed_publication_failure_evidence(
+    training_inputs, monkeypatch, refit
+):
+    from gmldf.automl.base import TrainingFailure
+    from gmldf.automl.local import LocalForecastTrainer
+    from gmldf.core import local_files
+
+    data, spec, context = training_inputs
+    original = local_files.TemporaryDirectory
+    attempts = []
+
+    class FailedFinalization:
+        def __init__(self, *args, **kwargs):
+            self.temporary = original(*args, **kwargs)
+            attempts.append(self)
+            self.fail = len(attempts) == (2 if refit else 1)
+
+        def __enter__(self):
+            return self.temporary.__enter__()
+
+        def __exit__(self, kind, value, traceback):
+            self.temporary.__exit__(kind, value, traceback)
+            if kind is None and self.fail:
+                raise OSError("PRIVATE")
+
+    monkeypatch.setattr(local_files, "TemporaryDirectory", FailedFinalization)
+    with pytest.raises(TrainingFailure) as caught:
+        LocalForecastTrainer().train(
+            data, spec.model_copy(update={"refit_on_all_data": refit}), context
+        )
+    failure = caught.value
+    assert failure.error.code == "OUTPUT_INCOMPLETE"
+    assert failure.completed is not None
+    assert failure.completed.model == (
+        failure.completed.refit_model if refit else failure.completed.evaluated_model
+    )
+    assert failure.completed.assessment.model == failure.completed.evaluated_model
+    assert len(failure.artifact_writes) == 1
+    assert failure.artifact_writes[0].commit_status == "committed"
+    assert failure.artifact_writes[0].destination == failure.completed.model.uri
+    assert failure.trials == tuple(failure.completed.candidates)
+    assert "PRIVATE" not in str(failure)
+
+
+def test_direct_publication_failure_rejects_a_foreign_producing_run_safely(training_inputs):
+    from gmldf.automl.base import TrainingFailure
+    from gmldf.automl.local import LocalForecastTrainer
+    from gmldf.core.types import WriteReceipt
+    from gmldf.model_lifecycle.base import SaveFailure
+
+    data, spec, context = training_inputs
+
+    def saver(result, ctx):
+        reference = result.model.model_copy(
+            update={"uri": ctx.artifact_root + "/foreign.zip", "producing_run_id": "foreign"}
+        )
+        raise SaveFailure(
+            WriteReceipt(
+                output_id="model_bundle",
+                destination=reference.uri,
+                mode="error_if_exists",
+                commit_status="committed",
+                commit_id="version-2",
+            ),
+            reference,
+        )
+
+    context = context.model_copy(update={"artifact_saver": saver})
+    with pytest.raises(TrainingFailure) as caught:
+        LocalForecastTrainer().train(data, spec, context)
+    assert caught.value.error.code == "OUTPUT_INCOMPLETE"
+    assert caught.value.completed is None
+    assert caught.value.artifact_writes == ()
+    assert len(caught.value.trials) == 1

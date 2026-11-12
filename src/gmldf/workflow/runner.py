@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
-from gmldf.automl.base import TrainingFailure
+from gmldf.automl.base import TrainingFailure, publication_failure
 from gmldf.core.config import METRIC_DIRECTIONS, WorkflowSpec, validate_config
 from gmldf.core.errors import FrameworkError
 from gmldf.core.secrets import public_error
@@ -22,6 +22,7 @@ from gmldf.core.types import (
     WriteReceipt,
 )
 from gmldf.data_io.base import WriteFailure
+from gmldf.model_lifecycle.base import SaveFailure
 from gmldf.workflow.providers import ProviderSet
 
 
@@ -29,11 +30,37 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
     config = validate_config(config.model_dump(exclude_unset=True))
     if config.ml is not None and config.ml.input_transfer.enabled:
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.input_transfer")
-    providers.validate(config, context)
     started = datetime.now(timezone.utc)
+    try:
+        providers.validate(config, context)
+    except TrainingFailure as cause:
+        if (
+            cause.cancelled is not True
+            or cause.completed is not None
+            or cause.trials
+            or cause.artifact_writes
+        ):
+            raise
+        finished = datetime.now(timezone.utc)
+        return RunResult(
+            identity=context.identity,
+            status="cancelled",
+            reason="cancelled",
+            started_at=started,
+            finished_at=finished,
+            stages=[
+                StageRecord(
+                    stage_id="preflight",
+                    status="cancelled",
+                    started_at=started,
+                    finished_at=finished,
+                )
+            ],
+        )
     datasets, stages, writes, errors = {}, [], [], []
     ready = set()
     training, trials, artifacts, cancelled = None, [], [], False
+    artifact_writes = []
     reference, predictor = None, None
     algorithms = {algorithm.name for algorithm in config.ml.algorithms} if config.ml else set()
 
@@ -136,7 +163,18 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         )
 
     def save(result, ctx):
-        reference = providers.lifecycle.save(result, ctx)
+        failure = None
+        try:
+            reference = providers.lifecycle.save(result, ctx)
+        except SaveFailure as cause:
+            try:
+                failure = SaveFailure(cause.receipt, cause.reference)
+            except (AttributeError, TypeError, ValueError) as invalid:
+                raise FrameworkError("OUTPUT_INCOMPLETE", path="model.bundle") from invalid
+            reference = failure.reference
+            if reference is None:
+                artifact_writes.append(failure.receipt)
+                raise failure from cause
         try:
             reference = ArtifactRef.model_validate_json(reference.model_dump_json(warnings=False))
         except (AttributeError, ValidationError, ValueError) as cause:
@@ -150,6 +188,9 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
             raise FrameworkError("OUTPUT_INCOMPLETE", path="model.bundle")
         if reference not in artifacts:
             artifacts.append(reference)
+        if failure is not None:
+            artifact_writes.append(failure.receipt)
+            raise publication_failure(result, failure) from failure
         return reference
 
     def retain_training(value, *, complete):
@@ -172,6 +213,8 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
             raise FrameworkError("DATA_INVALID", path="ml.result")
         training, trials = value, value.candidates
         if complete:
+            if artifact_writes:
+                raise FrameworkError("OUTPUT_INCOMPLETE", path="model.bundle")
             datasets["ml.test_predictions"] = value.predictions
             ready.add("ml.test_predictions")
 
@@ -269,6 +312,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         stages=stages,
         writes=writes,
         errors=errors,
+        artifact_writes=artifact_writes,
         training=training,
         trials=trials,
         artifacts=artifacts,

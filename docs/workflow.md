@@ -75,3 +75,16 @@ before/after actions; later work is skipped only when no action is still running
 This does not interrupt an in-progress synchronous provider call. General process
 interrupt/resource ownership remains T031. CLI trust options are documented in
 [local execution](local-execution.md).
+
+A confirmed training-preflight cancellation returns a terminal cancelled result
+with a `preflight` stage, after the trainer has stopped any owned probe work.
+No business reads, trials or artifacts are claimed. Configuration/capability
+rejections still raise before execution. Unsupported required tracking settings
+are rejected; they are never silently treated as best-effort tracking. Actual
+MLflow tracking integration remains a separate backlog capability.
+
+Failed local attempts reserve their run IDs as well as successful attempts.
+Repairing input data does not resume an earlier run. Unsupported append requests
+reject during preflight and cannot append to a possibly committed destination.
+Use provider receipts to distinguish confirmed commits and uncertainty; no
+cross-output rollback or automatic retry is implied.

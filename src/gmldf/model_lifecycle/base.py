@@ -1,10 +1,17 @@
-"""Model-save provider contract, independent of serializers and native backends."""
+"""Lifecycle provider contracts, independent of serializers and native backends."""
 
 from typing import Protocol
 
+from gmldf.core.artifacts import SaveFailure as SaveFailure
 from gmldf.core.capabilities import Capability
 from gmldf.core.config import ModelSpec
-from gmldf.core.types import ArtifactRef, DatasetRef, PredictionResult, RunContext, TrainingResult
+from gmldf.core.types import (
+    ArtifactRef,
+    DatasetRef,
+    PredictionResult,
+    RunContext,
+    TrainingResult,
+)
 
 
 class LoadedModel(Protocol):

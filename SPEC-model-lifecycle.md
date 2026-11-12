@@ -23,7 +23,7 @@ Exact dependency versions and supported runtime profiles remain unresolved until
 def save(result: TrainingResult, context: RunContext) -> ArtifactRef: ...
 def load(model: ArtifactRef, context: RunContext) -> Predictor: ...
 ```
-Predictor accepts a DatasetRef and returns the core PredictionResult, validating its feature signature. It need not import the AutoML selection implementation.
+Predictor accepts a DatasetRef and returns the core PredictionResult, validating its feature signature. Publication failures use the shared core SaveFailure receipt contract (re-exported by the lifecycle interface); only confirmed commits carry a model reference, and workflow retains artifact-write failure receipts separately from data-output receipts. It need not import the AutoML selection implementation.
 
 - Bundle manifest contains schema version, immutable model identity, preprocessing identity/order, input/output signatures, task, model format, parameters, validation/test evidence, run/config/code identity, dependency/runtime versions, and source/split provenance.
 - Save model and learned preprocessing together or as immutable linked artifacts. A weights-only file is not a complete model result.

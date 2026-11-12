@@ -309,6 +309,9 @@ class RunResult(Manifest):
     artifacts: list[ArtifactRef] = Field(default_factory=list)
     training: TrainingResult | None = Field(default=None, exclude_if=lambda value: value is None)
     writes: list[WriteReceipt] = Field(default_factory=list)
+    artifact_writes: list[WriteReceipt] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
     errors: list[ErrorInfo] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -337,7 +340,10 @@ class RunResult(Manifest):
             raise ValueError("run_error_mismatch")
         if self.status == "succeeded" and (
             any(stage.status != "succeeded" for stage in self.stages)
-            or any(write.commit_status != "committed" for write in self.writes)
+            or any(
+                write.commit_status != "committed"
+                for write in (*self.writes, *self.artifact_writes)
+            )
         ):
             raise ValueError("incomplete_work_cannot_succeed")
         return self
