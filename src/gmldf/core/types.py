@@ -6,10 +6,19 @@ from datetime import datetime, timezone
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, ConfigDict, Field, JsonValue, PrivateAttr, model_validator
+from pydantic import (
+    AfterValidator,
+    ConfigDict,
+    Field,
+    JsonValue,
+    PrivateAttr,
+    field_validator,
+    model_validator,
+)
 
 from gmldf.core.config import Engine, Name, Spec, Text
 from gmldf.core.errors import ErrorInfo, RetrySafety
+from gmldf.core.secrets import redact
 
 
 def _safe_uri(value: str) -> str:
@@ -226,11 +235,21 @@ class PredictionResult(Manifest):
 
 
 class RunIdentity(Manifest):
+    model_config = ConfigDict(revalidate_instances="always")
+
     run_id: Name
     attempt_id: Name
     config_digest: Checksum
     code_version: Text
     environment: Annotated[dict[Text, Text], Field(min_length=1)]
+
+    @field_validator("code_version", "environment")
+    @classmethod
+    def safe_provenance(cls, value):
+        safe = redact(value)
+        if type(safe) is not type(value):
+            raise ValueError("bounded_identity_metadata_required")
+        return safe
 
 
 class RunEvent(Manifest):

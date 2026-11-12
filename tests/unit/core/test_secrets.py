@@ -87,3 +87,18 @@ def test_diagnostic_aggregate_size_is_bounded():
 
     values = ["x" * (MAX_CONFIG_BYTES // 2)] * 10
     assert len(json.dumps(redact(values)).encode()) <= MAX_CONFIG_BYTES
+
+
+@pytest.mark.parametrize(
+    "key,secrets",
+    [
+        ("password?scope", ()),
+        ("ACCESS_TOKEN#purpose", ()),
+        ("prefix_password", ("password",)),
+        ("https://user:pass@host/config", ()),
+    ],
+)
+def test_redacting_a_sensitive_or_opaque_key_cannot_expose_its_value(key, secrets):
+    result = redact({key: "SENTINEL"}, secret_values=secrets)
+    assert "SENTINEL" not in json.dumps(result)
+    assert list(result.values()) == ["[REDACTED]"]

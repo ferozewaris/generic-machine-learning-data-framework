@@ -111,8 +111,12 @@ def redact(value: object, *, secret_values: Iterable[str] = ()) -> JsonValue:
                     result[REDACTED] = REDACTED
                     break
                 name = text(key) if isinstance(key, str) else REDACTED
-                normalized = "".join(character for character in name.lower() if character.isalnum())
-                sensitive = any(part in normalized for part in SENSITIVE_KEYS)
+                normalized = (
+                    "".join(character for character in key.lower() if character.isalnum())
+                    if isinstance(key, str) and name != REDACTED
+                    else ""
+                )
+                sensitive = name == REDACTED or any(part in normalized for part in SENSITIVE_KEYS)
                 result[name] = REDACTED if sensitive else visit(child, depth + 1)
                 nodes += 1
             active.remove(id(item))
