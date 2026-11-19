@@ -38,11 +38,38 @@ def _providers(config, *, session=None) -> ProviderSet:
         from gmldf.data_io.polars_csv import PolarsCSVReader, PolarsCSVWriter
         from gmldf.processing.polars import PolarsEngine
 
-        return ProviderSet(
+        providers = ProviderSet(
             readers={"csv": PolarsCSVReader()},
             writers={"csv": PolarsCSVWriter()},
             processing=PolarsEngine(),
         )
+        if config.kind == "train" and config.ml.input_transfer.enabled:
+            from gmldf.automl.local import LocalForecastTrainer
+            from gmldf.data_io.csv import PandasCSVWriter
+            from gmldf.model_lifecycle import local
+            from gmldf.processing.transfers import LocalTransfer
+
+            target_writers = {"csv": PandasCSVWriter()}
+            if any(
+                output.dataset == "ml.test_predictions" and output.connector == "parquet"
+                for output in config.outputs
+            ):
+                from gmldf.data_io.parquet import PandasParquetWriter
+
+                target_writers["parquet"] = PandasParquetWriter()
+            providers = replace(
+                providers,
+                trainer=LocalForecastTrainer(),
+                lifecycle=local,
+                transfer=LocalTransfer(),
+                output_writers={
+                    output.id: target_writers[output.connector]
+                    for output in config.outputs
+                    if output.dataset == "ml.test_predictions"
+                    and output.connector in target_writers
+                },
+            )
+        return providers
     if config.engine != "pandas" or session is not None:
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="engine")
     from gmldf.data_io.csv import PandasCSVReader, PandasCSVWriter
@@ -152,9 +179,16 @@ def invoke(config_input, host: HostContext, *, entry_point: str = "python") -> R
                         spec["location"] = (base_dir / path).absolute().as_uri()
     workflow = validate_config(config)
     providers = replace(_providers(workflow, session=host.engine_session), policy=host.policy)
-    selected = (*providers.readers.values(), *providers.writers.values(), providers.processing)
+    selected = (
+        *providers.readers.values(),
+        *providers.writers.values(),
+        *providers.output_writers.values(),
+        providers.processing,
+    )
     selected += tuple(
-        provider for provider in (providers.trainer, providers.lifecycle) if provider is not None
+        provider
+        for provider in (providers.trainer, providers.lifecycle, providers.transfer)
+        if provider is not None
     )
     root = (base_dir / output_dir).absolute()
     digest = (

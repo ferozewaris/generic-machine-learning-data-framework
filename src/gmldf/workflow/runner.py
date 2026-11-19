@@ -31,8 +31,13 @@ from gmldf.workflow.providers import ProviderSet
 
 def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> RunResult:
     config = validate_config(config.model_dump(exclude_unset=True))
-    if config.ml is not None and config.ml.input_transfer.enabled:
-        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.input_transfer")
+    transfer = (
+        config.ml.input_transfer
+        if config.ml is not None and config.ml.input_transfer.enabled
+        else None
+    )
+    training_engine = transfer.target_engine if transfer is not None else config.engine
+    transferred = None
     started = datetime.now(timezone.utc)
     context = apply_limits(context, config.execution)
     try:
@@ -69,6 +74,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         context = context.model_copy(update={"event_recorder": events})
     run_clock = monotonic()
     total = len(config.sources) + len(config.steps) + len(config.outputs)
+    total += int(transfer is not None)
     total += 3 if config.kind == "infer" else 1 if config.kind == "train" else 0
 
     def emit(stage_id, event, **details):
@@ -264,7 +270,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         references = [value.evaluated_model] + ([value.refit_model] if value.refit_model else [])
         if (
             any(reference not in artifacts for reference in references)
-            or value.predictions.engine != config.engine
+            or value.predictions.engine != training_engine
             or value.assessment.metric != config.ml.evaluation.metric
             or value.assessment.greater_is_better != METRIC_DIRECTIONS[config.ml.evaluation.metric]
             or any(record.algorithm not in algorithms for record in value.candidates)
@@ -283,7 +289,9 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         training_context = context.model_copy(update={"artifact_saver": save})
         try:
             return providers.trainer.train(
-                datasets[config.input_dataset], config.ml, training_context
+                transferred if transfer is not None else datasets[config.input_dataset],
+                config.ml,
+                training_context,
             )
         except TrainingFailure as cause:
             try:
@@ -305,10 +313,33 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
             cancelled = cause.cancelled
             raise
 
+    def retain_transfer(value):
+        nonlocal transferred
+        source = datasets[config.input_dataset]
+        if (
+            not isinstance(value, DatasetRef)
+            or value.engine != training_engine
+            or value.id != source.id
+            or value.columns != source.columns
+            or value.source_version != source.source_version
+            or value.materialization != "memory"
+        ):
+            raise FrameworkError("DATA_INVALID", path="ml.input_transfer")
+        transferred = value
+        ready.add("ml.transferred")
+
+    if transfer is not None:
+        execute(
+            "input_transfer",
+            [config.input_dataset],
+            lambda: providers.transfer.transfer(datasets[config.input_dataset], transfer, context),
+            retain_transfer,
+        )
+
     if config.kind == "train":
         execute(
             "training",
-            [config.input_dataset],
+            ["ml.transferred"] if transfer is not None else [config.input_dataset],
             train,
             lambda value: retain_training(value, complete=True),
         )
@@ -349,9 +380,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
 
     def write(output):
         try:
-            return providers.writers[output.connector].write(
-                datasets[output.dataset], output, context
-            )
+            return providers.writer_for(output).write(datasets[output.dataset], output, context)
         except WriteFailure as cause:
             record_receipt(cause.receipt, output)
             raise

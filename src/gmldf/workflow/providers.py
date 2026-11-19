@@ -12,7 +12,7 @@ from gmldf.core.policy import Policy
 from gmldf.core.types import RunContext
 from gmldf.data_io.base import Reader, Writer
 from gmldf.model_lifecycle.base import ModelLifecycle
-from gmldf.processing.base import ProcessingEngine
+from gmldf.processing.base import DatasetTransfer, ProcessingEngine
 
 
 @dataclass(frozen=True)
@@ -23,19 +23,43 @@ class ProviderSet:
     policy: Policy = field(default_factory=Policy)
     trainer: Trainer | None = None
     lifecycle: ModelLifecycle | None = None
+    transfer: DatasetTransfer | None = None
+    output_writers: Mapping[str, Writer] = field(default_factory=dict)
 
     def __post_init__(self):
         object.__setattr__(self, "readers", MappingProxyType(dict(self.readers)))
         object.__setattr__(self, "writers", MappingProxyType(dict(self.writers)))
+        object.__setattr__(self, "output_writers", MappingProxyType(dict(self.output_writers)))
+
+    def writer_for(self, output):
+        if output.id in self.output_writers:
+            return self.output_writers[output.id]
+        return self.writers[output.connector]
 
     def validate(self, config: WorkflowSpec, context: RunContext) -> tuple[Capability, ...]:
         for collection, mapping in (("sources", self.readers), ("outputs", self.writers)):
             for index, spec in enumerate(getattr(config, collection)):
-                if spec.connector not in mapping:
+                if spec.connector not in mapping and not (
+                    collection == "outputs" and spec.id in self.output_writers
+                ):
                     raise FrameworkError(
                         "CAPABILITY_UNSUPPORTED", path=f"{collection}.{index}.connector"
                     )
-        active = [*self.readers.values(), *self.writers.values(), self.processing]
+        active = [
+            *self.readers.values(),
+            *self.writers.values(),
+            *self.output_writers.values(),
+            self.processing,
+        ]
+        transfer = (
+            config.ml.input_transfer
+            if config.ml is not None and config.ml.input_transfer.enabled
+            else None
+        )
+        if transfer is not None:
+            if self.transfer is None:
+                raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.input_transfer")
+            active.append(self.transfer)
         if config.kind in {"train", "infer"}:
             if config.input_dataset is None:
                 raise ConfigError("input_dataset", "required_for_ml_workflow")
@@ -56,6 +80,8 @@ class ProviderSet:
         except ValueError as cause:
             raise FrameworkError("CONFIG_INVALID", path="providers") from cause
         selected = preflight(config, context, registry, self.policy)
+        if transfer is not None:
+            self.transfer.validate(transfer, context)
         if config.kind == "train":
             self.trainer.validate(config.ml, context)
             self.lifecycle.validate_save(context)
@@ -66,5 +92,5 @@ class ProviderSet:
         for step in config.steps:
             self.processing.validate_step(step, context)
         for output in config.outputs:
-            self.writers[output.connector].validate(output, context)
+            self.writer_for(output).validate(output, context)
         return selected

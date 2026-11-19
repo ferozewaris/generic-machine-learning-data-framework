@@ -61,3 +61,9 @@ its current interpreter. It never downloads Java or changes system configuration
 Native SQL/dataframe processing is verified; pandas-on-Spark and Connect extras
 are outside this profile. Installing pandas3 alongside Spark may produce Spark's
 upstream compatibility warning; the Spark-only suite also passes without pandas.
+
+The `transfer` extra (`requirements/transfer.txt`) pins the explicitly supported
+local Polars → pandas Arrow-buffer transfer. Its acceptance checks are
+`tests/contract/processing/test_transfers.py` and `tests/e2e/test_transfer.py`.
+A clean standard-pip wheel environment runs these without borrowing development
+dependencies. Native pandas workflows do not require this extra.

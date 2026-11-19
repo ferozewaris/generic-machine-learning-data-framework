@@ -1797,7 +1797,7 @@ python3 -m pytest tests/integration/processing/test_spark_relational.py -m integ
 
 <a id="t045"></a>
 
-### [ ] T045: Allow only explicit bounded training transfers
+### [x] T045: Allow only explicit bounded training transfers
 
 **Description:** Implement the confirmed cross-engine ML boundary with safe supported routes; do not build every possible engine pair.
 
@@ -1805,9 +1805,9 @@ python3 -m pytest tests/integration/processing/test_spark_relational.py -m integ
 
 **Acceptance criteria:**
 
-- [ ] An explicit source/target route with positive row/byte limits is required; disabled/unlisted routes never materialize data.
-- [ ] Unknown-size or oversized distributed-to-local requests reject before collection unless a bounded protocol can enforce both limits.
-- [ ] Supported routes preserve schemas, record materialization, and allow otherwise compatible listed algorithms; unsafe requests never silently switch engine.
+- [x] An explicit source/target route with positive row/byte limits is required; disabled/unlisted routes never materialize data.
+- [x] Unknown-size or oversized distributed-to-local requests reject before collection unless a bounded protocol can enforce both limits.
+- [x] Supported routes preserve schemas, record materialization, and allow otherwise compatible listed algorithms; unsafe requests never silently switch engine.
 
 **Verification:**
 
@@ -1815,7 +1815,7 @@ python3 -m pytest tests/integration/processing/test_spark_relational.py -m integ
 python3 -m pytest tests/contract/processing/test_transfers.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T040, T042, T044
 
@@ -1827,6 +1827,8 @@ python3 -m pytest tests/contract/processing/test_transfers.py -q
 - `docs/processing-semantics.md`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence (2026-11-19):** 11missing-providerRED cases and2missing-workflow-compositionRED cases preceded the explicit local Polars→pandas route.15focused checks pass both in development and an independent standard-pip transfer profile (`pip check` clean). Actual frame height/nativebytes/Arrowlogicalbytes enforced before pandas construction, disabled/unlisted/distributed routes reject before handle access; schema/precision/UTC/null/provenance and target-engine materialization event verified. Real naive training returns independent testMAE1.5; overlimit skips training/prediction but preserves independent native CSV output. Source processing and prediction writers remain bound to their actual engines. The runnable transferred forecasting example also completed3listednaive/ARIMA trials.1152native integrated tests pass in191.10s (1external portability case deselected), plus41realSpark checks separately; lint/format/build/diff pass. Classification RED tests prepared after this snapshot are the next slice and not part of that passed suite.
 
 ### Checkpoint C16: After T043, T044, T045
 

@@ -54,3 +54,13 @@ confirmed evidence. Inspect partial receipts before any manual retry.
 
 There is no submit, platform job-status, remote cancellation, provisioning,
 registry publishing, deployment, or model-serving API.
+
+
+For explicit cross-engine training, install `gmldf[transfer]` (plus the selected
+model extra) and use
+[`examples/forecasting/workflow-polars-transfer.yaml`](../examples/forecasting/workflow-polars-transfer.yaml).
+It keeps ingestion and configured steps in Polars and materializes only the
+bounded ML input into pandas. The Python and CLI entry points share this behavior.
+Prediction outputs use the declared training engine's writer; ordinary source or
+processing outputs keep their original writer. A failed transfer skips dependent
+training/predictions while independent data outputs may commit as usual.
