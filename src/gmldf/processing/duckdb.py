@@ -1,6 +1,9 @@
 """Native DuckDB relation operations; configuration supplies names and typed values only."""
 
+import hashlib
+import json
 import math
+from collections.abc import Mapping
 from uuid import uuid4
 
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
@@ -9,9 +12,11 @@ from gmldf.core.errors import FrameworkError
 from gmldf.core.runtime_profiles import DUCKDB_LOCAL as DEPENDENCIES
 from gmldf.core.types import DatasetRef
 from gmldf.processing.params import (
+    AggregateParams,
     CastParams,
     FillParams,
     FilterParams,
+    JoinParams,
     RenameParams,
     SelectParams,
     SortParams,
@@ -32,6 +37,29 @@ def literal(value):
     raise ValueError("finite_typed_literal_required")
 
 
+def relation_input(dataset):
+    import duckdb
+
+    frame = dataset.handle
+    types = {column.name: column for column in dataset.columns}
+    if not isinstance(frame, duckdb.DuckDBPyRelation) or frame.columns != list(types):
+        raise FrameworkError("DATA_INVALID", path="dataset.handle")
+    physical = {
+        "string": {"VARCHAR"},
+        "int64": {"BIGINT"},
+        "float64": {"DOUBLE"},
+        "boolean": {"BOOLEAN"},
+        "date": {"DATE"},
+        "timestamp": {"TIMESTAMP", "TIMESTAMP WITH TIME ZONE"},
+    }
+    if any(
+        column.dtype in physical and str(native) not in physical[column.dtype]
+        for column, native in zip(dataset.columns, frame.types, strict=True)
+    ):
+        raise FrameworkError("DATA_INVALID", path="dataset.columns")
+    return frame, types
+
+
 class DuckDBEngine:
     capabilities = tuple(
         Capability(
@@ -43,7 +71,7 @@ class DuckDBEngine:
             dependencies=DEPENDENCIES,
             install_extra="duckdb",
         )
-        for name in ("select", "rename", "cast", "filter", "fill", "sort")
+        for name in ("select", "rename", "cast", "filter", "fill", "sort", "aggregate", "join")
     )
 
     def _prepare_step(self, step, context):
@@ -58,39 +86,27 @@ class DuckDBEngine:
         self._prepare_step(step, context)
 
     def transform(self, dataset, steps, context):
+        if isinstance(dataset, Mapping):
+            if len(steps) != 1:
+                raise ConfigError("steps", "one_named_join_step_required")
+            return self._join(dataset, steps[0], context)
         if dataset.engine != "duckdb":
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
         prepared, current = [], dataset.id
         for step in steps:
             params = self._prepare_step(step, context)
-            if step.inputs != [current]:
+            if step.operation == "join" or step.inputs != [current]:
                 raise ConfigError(f"steps.{step.id}.inputs", "single_named_input_required")
             prepared.append((step, params))
             current = step.id
         if not prepared:
             return dataset
-        import duckdb
-
-        frame = dataset.handle
-        types = {column.name: column for column in dataset.columns}
-        if not isinstance(frame, duckdb.DuckDBPyRelation) or frame.columns != list(types):
-            raise FrameworkError("DATA_INVALID", path="dataset.handle")
-        physical = {
-            "string": {"VARCHAR"},
-            "int64": {"BIGINT"},
-            "float64": {"DOUBLE"},
-            "boolean": {"BOOLEAN"},
-            "date": {"DATE"},
-            "timestamp": {"TIMESTAMP", "TIMESTAMP WITH TIME ZONE"},
-        }
-        if any(
-            column.dtype in physical and str(native) not in physical[column.dtype]
-            for column, native in zip(dataset.columns, frame.types, strict=True)
-        ):
-            raise FrameworkError("DATA_INVALID", path="dataset.columns")
+        frame, types = relation_input(dataset)
         for step, params in prepared:
             try:
-                if isinstance(params, SelectParams):
+                if isinstance(params, AggregateParams):
+                    frame, types = aggregate_relation(frame, params, types)
+                elif isinstance(params, SelectParams):
                     frame = frame.project(",".join(identifier(name) for name in params.columns))
                 elif isinstance(params, RenameParams):
                     if set(params.columns) - set(frame.columns):
@@ -183,6 +199,81 @@ class DuckDBEngine:
             source_version=dataset.source_version,
         ).with_handle(frame)
 
+    def _join(self, datasets, step, context):
+        params = self._prepare_step(step, context)
+        if not isinstance(params, JoinParams) or set(datasets) != set(step.inputs):
+            raise ConfigError(f"steps.{step.id}.inputs", "explicit_named_join_inputs_required")
+        try:
+            sources = [datasets[name] for name in step.inputs]
+            frames, types = [], []
+            for name, source in zip(step.inputs, sources, strict=True):
+                if not isinstance(source, DatasetRef) or source.id != name:
+                    raise ValueError("matching_input_identity_required")
+                if source.engine != "duckdb":
+                    raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
+                frame, columns = relation_input(source)
+                frames.append(frame.materialize())
+                types.append(columns)
+            for key in params.keys:
+                dtype = types[0][key].dtype
+                if dtype != types[1][key].dtype or dtype not in {"int64", "float64", "string"}:
+                    raise ValueError("matching_supported_key_types_required")
+                if dtype == "float64" and any(
+                    frame.filter(
+                        f"{identifier(key)} IS NOT NULL AND NOT isfinite({identifier(key)})"
+                    ).shape[0]
+                    for frame in frames
+                ):
+                    raise ValueError("finite_join_keys_required")
+            overlap = (set(frames[0].columns) & set(frames[1].columns)) - set(params.keys)
+            if overlap and params.suffixes is None:
+                raise ValueError("explicit_suffixes_required")
+            suffixes = params.suffixes or ["", ""]
+            schema, projections = [], []
+            aliases = ["gmldf_left", "gmldf_right"]
+            for index, source in enumerate(sources):
+                frames[index] = frames[index].set_alias(aliases[index])
+                for column in source.columns:
+                    if index == 1 and column.name in params.keys:
+                        continue
+                    name = column.name + suffixes[index] if column.name in overlap else column.name
+                    expression = f"{identifier(aliases[index])}.{identifier(column.name)}"
+                    if column.name in params.keys:
+                        expression = f"coalesce({identifier(aliases[0])}.{identifier(column.name)},{identifier(aliases[1])}.{identifier(column.name)})"
+                    projections.append(f"{expression} AS {identifier(name)}")
+                    schema.append(column.model_copy(update={"name": name, "nullable": True}))
+            if len({column.name for column in schema}) != len(schema):
+                raise ValueError("unique_output_names_required")
+            condition = " AND ".join(
+                f"{identifier(aliases[0])}.{identifier(key)}={identifier(aliases[1])}.{identifier(key)}"
+                for key in params.keys
+            )
+            frame = (
+                frames[0]
+                .join(frames[1], condition, how="outer" if params.how == "full" else params.how)
+                .project(",".join(projections))
+                .materialize()
+            )
+            versions = {name: datasets[name].source_version for name in step.inputs}
+            version = (
+                "sha256:"
+                + hashlib.sha256(json.dumps(versions, sort_keys=True).encode()).hexdigest()
+                if all(value is not None for value in versions.values())
+                else None
+            )
+            return DatasetRef(
+                id=step.id,
+                engine="duckdb",
+                materialization="memory",
+                columns=schema,
+                row_count=frame.shape[0],
+                source_version=version,
+            ).with_handle(frame)
+        except FrameworkError:
+            raise
+        except Exception as cause:
+            raise FrameworkError("DATA_INVALID", path=f"steps.{step.id}.params") from cause
+
 
 def cast_relation(frame, params, types):
     expressions = []
@@ -226,3 +317,35 @@ def cast_relation(frame, params, types):
                 expression = f"CASE WHEN {column} IS NULL OR date_trunc('day',{expression})={expression} THEN CAST({expression} AS DATE) ELSE error('midnight_required') END"
         expressions.append(f"{expression} AS {column}")
     return frame.project(",".join(expressions))
+
+
+def aggregate_relation(frame, params, types):
+    if any(types[name].dtype not in {"string", "int64", "float64"} for name in params.by):
+        raise ValueError("supported_group_types_required")
+    groups = [identifier(name) for name in params.by]
+    columns, expressions = {name: types[name] for name in params.by}, list(groups)
+    for name, aggregation in params.aggregations.items():
+        dtype, function = types[aggregation.column].dtype, aggregation.function
+        if dtype not in {"string", "int64", "float64"} or (
+            dtype == "string" and function in {"sum", "mean"}
+        ):
+            raise ValueError("supported_aggregation_pair_required")
+        dtype = "int64" if function == "count" else "float64" if function == "mean" else dtype
+        native = {"string": "VARCHAR", "int64": "BIGINT", "float64": "DOUBLE"}[dtype]
+        function = "avg" if function == "mean" else function
+        expressions.append(
+            f"CAST({function}({identifier(aggregation.column)}) AS {native}) AS {identifier(name)}"
+        )
+        columns[name] = types[aggregation.column].model_copy(
+            update={"name": name, "dtype": dtype, "nullable": function != "count"}
+        )
+    result = frame.aggregate(",".join(expressions), ",".join(groups))
+    result = result.project(
+        ",".join(
+            f"CASE WHEN {identifier(name)} IS NULL OR isfinite({identifier(name)}) THEN {identifier(name)} ELSE error('nonfinite_aggregate') END AS {identifier(name)}"
+            if column.dtype == "float64"
+            else identifier(name)
+            for name, column in columns.items()
+        )
+    )
+    return result, columns

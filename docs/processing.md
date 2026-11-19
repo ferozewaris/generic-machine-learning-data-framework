@@ -215,6 +215,11 @@ physical timestamp profiles are unverified. The timezone conversion dependency i
 pinned because actual aware result fetching requires it.
 
 This checkpoint covers the standalone row provider and independent installation.
-Native database I/O/public runtime ownership and relational composition are the
-next slices; the current default invocation factory still rejects DuckDB until its
+Native joins and grouped sum/count/mean/min/max also pass the shared relational
+cases. Native database I/O/public runtime ownership is the next composition slice; the current default invocation factory still rejects DuckDB until its
 binding is complete. See the official [DuckDB relational API](https://duckdb.org/docs/current/clients/python/relational_api).
+
+DuckDB joins use qualified quoted keys, SQL null-unequal equality, coalesced keys,
+explicit collision-free suffixes and materialized results. Aggregation retains
+null groups/all-null sums and rejects int64 overflow instead of narrowing the
+wide native sum. Decimal arithmetic remains an explicit unsupported pair.

@@ -1685,7 +1685,7 @@ python3 -m pytest tests/contract/processing/test_duckdb_rows.py -q
 
 **Evidence (2026-11-19):** 20initialRED→23native row cases pass;161processing checks pass. Typed SQL generation quotes identifiers/scalars, hostile-name/value regression leaves sentinel table intact; native materialization freezes results and catches cast errors, no dataframe conversion. Caller connection/timezone stay unchanged, UTC instants compare exactly. Actual aware fetch requires pinned pytz2026.6. Fresh standard-pip base then DuckDB2.0.0 extra installs independently with useful missing hint/pip check, no pandas/numpy/Arrow/Polars. Build/lint/format/diff pass. Runtime I/O ownership binding remains a separate composition slice; full native1088 precedes DuckDB. Review deferred.
 
-### [ ] T042: Add DuckDB relational operations
+### [x] T042: Add DuckDB relational operations
 
 **Description:** Deliver this processing capability through the provider contracts, keeping previously completed paths working.
 
@@ -1693,9 +1693,9 @@ python3 -m pytest tests/contract/processing/test_duckdb_rows.py -q
 
 **Acceptance criteria:**
 
-- [ ] Join/group/aggregate pass common cases without implicit pandas materialization.
-- [ ] Decimals, null-key joins, duplicate keys, and ordering have the documented outcomes.
-- [ ] Unsupported schema/type combinations produce actionable errors.
+- [x] Join/group/aggregate pass common cases without implicit pandas materialization.
+- [x] Decimals, null-key joins, duplicate keys, and ordering have the documented outcomes.
+- [x] Unsupported schema/type combinations produce actionable errors.
 
 **Verification:**
 
@@ -1703,7 +1703,7 @@ python3 -m pytest tests/contract/processing/test_duckdb_rows.py -q
 python3 -m pytest tests/contract/processing/test_duckdb_relational.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T041, T036
 
@@ -1713,6 +1713,8 @@ python3 -m pytest tests/contract/processing/test_duckdb_relational.py -q
 - `tests/contract/processing/test_duckdb_relational.py`
 
 **Estimated scope:** Small (2 files).
+
+**Evidence (2026-11-19):** 10RED→15real DuckDB relational cases pass;176processing checks pass. Native named joins/grouped sum/count/mean/min/max, multiple/null/duplicate keys, schema/ordering rules, null/all-null/empty groups, unchanged source/session, collision-free suffixes, exact integer values and overflow/decimal rejections verified. No pandas/Arrow conversion; strict casts and shared parameter contracts retained. Build/lint/format/diff pass. Runtime I/O/ownership composition follows; full native1088 precedes DuckDB, final integrated recheck follows composition. Separate review deferred.
 
 ### Checkpoint C15: After T040, T041, T042
 
