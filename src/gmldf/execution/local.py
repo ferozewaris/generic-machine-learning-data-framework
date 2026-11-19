@@ -109,6 +109,10 @@ def _trainer(spec):
         from gmldf.automl.classification_training import ClassificationTrainer
 
         return ClassificationTrainer()
+    if spec.task == "clustering":
+        from gmldf.automl.clustering_training import ClusteringTrainer
+
+        return ClusteringTrainer()
     if spec.task == "regression":
         from gmldf.automl.regression_training import RegressionTrainer
 

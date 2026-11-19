@@ -11,12 +11,12 @@ For the user's explicit ML task, algorithm list, and metric, return the best suc
 The [confirmed intent](docs/intent/generic-data-ml-library.md) requires classification, regression, forecasting, and clustering in the first release. None is a follow-up release.
 
 Implemented local paths include explicit naive/ARIMA forecasting and scikit-learn
-classification/regression, with versioned domains, bounded owned workers, fold-local
+classification/regression/clustering, with versioned domains, bounded owned workers, fold-local
 preprocessing, validation-only selection, untouched assessment, immutable bundles,
 trusted no-fit inference and separate optional full-data refit. See
 [forecasting](docs/forecasting.md), [classification](docs/classification.md),
 [regression](docs/regression.md) and the task backlog for profile-specific evidence.
-Clustering, further model families, group/time/CV and external tracking remain
+Further model families, group/time/CV and external tracking remain
 in progress or pending; examples are equal-status acceptance fixtures, not
 smaller first-release scopes.
 

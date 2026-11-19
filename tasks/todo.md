@@ -2072,7 +2072,7 @@ python3 -m pytest tests/unit/automl/test_clustering_protocol.py -q
 
 <a id="t052"></a>
 
-### [ ] T052: Fit a clustering candidate
+### [x] T052: Fit a clustering candidate
 
 **Description:** Deliver this automl capability through the provider contracts, keeping previously completed paths working.
 
@@ -2080,17 +2080,17 @@ python3 -m pytest tests/unit/automl/test_clustering_protocol.py -q
 
 **Acceptance criteria:**
 
-- [ ] The explicitly configured clustering estimator uses shared budgets/failures and returns cluster assignments plus assessment evidence. Its default search domains are registered and overridable.
-- [ ] A generic clustering end-to-end example preserves row identity and preprocessing across save/load and supported prediction.
-- [ ] Predict-unsupported algorithms declare that limitation before an inference run.
+- [x] The explicitly configured clustering estimator uses shared budgets/failures and returns cluster assignments plus assessment evidence. Its default search domains are registered and overridable.
+- [x] A generic clustering end-to-end example preserves row identity and preprocessing across save/load and supported prediction.
+- [x] Predict-unsupported algorithms declare that limitation before an inference run.
 
 **Verification:**
 
 ```sh
-python3 -m pytest tests/contract/automl/test_clustering.py tests/e2e/test_clustering.py -q
+python3 -m pytest tests/contract/automl/test_clustering.py tests/e2e/test_clustering_recipe.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T051, T047, T086
 
@@ -2098,11 +2098,13 @@ python3 -m pytest tests/contract/automl/test_clustering.py tests/e2e/test_cluste
 
 - `src/gmldf/automl/candidates/sklearn_clustering.py`
 - `tests/contract/automl/test_clustering.py`
-- `tests/e2e/test_clustering.py`
+- `tests/e2e/test_clustering_recipe.py`
 - `examples/clustering/workflow.yaml`
 - `src/gmldf/automl/default_spaces.py`
 
 **Estimated scope:** Medium (5 files).
+
+**Evidence (2026-11-19):** Explicit native KMeans/versioned domains, fold-fitted preprocessing, bounded task-specific workers/events/selection, internal/external population evidence, default evaluated model and separate full-data refit, immutable trusted loading, ml.assignments and row-ID-preserving no-fit prediction implemented.13nativecandidate/7coordinator/6trustedlifecycle/5alias/5population contracts and4public pandas/Polars-transfer recipes verify the relevant boundaries.1320native integrated checks pass in295.41s (1external portability case deselected;1upstream physical-core-discovery warning), and21related checks pass in an independent standard-pip sklearn-only environment (2Polars cases deselected for that profile). Unknown/predict-unsupported algorithms reject before fitting/inference access. Build/lint/format/diff pass. Initial two-output fixture aliases were replaced with separate option mappings; pytest basename collision fixed by naming the e2e test test_clustering_recipe.py and updating this plan/spec commands, preserving every assertion. Separate review remains deferred.
 
 <a id="t053"></a>
 

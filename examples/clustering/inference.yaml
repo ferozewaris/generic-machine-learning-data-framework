@@ -1,0 +1,32 @@
+schema_version: 1
+name: generic-clustering-inference
+kind: infer
+engine: pandas
+execution:
+  profile: local
+input_dataset: features
+sources:
+- id: features
+  connector: csv
+  location: features.csv
+  columns:
+    record_id: int64
+    x: float64
+    y: float64
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_values:
+    - 'NULL'
+steps: []
+outputs:
+- id: predictions
+  dataset: ml.predictions
+  connector: csv
+  location: predictions.csv
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_value: 'NULL'
+model:
+  uri: file:///replace-with-immutable-trained-bundle.gmldf.zip

@@ -1,0 +1,68 @@
+schema_version: 1
+name: generic-clustering
+kind: train
+engine: pandas
+execution:
+  profile: local
+input_dataset: raw
+sources:
+- id: raw
+  connector: csv
+  location: input.csv
+  columns:
+    record_id: int64
+    x: float64
+    y: float64
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_values:
+    - 'NULL'
+steps: []
+outputs:
+- id: native
+  dataset: raw
+  connector: csv
+  location: native-rows.csv
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_value: 'NULL'
+- id: assignments
+  dataset: ml.assignments
+  connector: csv
+  location: assignments.csv
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_value: 'NULL'
+ml:
+  task: clustering
+  features:
+  - x
+  - y
+  preprocessing:
+    numeric:
+    - x
+    - y
+    scaler: standard
+  algorithms:
+  - name: sklearn.kmeans
+    search_space:
+      n_clusters:
+      - 2
+      - 3
+  evaluation:
+    metric: silhouette
+    greater_is_better: true
+  tuning:
+    max_trials: 2
+    timeout_seconds: 60.0
+    seed: 42
+  split:
+    method: holdout_internal
+    validation_fraction: 0.2
+    seed: 42
+    row_id_column: record_id
+    max_assessment_rows: 100
+  refit_on_all_data: false

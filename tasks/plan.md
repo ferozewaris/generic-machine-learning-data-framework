@@ -4,6 +4,16 @@ Updated: 2026-11-19
 Status: implementation in progress; completed tasks and evidence are recorded in the backlog.
 Task status source: [todo.md](todo.md).
 
+
+## Current coding checkpoint
+
+- Completed:52 of86 required tasks;34 required tasks remain, plus optionalT080.
+- Next:T053 CPU XGBoost classification/regression, then Prophet, PySpark ML and remaining agreed integrations.
+- Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
+- Latest integrated evidence:1320 native tests;41 separately selected real Spark checks. Build/Ruff/format pass; no type checker is configured.
+- Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.
+- Nothing pushed, published, deployed or provisioned.
+
 ## Outcome and Scope
 
 Build a generic pip-installable Python library with Python/CLI entry points. The user selects engine, task, algorithms, metric, tuning bounds, and outputs in config.
@@ -22,7 +32,7 @@ The library does not provision infrastructure or submit/manage remote jobs.
 - [Capability map](../CAPABILITY-MAP.md): stable eight module ids and provider dependency direction.
 - Module specs: [core](../SPEC-core-contracts.md), [I/O](../SPEC-data-io.md), [processing](../SPEC-processing.md), [AutoML](../SPEC-automl.md), [lifecycle](../SPEC-model-lifecycle.md), [workflow](../SPEC-workflow.md), [execution](../SPEC-execution.md), [examples](../SPEC-recipes.md).
 - [Idea/reference notes](../docs/ideas/portable-data-automl-framework.md): selective inspiration only.
-- Implemented: base/config/core contracts, preflight, local pandas CSV/Parquet data workflows and CLI, plus explicit native naive/ARIMA forecast evaluation. Full ML workflows, further backends, external-host verification and publishing remain incomplete; evidence lives in the backlog.
+- Implemented: base/config/core contracts, Python/CLI workflows, native pandas/Polars/DuckDB CSV plus pandas Parquet, Spark processing, bounded explicit local transfer, and local forecasting/classification/regression/clustering with trusted artifacts. Further model families/connectors and external-host verification remain incomplete; evidence lives in the backlog.
 - Keep this incomplete plan updated in place, retaining original task ids and evidence.
 
 ## Decisions Resolved by the Interview
@@ -522,3 +532,5 @@ User resumed coding and deferred separate review, review-driven fixes, and simpl
 - KMeans lifecycle slice:3unsupported-formatRED→6trusted load/identity/trust/inconsistent-state/population cases pass;148connected lifecycle checks pass in11.17s. No-fit assignments match evaluated evidence, rowIDs remain ordered/unique, concrete fitted state and seed/feature/preprocessing/population signatures checked after separate root/pickle approval. Build/lint/format/diff pass.2new clustering output-alias contracts are RED (3legacy aliases remain green); ml.assignments/public factory composition follows.
 
 - Clustering output-alias slice:2unknown-aliasRED→5alias/preflight contracts and114connected core/workflow checks pass. Shared core training_output_name selects ml.assignments only for explicit clustering; old supervised/forecast test aliases unchanged. Config validation, target-engine preflight, coordinator retention and per-output transfer writers updated together. Build/lint/format/diff pass. Public clustering factory/recipe is the next slice; T052 remains incomplete.
+
+- T052 completed:1320native integrated checks pass in295.41s (1external portability case deselected;1benign upstream loky CPU-discovery warning),21independent sklearn-only pip checks pass (2Polars cases deselected for that profile),4clustering native/transfer/default/refit recipes pass. RowID/assignment reproduction and no-fit immutable loading verified. Corrected authored YAML alias reuse and pytest basename collision without changing security policy/assertions. Build/lint/format/diff green.52required complete,34remain. NextT053 XGBoost3.2.0 wheel obtained; initial native import lackedOpenMP. Actual CPU/native 2-round fit now passes with command-scoped DYLD_LIBRARY_PATH pointing to the already installed pinned sklearn bundled libomp; no system install/global env changes. Framework XGBoost adapter is not implemented yet.

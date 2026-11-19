@@ -75,7 +75,7 @@ Proposed after implementation:
 ```sh
 python3 -m gmldf run --config examples/data-only/workflow.yaml --profile local --run-id data-demo --output-dir runs/data-demo
 python3 -m gmldf run --config examples/classification/workflow.yaml --profile local --run-id classification-demo --output-dir runs/classification-demo
-python3 -m pytest tests/e2e/test_classification.py tests/e2e/test_regression.py tests/e2e/test_forecasting.py tests/e2e/test_clustering.py -q
+python3 -m pytest tests/e2e/test_classification.py tests/e2e/test_regression.py tests/e2e/test_forecasting.py tests/e2e/test_clustering_recipe.py -q
 python3 -m pytest tests/e2e/test_refit.py tests/e2e/test_transfer.py -q
 python3 -m pytest tests/e2e/test_portability.py -m integration -q
 ```

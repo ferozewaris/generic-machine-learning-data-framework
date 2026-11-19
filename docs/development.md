@@ -36,7 +36,7 @@ Its base and full local environments use `requirements/local.txt` constraints an
 `pip check`; no optional dependency is borrowed from the development environment.
 
 The `sklearn` extra pins scikit-learn1.9.1 and its tested runtime dependencies
-for fold-fitted preprocessing and explicit prior/logistic classification plus mean/Ridge regression.
+for fold-fitted preprocessing and explicit prior/logistic classification plus mean/Ridge regression and bounded KMeans clustering.
 `requirements/sklearn.txt` records that independent resolution; the native recipe
 and trusted loading also pass in a clean sklearn-only environment.
 
