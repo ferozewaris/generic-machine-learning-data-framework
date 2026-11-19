@@ -84,3 +84,33 @@ match, including outer joins; overlaps require explicit collision-free suffixes.
 Integer columns use nullable storage before merge to prevent floating-point
 rounding when unmatched rows introduce nulls. Output order for joins/groups is
 unspecified; add an explicit sort when needed.
+
+## Causal forecasting features
+
+`forecast_features` is a stateless pandas data-preparation step. Example params:
+
+```yaml
+time_column: timestamp
+target: value
+group_by: [series]
+lags: [1, 7]
+rolling_windows: [7]
+cutoff: '2024-12-31T00:00:00Z'
+missing_history: 'null'
+```
+
+Use the quoted string `'null'`, `drop`, or `error` for `missing_history`. The
+operation appends `<target>__lag_<n>` then `<target>__rolling_mean_<n>` columns in
+configured order. Lags count prior observations within each series; rolling means
+shift by one observation before taking a complete window. This is not calendar
+resampling: irregular frequency validation remains a task-specific training rule.
+
+Inputs must already have strictly increasing unique aware timestamps per group,
+nonnull group IDs, and finite complete numeric targets through the explicit
+cutoff. Later rows are excluded; no hidden sort or imputation occurs. Duplicate
+feature names/settings, zero windows and ambiguous/naive cutoffs reject. Windows
+are bounded at one million observations. Derived lag types preserve int64/float64;
+rolling means are float64. Missing-history policy is explicit. The source frame
+and its declared signature remain unchanged. This step does not expand a model's
+supported feature set: current univariate naive/ARIMA trainers still reject
+configured exogenous features until that model contract is implemented.

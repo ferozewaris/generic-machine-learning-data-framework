@@ -1506,7 +1506,7 @@ python3 -m pytest tests/contract/processing/test_pandas_relational.py -q
 
 <a id="t037"></a>
 
-### [ ] T037: Build causal forecasting features
+### [x] T037: Build causal forecasting features
 
 **Description:** Deliver this processing capability through the provider contracts, keeping previously completed paths working.
 
@@ -1514,9 +1514,9 @@ python3 -m pytest tests/contract/processing/test_pandas_relational.py -q
 
 **Acceptance criteria:**
 
-- [ ] Configured lags/rolling features observe prior values only and respect series groups and cutoff.
-- [ ] Mutating future targets cannot alter past features; missing-history behavior is explicit.
-- [ ] Feature signatures preserve order/types and reject incompatible forecasting inputs.
+- [x] Configured lags/rolling features observe prior values only and respect series groups and cutoff.
+- [x] Mutating future targets cannot alter past features; missing-history behavior is explicit.
+- [x] Feature signatures preserve order/types and reject incompatible forecasting inputs.
 
 **Verification:**
 
@@ -1524,7 +1524,7 @@ python3 -m pytest tests/contract/processing/test_pandas_relational.py -q
 python3 -m pytest tests/contract/processing/test_causal_features.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T036, T019
 
@@ -1536,6 +1536,8 @@ python3 -m pytest tests/contract/processing/test_causal_features.py -q
 **Estimated scope:** Small (2 files).
 
 <a id="t038"></a>
+
+**Evidence (2026-11-19):** 14RED→14 causal feature cases pass;86 processing tests pass. Group-local observation lags and shifted complete rolling means, explicit aware cutoff and null/drop/error history policy; future-target mutation cannot alter prior values, and schemas/order persist without mutation. Duplicate/unordered/naive/nonfinite/colliding inputs reject. This is a data-preparation capability, not exogenous support in existing univariate trainers. Review deferred; integrated recheck follows.
 
 ### [ ] T038: Fit reusable preprocessing inside a training fold
 

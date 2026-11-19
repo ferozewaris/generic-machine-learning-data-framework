@@ -12,6 +12,7 @@ from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRe
 from gmldf.core.config import ConfigError, Spec, StepSpec, Text
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import DatasetRef, RunContext
+from gmldf.processing.forecast_features import ForecastFeatureParams, forecast_features
 
 DEPENDENCIES = {"pandas": "3.1.1", "numpy": "2.4.6", "python-dateutil": "4.0.0", "tzdata": "2026.6"}
 
@@ -240,6 +241,7 @@ OPERATIONS = {
     "fill": (FillParams, _fill),
     "aggregate": (AggregateParams, _aggregate),
     "join": (JoinParams, None),
+    "forecast_features": (ForecastFeatureParams, forecast_features),
 }
 
 
@@ -331,7 +333,7 @@ class PandasEngine:
                 if isinstance(params, FillParams):
                     for name, value in params.values.items():
                         _check_constant(types[name].dtype, value)
-                if isinstance(params, AggregateParams):
+                if isinstance(params, (AggregateParams, ForecastFeatureParams)):
                     frame, types = operation(frame, params, types)
                 else:
                     frame = operation(frame, params)
