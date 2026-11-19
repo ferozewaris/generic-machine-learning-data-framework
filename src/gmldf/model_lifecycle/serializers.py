@@ -11,6 +11,13 @@ def load_native(reference: ArtifactRef, context: RunContext) -> tuple[object, Tr
     manifest = read_bundle(reference, context)
     result = manifest.training_result
     pipeline = result.pipeline
+    if (
+        pipeline.task == "classification"
+        and pipeline.format == "gmldf.sklearn.classifier.pickle.v1"
+    ):
+        from gmldf.model_lifecycle.classifiers import load_classifier
+
+        return load_classifier(result, reference, context)
     profiles = {
         "gmldf.naive.last.json.v1": NAIVE_LAST,
         "gmldf.statsmodels.arima.pickle.v1": ARIMA,

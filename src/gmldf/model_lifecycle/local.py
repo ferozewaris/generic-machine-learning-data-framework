@@ -156,7 +156,12 @@ def load(reference: ArtifactRef, context: RunContext) -> "Predictor":
     )
     native, result = load_native(reference, context)
     fit = result.refit_fit if result.refit_model is not None else result.evaluated_fit
-    return Predictor(
+    predictor_type = Predictor
+    if result.pipeline.task == "classification":
+        from gmldf.model_lifecycle.classifiers import ClassifierPredictor
+
+        predictor_type = ClassifierPredictor
+    return predictor_type(
         model=result.model,
         feature_signature=tuple(result.feature_signature),
         fit=fit,

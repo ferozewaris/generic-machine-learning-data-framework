@@ -104,3 +104,15 @@ or Parquet source schema without pretending the source guarantees future nonnull
 values. Native timestamp types and the exact future grid remain checked by
 `predict`; direct `predict` retains its strict signature contract. Neither step
 fits preprocessing or a model.
+
+Trusted local classification payloads use
+`gmldf.sklearn.classifier.pickle.v1` and the pinned sklearn profile. Both an
+approved artifact root and separate `allow_pickle` permission are required.
+Before deserialization the loader checks exact dependency compatibility and
+permission; afterward it validates the concrete classifier, parameters, fitted
+row/feature/class signatures and recorded preprocessing. Loading and prediction
+never call fit. Classification prediction returns `prediction` and
+`probability_0`, `probability_1`, ... in the fitted classifier's sorted class order;
+that order is retained inside the fitted pipeline. Unseen categories obey the
+configured preprocessing policy. This uses the same immutable bundle/checksum
+and local-file trust boundary as forecasting.
