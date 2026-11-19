@@ -1,8 +1,7 @@
 """Native typed Polars CSV I/O with explicit framing and atomic local publication."""
 
 import csv
-import math
-from datetime import date, datetime, time
+from datetime import time
 
 from pydantic import ValidationError
 
@@ -12,6 +11,7 @@ from gmldf.core.errors import FrameworkError
 from gmldf.core.runtime_profiles import POLARS_LOCAL
 from gmldf.core.types import ColumnSpec, DatasetRef
 from gmldf.data_io.csv_options import CSVOptions, CSVWriteOptions, validate_framing
+from gmldf.data_io.csv_values import read_rows, render_value
 from gmldf.data_io.local_paths import local_path
 from gmldf.data_io.local_publish import publish
 
@@ -67,22 +67,7 @@ class PolarsCSVReader:
         import polars as pl
 
         try:
-            if not path.is_file():
-                raise ValueError("regular_file_required")
-            with path.open(encoding=options.encoding, newline="") as stream:
-                reader = csv.reader(stream, delimiter=options.delimiter, strict=True)
-                header = next(reader, [])
-                if (
-                    not header
-                    or len(header) != len(set(header))
-                    or set(header) != set(source.columns)
-                ):
-                    raise ValueError("matching_unique_header_required")
-                rows = []
-                for row in reader:
-                    if len(row) != len(header):
-                        raise ValueError("matching_row_width_required")
-                    rows.append([None if value in options.null_values else value for value in row])
+            header, rows = read_rows(path, source.columns, options)
             frame = pl.DataFrame(rows, schema={name: pl.String for name in header}, orient="row")
             for name in header:
                 values, dtype = frame[name], source.columns[name]
@@ -123,45 +108,6 @@ class PolarsCSVReader:
             ).with_handle(frame)
         except Exception as cause:
             raise FrameworkError("DATA_INVALID", path=f"sources.{source.id}") from cause
-
-
-def render_value(value, column, options):
-    if value is None:
-        if not column.nullable:
-            raise ValueError("nonnull_column_required")
-        return options.null_value
-    dtype = column.dtype
-    if dtype == "string":
-        if type(value) is not str:
-            raise ValueError("string_value_required")
-        rendered = value
-    elif dtype == "boolean":
-        if type(value) is not bool:
-            raise ValueError("boolean_value_required")
-        rendered = "true" if value else "false"
-    elif dtype == "int64":
-        if type(value) is not int or not -(2**63) <= value <= 2**63 - 1:
-            raise ValueError("int64_value_required")
-        rendered = str(value)
-    elif dtype == "float64":
-        if type(value) not in {int, float} or not math.isfinite(value):
-            raise ValueError("finite_float_required")
-        rendered = str(float(value)).replace(".", options.decimal)
-    else:
-        if not isinstance(value, date) or (
-            dtype == "timestamp" and not isinstance(value, datetime)
-        ):
-            raise ValueError("matching_temporal_type_required")
-        if (
-            dtype == "date"
-            and isinstance(value, datetime)
-            and value.time().replace(tzinfo=None) != time()
-        ):
-            raise ValueError("midnight_date_required")
-        rendered = value.strftime(options.date_formats[column.name])
-    if rendered == options.null_value:
-        raise ValueError("null_token_collision")
-    return rendered
 
 
 class PolarsCSVWriter:
