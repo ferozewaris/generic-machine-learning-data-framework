@@ -7,12 +7,16 @@ from itertools import product
 from pydantic import ValidationError
 
 from gmldf.automl.candidates.arima import ArimaParams
+from gmldf.automl.candidates.sklearn_classification import LogisticParams
+from gmldf.automl.classification import validate_classification_spec
 from gmldf.core.config import ConfigError, MLSpec, Spec, validate_ml_intent
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import SearchDomain
 
 _DEFAULTS = {
     "naive.last": {},
+    "sklearn.dummy_classifier": {},
+    "sklearn.logistic_regression": {"C": [0.1, 1.0, 10.0], "max_iter": [200], "tol": [0.0001]},
     "statsmodels.arima": {
         "order": [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 1]],
         "trend": ["n"],
@@ -21,7 +25,12 @@ _DEFAULTS = {
         "maxiter": [100],
     },
 }
-_PARAMETER_MODELS = {"naive.last": Spec, "statsmodels.arima": ArimaParams}
+_PARAMETER_MODELS = {
+    "naive.last": Spec,
+    "statsmodels.arima": ArimaParams,
+    "sklearn.dummy_classifier": Spec,
+    "sklearn.logistic_regression": LogisticParams,
+}
 
 
 def resolve_search(spec: MLSpec) -> list[SearchDomain]:
@@ -30,16 +39,21 @@ def resolve_search(spec: MLSpec) -> list[SearchDomain]:
     except ValidationError as cause:
         raise ConfigError("ml", "invalid_ml_spec") from cause
     validate_ml_intent(spec)
-    if spec.task != "forecasting":
-        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.task")
-    if spec.evaluation.metric != "mae":
-        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.evaluation.metric")
-    if spec.evaluation.greater_is_better not in {None, False}:
-        raise ConfigError("ml.evaluation.greater_is_better", "mae_must_be_minimized")
+    if spec.task == "classification":
+        validate_classification_spec(spec)
+    else:
+        if spec.task != "forecasting":
+            raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.task")
+        if spec.evaluation.metric != "mae":
+            raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.evaluation.metric")
+        if spec.evaluation.greater_is_better not in {None, False}:
+            raise ConfigError("ml.evaluation.greater_is_better", "mae_must_be_minimized")
     resolved = []
     for index, algorithm in enumerate(spec.algorithms):
         path = f"ml.algorithms.{index}"
-        if algorithm.name not in _DEFAULTS:
+        if algorithm.name not in _DEFAULTS or (
+            spec.task == "forecasting" and algorithm.name not in {"naive.last", "statsmodels.arima"}
+        ):
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path=f"{path}.name")
         domain = copy.deepcopy(_DEFAULTS[algorithm.name])
         overrides = algorithm.search_space or {}
