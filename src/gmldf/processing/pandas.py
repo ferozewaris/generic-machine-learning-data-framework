@@ -38,6 +38,8 @@ def _cast(frame, params):
         if dtype == "string":
             result[name] = series.astype("string")
         elif dtype in {"int64", "float64"}:
+            if pd.api.types.is_bool_dtype(series.dtype):
+                raise ValueError("boolean_numeric_coercion_unsupported")
             if dtype == "int64" and pd.api.types.is_float_dtype(series.dtype):
                 if (
                     not series.dropna()

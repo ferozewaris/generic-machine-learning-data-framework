@@ -33,7 +33,12 @@ def test_pandas_shared_row_semantics(case):
         {
             name: pd.array(
                 [row[index] for row in case["rows"]],
-                dtype={"int64": "Int64", "float64": "Float64", "string": "string"}[dtype],
+                dtype={
+                    "int64": "Int64",
+                    "float64": "Float64",
+                    "string": "string",
+                    "boolean": "boolean",
+                }[dtype],
             )
             for index, (name, dtype) in enumerate(case["columns"].items())
         }

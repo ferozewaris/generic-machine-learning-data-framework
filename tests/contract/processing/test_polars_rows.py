@@ -32,7 +32,12 @@ def test_polars_matches_shared_row_contract_without_pandas(case):
         allowed_capabilities=[c.id for c in engine.capabilities],
     )
     schema = {
-        name: {"int64": pl.Int64, "float64": pl.Float64, "string": pl.String}[dtype]
+        name: {
+            "int64": pl.Int64,
+            "float64": pl.Float64,
+            "string": pl.String,
+            "boolean": pl.Boolean,
+        }[dtype]
         for name, dtype in case["columns"].items()
     }
     frame = pl.DataFrame(case["rows"], schema=schema, orient="row")

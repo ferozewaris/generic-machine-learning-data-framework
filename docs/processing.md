@@ -179,8 +179,15 @@ conversion remain explicit; lossy int casts, nonfinite values and output collisi
 reject. The portable parameter models are shared independently of any backend.
 
 This provider checkpoint verifies native row processing and independent package
-installation. Relational operations are T040; normal Python/CLI provider selection
+installation. Native joins and grouped sum/count/mean/min/max also pass the shared relational
+cases (T040). Normal Python/CLI provider selection
 and native source/output binding are subsequent composition slices. Until those
 bindings are recorded, the local invocation factory rejects `engine: polars`
 rather than silently reading/processing with pandas. Other hosts/architectures
 remain unverified. Actual APIs follow the official [Polars row operation docs](https://docs.pola.rs/api/python/stable/reference/dataframe/modify_select.html).
+
+Polars relational operations use explicit null-unequal keys/coalesced join keys,
+configured collision-free suffixes and unordered output comparison. Integer sums
+use a wider native intermediate and strict int64 conversion so overflow rejects.
+All-null sums remain null; count counts nonnull values. Decimal arithmetic and
+unverified key types reject. Pandas and Polars both reject boolean-to-number casts.

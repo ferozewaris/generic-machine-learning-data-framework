@@ -1,15 +1,19 @@
 """Native Polars row operations under the portable operation contract."""
 
-from collections.abc import Sequence
+import hashlib
+import json
+from collections.abc import Mapping, Sequence
 
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
 from gmldf.core.config import ConfigError, StepSpec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import DatasetRef, RunContext
 from gmldf.processing.params import (
+    AggregateParams,
     CastParams,
     FillParams,
     FilterParams,
+    JoinParams,
     RenameParams,
     SelectParams,
     SortParams,
@@ -32,7 +36,7 @@ class PolarsEngine:
             dependencies=DEPENDENCIES,
             install_extra="polars",
         )
-        for name in ROWS
+        for name in (*ROWS, "aggregate", "join")
     )
 
     def _prepare_step(self, step, context):
@@ -47,14 +51,21 @@ class PolarsEngine:
         self._prepare_step(step, context)
 
     def transform(
-        self, dataset: DatasetRef, steps: Sequence[StepSpec], context: RunContext
+        self,
+        dataset: DatasetRef | Mapping[str, DatasetRef],
+        steps: Sequence[StepSpec],
+        context: RunContext,
     ) -> DatasetRef:
+        if isinstance(dataset, Mapping):
+            if len(steps) != 1:
+                raise ConfigError("steps", "one_named_join_step_required")
+            return self._join(dataset, steps[0], context)
         if dataset.engine != "polars":
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
         prepared, current = [], dataset.id
         for step in steps:
             params = self._prepare_step(step, context)
-            if step.inputs != [current]:
+            if step.operation == "join" or step.inputs != [current]:
                 raise ConfigError(f"steps.{step.id}.inputs", "single_named_input_required")
             prepared.append((step, params))
             current = step.id
@@ -68,7 +79,9 @@ class PolarsEngine:
             raise FrameworkError("DATA_INVALID", path="dataset.handle")
         for step, params in prepared:
             try:
-                if isinstance(params, SelectParams):
+                if isinstance(params, AggregateParams):
+                    frame, types = aggregate_frame(frame, params, types)
+                elif isinstance(params, SelectParams):
                     frame = frame.select(params.columns)
                 elif isinstance(params, RenameParams):
                     frame = frame.rename(params.columns, strict=True)
@@ -133,6 +146,78 @@ class PolarsEngine:
             source_version=dataset.source_version,
         ).with_handle(frame)
 
+    def _join(self, datasets, step, context):
+        params = self._prepare_step(step, context)
+        if not isinstance(params, JoinParams) or set(datasets) != set(step.inputs):
+            raise ConfigError(f"steps.{step.id}.inputs", "explicit_named_join_inputs_required")
+        import polars as pl
+
+        try:
+            sources = [datasets[name] for name in step.inputs]
+            for name, source in zip(step.inputs, sources, strict=True):
+                if not isinstance(source, DatasetRef) or source.id != name:
+                    raise ValueError("matching_dataset_identity_required")
+                if source.engine != "polars":
+                    raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
+                if not isinstance(source.handle, pl.DataFrame) or source.handle.columns != [
+                    column.name for column in source.columns
+                ]:
+                    raise ValueError("matching_frame_schema_required")
+            types = [{column.name: column for column in source.columns} for source in sources]
+            frames = [source.handle for source in sources]
+            for key in params.keys:
+                dtype = types[0][key].dtype
+                if dtype != types[1][key].dtype or dtype not in {"string", "int64", "float64"}:
+                    raise ValueError("matching_supported_key_types_required")
+                expected = {"string": pl.String, "int64": pl.Int64, "float64": pl.Float64}[dtype]
+                if any(frame.schema[key] != expected for frame in frames):
+                    raise ValueError("matching_physical_key_types_required")
+                if dtype == "float64" and any(
+                    not frame[key].drop_nulls().is_finite().all() for frame in frames
+                ):
+                    raise ValueError("finite_join_keys_required")
+            overlap = (set(frames[0].columns) & set(frames[1].columns)) - set(params.keys)
+            if overlap and params.suffixes is None:
+                raise ValueError("explicit_suffixes_required")
+            suffixes, schema = params.suffixes or ["", ""], []
+            for index, source in enumerate(sources):
+                rename = {name: name + suffixes[index] for name in overlap}
+                frames[index] = frames[index].rename(rename)
+                for column in source.columns:
+                    if index == 1 and column.name in params.keys:
+                        continue
+                    schema.append(
+                        column.model_copy(
+                            update={"name": rename.get(column.name, column.name), "nullable": True}
+                        )
+                    )
+            if len({column.name for column in schema}) != len(schema):
+                raise ValueError("unique_output_columns_required")
+            frame = (
+                frames[0]
+                .join(frames[1], on=params.keys, how=params.how, nulls_equal=False, coalesce=True)
+                .select(column.name for column in schema)
+            )
+            versions = {name: datasets[name].source_version for name in step.inputs}
+            version = (
+                "sha256:"
+                + hashlib.sha256(json.dumps(versions, sort_keys=True).encode()).hexdigest()
+                if all(value is not None for value in versions.values())
+                else None
+            )
+            return DatasetRef(
+                id=step.id,
+                engine="polars",
+                materialization="memory",
+                columns=schema,
+                row_count=frame.height,
+                source_version=version,
+            ).with_handle(frame)
+        except FrameworkError:
+            raise
+        except Exception as cause:
+            raise FrameworkError("DATA_INVALID", path=f"steps.{step.id}.params") from cause
+
 
 def cast_frame(frame, params):
     import polars as pl
@@ -140,6 +225,8 @@ def cast_frame(frame, params):
     for name, dtype in params.columns.items():
         series = frame.get_column(name)
         if dtype in {"int64", "float64"}:
+            if series.dtype == pl.Boolean:
+                raise ValueError("boolean_numeric_coercion_unsupported")
             if dtype == "int64" and series.dtype in {pl.Float32, pl.Float64}:
                 values = series.drop_nulls()
                 valid = (
@@ -180,3 +267,37 @@ def cast_frame(frame, params):
             raise ValueError("no_hidden_nulls_required")
         frame = frame.with_columns(converted)
     return frame
+
+
+def aggregate_frame(frame, params, types):
+    import polars as pl
+
+    if any(types[name].dtype not in {"string", "int64", "float64"} for name in params.by):
+        raise ValueError("supported_group_types_required")
+    expressions, columns = [], {name: types[name] for name in params.by}
+    for name, aggregation in params.aggregations.items():
+        dtype, function = types[aggregation.column].dtype, aggregation.function
+        if dtype not in {"string", "int64", "float64"} or (
+            dtype == "string" and function in {"sum", "mean"}
+        ):
+            raise ValueError("supported_aggregation_pair_required")
+        column = pl.col(aggregation.column)
+        if function == "sum":
+            total = column.cast(pl.Int128).sum() if dtype == "int64" else column.sum()
+            expression = pl.when(column.count() > 0).then(total).otherwise(None)
+        else:
+            expression = getattr(column, function)()
+        dtype = "int64" if function == "count" else "float64" if function == "mean" else dtype
+        expressions.append(
+            expression.cast(
+                {"string": pl.String, "int64": pl.Int64, "float64": pl.Float64}[dtype], strict=True
+            ).alias(name)
+        )
+        columns[name] = types[aggregation.column].model_copy(
+            update={"name": name, "dtype": dtype, "nullable": function != "count"}
+        )
+    result = frame.group_by(params.by).agg(expressions)
+    for name, column in columns.items():
+        if column.dtype == "float64" and not result[name].drop_nulls().is_finite().all():
+            raise ValueError("finite_aggregate_required")
+    return result, columns

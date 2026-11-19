@@ -1616,7 +1616,7 @@ python3 -m pytest tests/contract/processing/test_polars_rows.py -q
 
 <a id="t040"></a>
 
-### [ ] T040: Add Polars relational operations
+### [x] T040: Add Polars relational operations
 
 **Description:** Deliver this processing capability through the provider contracts, keeping previously completed paths working.
 
@@ -1624,9 +1624,9 @@ python3 -m pytest tests/contract/processing/test_polars_rows.py -q
 
 **Acceptance criteria:**
 
-- [ ] Join/group/aggregate pass shared relational cases with documented null/duplicate/type semantics.
-- [ ] Schema and order comparisons use declared semantics rather than accidental backend output order.
-- [ ] Unsupported operations remain explicitly unsupported in capability declarations.
+- [x] Join/group/aggregate pass shared relational cases with documented null/duplicate/type semantics.
+- [x] Schema and order comparisons use declared semantics rather than accidental backend output order.
+- [x] Unsupported operations remain explicitly unsupported in capability declarations.
 
 **Verification:**
 
@@ -1634,7 +1634,7 @@ python3 -m pytest tests/contract/processing/test_polars_rows.py -q
 python3 -m pytest tests/contract/processing/test_polars_relational.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T039, T036
 
@@ -1646,6 +1646,8 @@ python3 -m pytest tests/contract/processing/test_polars_relational.py -q
 **Estimated scope:** Small (2 files).
 
 <a id="t041"></a>
+
+**Evidence (2026-11-19):** 10RED→14 native Polars relational cases pass;138 processing tests pass. Shared joins/groups preserve null/duplicate/empty/type/precision semantics, explicit suffixes and unchanged inputs; no pandas conversion. Int128 sum intermediate plus strict int64 output rejects overflow, decimal arithmetic rejects explicitly. Shared boolean-number coercion case reproduced2RED and fixed in both native providers. Build/lint/format/diff pass. Native CSV/public runtime composition next; last full suite1040 predates Polars, integrated recheck follows composition. Review deferred.
 
 ### [ ] T041: Add DuckDB row operations
 

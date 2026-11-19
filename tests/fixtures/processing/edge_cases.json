@@ -17,7 +17,8 @@
     {"id":"fill-wrong-type","operation":"fill","columns":{"id":"int64"},"rows":[[null]],"params":{"values":{"id":"missing"}},"error":"DATA_INVALID"},
     {"id":"fill-overflow","operation":"fill","columns":{"id":"int64"},"rows":[[null]],"params":{"values":{"id":9223372036854775808}},"error":"DATA_INVALID"},
     {"id":"numeric-string-cast-with-null","operation":"cast","columns":{"value":"string"},"rows":[["1"],[null],["2"]],"params":{"columns":{"value":"int64"}},"expected_columns":{"value":"int64"},"expected_rows":[[1],[null],[2]]},
-    {"id":"nonfinite-numeric-cast","operation":"cast","columns":{"value":"string"},"rows":[["NaN"]],"params":{"columns":{"value":"float64"}},"error":"DATA_INVALID"}
+    {"id":"nonfinite-numeric-cast","operation":"cast","columns":{"value":"string"},"rows":[["NaN"]],"params":{"columns":{"value":"float64"}},"error":"DATA_INVALID"},
+    {"id":"boolean-number-coercion-unsupported","operation":"cast","columns":{"value":"boolean"},"rows":[[true],[false],[null]],"params":{"columns":{"value":"int64"}},"error":"DATA_INVALID"}
   ],
   "relational": [
     {"id":"duplicate-join-null-never-matches","operation":"join","keys":["key"],"how":"inner","left_columns":{"key":"int64","left":"string"},"left_rows":[[1,"a"],[1,"b"],[null,"c"]],"right_columns":{"key":"int64","right":"string"},"right_rows":[[1,"x"],[1,"y"],[null,"z"]],"expected_columns":{"key":"int64","left":"string","right":"string"},"expected_rows":[[1,"a","x"],[1,"a","y"],[1,"b","x"],[1,"b","y"]],"ordered":false},
