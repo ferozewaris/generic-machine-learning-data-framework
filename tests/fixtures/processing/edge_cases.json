@@ -1,0 +1,25 @@
+{
+  "rows": [
+    {"id":"select-null-duplicates","operation":"select","columns":{"id":"int64","text":"string"},"rows":[[1,"a"],[1,null],[2,"b"]],"params":{"columns":["text","id"]},"expected_columns":{"text":"string","id":"int64"},"expected_rows":[["a",1],[null,1],["b",2]]},
+    {"id":"empty-select","operation":"select","columns":{"id":"int64"},"rows":[],"params":{"columns":["id"]},"expected_columns":{"id":"int64"},"expected_rows":[]},
+    {"id":"stable-sort-nulls-first","operation":"sort","columns":{"id":"int64","text":"string"},"rows":[[1,"a"],[null,"z"],[1,"b"]],"params":{"by":["id"],"nulls":"first"},"expected_columns":{"id":"int64","text":"string"},"expected_rows":[[null,"z"],[1,"a"],[1,"b"]]},
+    {"id":"utc-offset-cast","operation":"cast","columns":{"time":"string"},"rows":[["2024-01-01T01:00:00+0100"]],"params":{"columns":{"time":"timestamp"},"date_formats":{"time":"%Y-%m-%dT%H:%M:%S%z"},"utc":true},"expected_columns":{"time":"timestamp"},"expected_rows":[["2024-01-01T00:00:00+00:00"]]},
+    {"id":"lossy-cast-rejects","operation":"cast","columns":{"value":"float64"},"rows":[[1.5]],"params":{"columns":{"value":"int64"}},"error":"DATA_INVALID"},
+    {"id":"decimal-cast-unsupported","operation":"cast","columns":{"text":"string"},"rows":[["1.23"]],"params":{"columns":{"text":"decimal(10,2)"}},"error":"CONFIG_INVALID"},
+    {"id":"rename-keeps-order-and-null","operation":"rename","columns":{"id":"int64","text":"string"},"rows":[[1,null]],"params":{"columns":{"id":"key"}},"expected_columns":{"key":"int64","text":"string"},"expected_rows":[[1,null]]},
+    {"id":"rename-collision","operation":"rename","columns":{"id":"int64","text":"string"},"rows":[[1,"a"]],"params":{"columns":{"id":"text"}},"error":"DATA_INVALID"},
+    {"id":"filter-unknown-is-excluded","operation":"filter","columns":{"id":"int64"},"rows":[[1],[null],[2]],"params":{"column":"id","operator":"ne","value":1},"expected_columns":{"id":"int64"},"expected_rows":[[2]]},
+    {"id":"filter-explicit-null","operation":"filter","columns":{"id":"int64"},"rows":[[1],[null],[2]],"params":{"column":"id","operator":"is_null"},"expected_columns":{"id":"int64"},"expected_rows":[[null]]},
+    {"id":"filter-in-keeps-source-order","operation":"filter","columns":{"id":"int64"},"rows":[[2],[null],[1],[2],[3]],"params":{"column":"id","operator":"in","value":[1,2]},"expected_columns":{"id":"int64"},"expected_rows":[[2],[1],[2]]},
+    {"id":"filter-wrong-type","operation":"filter","columns":{"id":"int64"},"rows":[[1]],"params":{"column":"id","operator":"eq","value":"1"},"error":"DATA_INVALID"},
+    {"id":"filter-missing-column","operation":"filter","columns":{"id":"int64"},"rows":[[1]],"params":{"column":"missing","operator":"gt","value":0},"error":"DATA_INVALID"},
+    {"id":"fill-constant","operation":"fill","columns":{"id":"int64","text":"string"},"rows":[[null,null],[1,"a"]],"params":{"values":{"id":0,"text":"unknown"}},"expected_columns":{"id":"int64","text":"string"},"expected_rows":[[0,"unknown"],[1,"a"]]},
+    {"id":"fill-wrong-type","operation":"fill","columns":{"id":"int64"},"rows":[[null]],"params":{"values":{"id":"missing"}},"error":"DATA_INVALID"},
+    {"id":"fill-overflow","operation":"fill","columns":{"id":"int64"},"rows":[[null]],"params":{"values":{"id":9223372036854775808}},"error":"DATA_INVALID"}
+  ],
+  "relational": [
+    {"id":"duplicate-join-null-never-matches","operation":"join","keys":["key"],"how":"inner","left_columns":{"key":"int64","left":"string"},"left_rows":[[1,"a"],[1,"b"],[null,"c"]],"right_columns":{"key":"int64","right":"string"},"right_rows":[[1,"x"],[1,"y"],[null,"z"]],"expected_columns":{"key":"int64","left":"string","right":"string"},"expected_rows":[[1,"a","x"],[1,"a","y"],[1,"b","x"],[1,"b","y"]],"ordered":false},
+    {"id":"aggregate-null-group-and-empty-sum","operation":"aggregate","columns":{"group":"string","value":"int64"},"rows":[["a",1],["a",null],[null,null]],"params":{"by":["group"],"aggregations":{"total":{"column":"value","function":"sum"},"count":{"column":"value","function":"count"}}},"expected_columns":{"group":"string","total":"int64","count":"int64"},"expected_rows":[["a",1,1],[null,null,0]],"ordered":false}
+  ],
+  "unsupported": ["decimal casts/arithmetic until exact precision is declared per provider", "implicit timezone conversion", "string expressions/eval/backend SQL in portable filter", "automatic cross-engine conversion", "boolean numeric coercion"]
+}
