@@ -1,6 +1,6 @@
 # Implementation Plan: Generic Data and Machine Learning Library
 
-Updated: 2026-11-18
+Updated: 2026-11-19
 Status: implementation in progress; completed tasks and evidence are recorded in the backlog.
 Task status source: [todo.md](todo.md).
 
@@ -464,3 +464,7 @@ User resumed coding and deferred separate review, review-driven fixes, and simpl
 - Polars composition WIP:6RED→native typed CSV read/write and public engine-selected data recipe green. Extended acceptance covers boolean/date/UTC roundtrip, null-token collisions, safe atomic destination collision, append preflight rejection and actual CLI with pandas/numpy/Arrow blocked. Shared CSV framing/options extracted unchanged (49existing CSV tests green). Native CSV/public factory binding now present; final focused/native checks running. Dedicated data-polars example and full dev extra setup documented. No separate review.
 
 - Polars CSV/public invocation composition complete:198connected checks and1088native integrated tests pass in187.67s;1external portability case deselected. Build/lint/format/diff pass. Typed native CSV, explicit engine-only provider binding, safe receipts and actual CLI with pandas/numpy/Arrow unavailable verified. Separate data-polars example added; no model/Parquet/other-host Polars claim.40required tasks complete,46remain; T041/T042 DuckDB next, review deferred.
+
+- T041 implementation:20initialRED→23native DuckDB row cases green;161processing checks plus build/lint/format/diff pass. Native2.0.0 materialize prevents source reexecution, quote boundaries preserve hostile names/values without DDL, source type lies reject, host connection/timezone untouched. Actual aware fetch exposed requiredpytz dependency; pinned2026.6 and compare UTCinstants (not session display text). Fresh standard-pip base/duckdb profile check35901 running. Relational/public I/O/ownership composition remains pending; last integrated native suite1088 predates DuckDB. Review deferred.
+
+- T041 completed:23row/161processing checks and independent standard-pip base→DuckDB2.0.0+pytz2026.6 install pass; build/lint/format/diff green.41required complete,45remain. T042 has10prewrittenRED relational cases; native I/O/public-factory ownership follows. No separate review.

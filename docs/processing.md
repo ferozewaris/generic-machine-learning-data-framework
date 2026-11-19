@@ -193,3 +193,28 @@ configured collision-free suffixes and unordered output comparison. Integer sums
 use a wider native intermediate and strict int64 conversion so overflow rejects.
 All-null sums remain null; count counts nonnull values. Decimal arithmetic and
 unverified key types reject. Pandas and Polars both reject boolean-to-number casts.
+
+## Native DuckDB row provider
+
+`DuckDBEngine` supports the same six row operations on native
+`DuckDBPyRelation` handles with `.[duckdb]` (DuckDB2.0.0, pytz2026.6).
+Identifiers and scalar values are quoted separately; portable config never supplies
+a SQL expression. Native materialization evaluates each requested step and freezes
+its result without converting rows through pandas, NumPy, Arrow or Polars. A result
+therefore does not rerun against a subsequently changed source table. The selected
+profile is an eager in-memory batch contract; it does not promise unbounded
+out-of-core processing or an enforced process-memory cap.
+
+Sort adds a private ordinal to retain ties and removes it from the returned schema.
+Casts reject fractional/infinite/overflowing integer values and boolean-number
+coercion. Integer text must contain signed decimal digits. Explicit formats govern
+time parsing; aware dates require explicit UTC mode. Timestamp comparisons use UTC
+instants. DuckDB renders aware values in the existing connection's timezone; the
+provider does not change that caller setting or close its connection. Nanosecond
+physical timestamp profiles are unverified. The timezone conversion dependency is
+pinned because actual aware result fetching requires it.
+
+This checkpoint covers the standalone row provider and independent installation.
+Native database I/O/public runtime ownership and relational composition are the
+next slices; the current default invocation factory still rejects DuckDB until its
+binding is complete. See the official [DuckDB relational API](https://duckdb.org/docs/current/clients/python/relational_api).

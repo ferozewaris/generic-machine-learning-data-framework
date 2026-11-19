@@ -1651,7 +1651,7 @@ python3 -m pytest tests/contract/processing/test_polars_relational.py -q
 
 **Evidence (2026-11-19):** 10RED→14 native Polars relational cases pass;138 processing tests pass. Shared joins/groups preserve null/duplicate/empty/type/precision semantics, explicit suffixes and unchanged inputs; no pandas conversion. Int128 sum intermediate plus strict int64 output rejects overflow, decimal arithmetic rejects explicitly. Shared boolean-number coercion case reproduced2RED and fixed in both native providers. Build/lint/format/diff pass. Native CSV/public runtime composition next; last full suite1040 predates Polars, integrated recheck follows composition. Review deferred.
 
-### [ ] T041: Add DuckDB row operations
+### [x] T041: Add DuckDB row operations
 
 **Description:** Deliver this processing capability through the provider contracts, keeping previously completed paths working.
 
@@ -1659,9 +1659,9 @@ python3 -m pytest tests/contract/processing/test_polars_relational.py -q
 
 **Acceptance criteria:**
 
-- [ ] Common row operations pass shared cases against real DuckDB relations.
-- [ ] SQL translation uses validated identifiers/parameters and records its dialect.
-- [ ] Engine-specific SQL requires explicit policy/capability and is not mislabeled portable.
+- [x] Common row operations pass shared cases against real DuckDB relations.
+- [x] SQL translation uses validated identifiers/parameters and records its dialect.
+- [x] Engine-specific SQL requires explicit policy/capability and is not mislabeled portable.
 
 **Verification:**
 
@@ -1669,7 +1669,7 @@ python3 -m pytest tests/contract/processing/test_polars_relational.py -q
 python3 -m pytest tests/contract/processing/test_duckdb_rows.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T035
 
@@ -1682,6 +1682,8 @@ python3 -m pytest tests/contract/processing/test_duckdb_rows.py -q
 **Estimated scope:** Medium (3 files).
 
 <a id="t042"></a>
+
+**Evidence (2026-11-19):** 20initialRED→23native row cases pass;161processing checks pass. Typed SQL generation quotes identifiers/scalars, hostile-name/value regression leaves sentinel table intact; native materialization freezes results and catches cast errors, no dataframe conversion. Caller connection/timezone stay unchanged, UTC instants compare exactly. Actual aware fetch requires pinned pytz2026.6. Fresh standard-pip base then DuckDB2.0.0 extra installs independently with useful missing hint/pip check, no pandas/numpy/Arrow/Polars. Build/lint/format/diff pass. Runtime I/O ownership binding remains a separate composition slice; full native1088 precedes DuckDB. Review deferred.
 
 ### [ ] T042: Add DuckDB relational operations
 

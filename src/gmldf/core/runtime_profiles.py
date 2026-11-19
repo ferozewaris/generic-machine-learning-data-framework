@@ -8,3 +8,5 @@ PANDAS_LOCAL = {
 }
 
 POLARS_LOCAL = {"polars": "2.1.0", "polars-runtime-32": "2.1.0"}
+
+DUCKDB_LOCAL = {"duckdb": "2.0.0", "pytz": "2026.6"}
