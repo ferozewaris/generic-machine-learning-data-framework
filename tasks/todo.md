@@ -1616,6 +1616,8 @@ python3 -m pytest tests/contract/processing/test_polars_rows.py -q
 
 <a id="t040"></a>
 
+
+**Composition evidence (2026-11-19):** Native Polars CSV/public Python/CLI binding now implemented:198connected and1088native integrated tests pass (1external portability case deselected). Date/boolean/UTC, null collisions, atomic receipts, append preflight and backend import isolation verified. Dedicated config-only example uses Polars with no pandas dependency. Parquet/ML Polars combinations still reject explicitly.
 ### [x] T040: Add Polars relational operations
 
 **Description:** Deliver this processing capability through the provider contracts, keeping previously completed paths working.

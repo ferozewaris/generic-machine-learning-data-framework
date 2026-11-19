@@ -24,6 +24,15 @@ from gmldf.workflow.runner import run
 
 
 def _providers(config, *, session=None) -> ProviderSet:
+    if config.engine == "polars" and session is None:
+        from gmldf.data_io.polars_csv import PolarsCSVReader, PolarsCSVWriter
+        from gmldf.processing.polars import PolarsEngine
+
+        return ProviderSet(
+            readers={"csv": PolarsCSVReader()},
+            writers={"csv": PolarsCSVWriter()},
+            processing=PolarsEngine(),
+        )
     if config.engine != "pandas" or session is not None:
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="engine")
     from gmldf.data_io.csv import PandasCSVReader, PandasCSVWriter

@@ -4,7 +4,7 @@ Initial tested interpreter: CPython 3.11.18 on macOS arm64. Use an isolated virt
 
 ```sh
 uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python -e '.[dev,pandas,parquet,arima,sklearn]'
+uv pip install --python .venv/bin/python -e '.[dev,pandas,parquet,arima,sklearn,polars]'
 .venv/bin/python -m pytest -q
 .venv/bin/python -m ruff check src tests examples
 .venv/bin/python -m ruff format --check src tests examples
@@ -15,7 +15,7 @@ An equivalent Python 3.11+ virtual environment and pip installation also work; u
 
 The base currently depends on Pydantic and PyYAML only. `dev` adds pytest, Ruff, build tooling and the pinned Hatchling backend for offline no-isolation builds. The `pandas` extra pins the tested local CSV backend profile. The `parquet` extra adds pinned PyArrow26.0.1; local Parquet providers are verified for this pinned profile. The `arima` extra pins the tested statsmodels0.15.0 profile and its runtime dependencies. Other engine/connector/ML extras will be introduced with real implementations; unimplemented extras are not advertised.
 
-For base-only core checks, install `.[dev]` and run `.venv/bin/python -m pytest tests/unit/core tests/contract/core tests/unit/test_install.py -q`. The full current suite additionally requires `.[pandas,parquet,arima,sklearn]` for native data paths and actual forecasting candidate fits; unavailable optional profiles are not treated as skipped passes.
+For base-only core checks, install `.[dev]` and run `.venv/bin/python -m pytest tests/unit/core tests/contract/core tests/unit/test_install.py -q`. The full current suite additionally requires `.[pandas,parquet,arima,sklearn,polars]` for native data paths and actual forecasting candidate fits; unavailable optional profiles are not treated as skipped passes.
 
 For the initial package check, run `.venv/bin/python -m pytest tests/unit/test_install.py -q`. It imports the installed package in an isolated subprocess and checks metadata and optional-backend isolation.
 
@@ -25,7 +25,7 @@ The data-recipe e2e test builds the current wheel and installs it with standard 
 
 ```sh
 .venv/bin/python -m build --no-isolation
-python -m pip download --only-binary=:all: --dest build/wheelhouse 'dist/gmldf-0.1.0a1-py3-none-any.whl[dev,pandas,parquet,arima]'
+python -m pip download --only-binary=:all: --dest build/wheelhouse 'dist/gmldf-0.1.0a1-py3-none-any.whl[dev,pandas,parquet,arima,sklearn,polars]'
 .venv/bin/python -m pytest tests/e2e/test_data_only.py -q
 ```
 
@@ -38,3 +38,7 @@ Its base and full local environments use `requirements/local.txt` constraints an
 The `sklearn` extra pins scikit-learn1.9.1 and its tested runtime dependencies
 for fold-fitted preprocessing. `requirements/sklearn.txt` records that independent
 resolution. Model-family workflow integration is tracked separately.
+
+The `polars` extra supports the native local CSV/data profile with no pandas,
+NumPy or Arrow dependency. Run `examples/data-polars/workflow.yaml` through the
+same Python/CLI API. Independent constraints are in `requirements/polars.txt`.
