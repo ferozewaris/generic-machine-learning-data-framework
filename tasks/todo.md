@@ -1764,7 +1764,7 @@ python3 -m pytest tests/integration/processing/test_spark_rows.py -m integration
 
 <a id="t044"></a>
 
-### [ ] T044: Add Spark relational operations
+### [x] T044: Add Spark relational operations
 
 **Description:** Deliver this processing capability through the provider contracts, keeping previously completed paths working.
 
@@ -1772,9 +1772,9 @@ python3 -m pytest tests/integration/processing/test_spark_rows.py -m integration
 
 **Acceptance criteria:**
 
-- [ ] Join/group/aggregate match declared shared cases on real Spark dataframes.
-- [ ] No collect/toPandas occurs for relational work; schema/precision/null behavior is tested.
-- [ ] Distributed order is treated as unspecified unless explicitly sorted.
+- [x] Join/group/aggregate match declared shared cases on real Spark dataframes.
+- [x] No collect/toPandas occurs for relational work; schema/precision/null behavior is tested.
+- [x] Distributed order is treated as unspecified unless explicitly sorted.
 
 **Verification:**
 
@@ -1782,7 +1782,7 @@ python3 -m pytest tests/integration/processing/test_spark_rows.py -m integration
 python3 -m pytest tests/integration/processing/test_spark_relational.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T043, T036
 
@@ -1792,6 +1792,8 @@ python3 -m pytest tests/integration/processing/test_spark_relational.py -m integ
 - `tests/integration/processing/test_spark_relational.py`
 
 **Estimated scope:** Small (2 files).
+
+**Evidence (2026-11-19):** 12 expected unsupported-operation RED cases preceded native joins/aggregates.41 combined real JVM checks pass, including explicit guards against collect/toPandas/toLocalIterator in both relational paths, duplicate/null/multiple keys, output suffix collisions, exact2**60+1 integers, empty/all-null groups, sum/count/mean/min/max and overflow under either ANSI setting.539 connected unit/processing/execution regressions passed after T043. Build/lint/format/diff pass; caller lifecycle/settings stay owned by caller. No remote platform evidence claimed.
 
 <a id="t045"></a>
 

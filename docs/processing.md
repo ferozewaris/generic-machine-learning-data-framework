@@ -252,3 +252,17 @@ changes the caller's ANSI, timezone, session, cache or Spark lifecycle. Invalid
 casts reject under either ANSI setting rather than silently creating nulls.
 Distributed row order is unspecified until explicitly sorted. Tied sort keys do
 not define a total order; supply a deterministic tie-breaking key when required.
+
+Spark native relational operations include named two-input inner/left/right/full
+joins and grouped sum/count/mean/min/max. They never collect business rows to the
+driver or convert through pandas. Null keys do not match, duplicate keys multiply,
+wide intermediate integer sums reject overflow even with ANSI disabled, and null
+groups/all-null aggregates retain the portable semantics. Group/join result order
+is unspecified. Callers retain ownership of the lazy native batch frame and its
+source resources until downstream consumers complete.
+
+For Spark-only verification, the complete row/relational suite also runs from a
+standard-pip installed wheel with no pandas, NumPy, PyArrow, Polars or DuckDB.
+Both the caller's source frames and the caller's SQL settings remain usable after
+processing. External Databricks/Snowflake hosts require their own compatibility
+evidence; a local JVM pass does not establish platform compatibility.

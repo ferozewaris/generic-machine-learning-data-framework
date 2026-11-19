@@ -1,15 +1,21 @@
 """Native Spark operations; the caller owns the session and distributed frame."""
 
+import hashlib
+import json
 from collections.abc import Mapping, Sequence
+from functools import reduce
+from operator import and_
 
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
 from gmldf.core.config import ConfigError, StepSpec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import DatasetRef, RunContext
 from gmldf.processing.params import (
+    AggregateParams,
     CastParams,
     FillParams,
     FilterParams,
+    JoinParams,
     RenameParams,
     SelectParams,
     SortParams,
@@ -31,7 +37,7 @@ class SparkEngine:
             dependencies=DEPENDENCIES,
             install_extra="spark",
         )
-        for name in ("select", "rename", "cast", "filter", "fill", "sort")
+        for name in ("select", "rename", "cast", "filter", "fill", "sort", "join", "aggregate")
     )
 
     def _prepare_step(self, step, context):
@@ -52,13 +58,15 @@ class SparkEngine:
         context: RunContext,
     ) -> DatasetRef:
         if isinstance(dataset, Mapping):
-            raise FrameworkError("CAPABILITY_UNSUPPORTED", path="steps")
+            if len(steps) != 1:
+                raise ConfigError("steps", "one_named_join_step_required")
+            return self._join(dataset, steps[0], context)
         if dataset.engine != "spark":
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
         prepared, current = [], dataset.id
         for step in steps:
             params = self._prepare_step(step, context)
-            if step.inputs != [current]:
+            if step.operation == "join" or step.inputs != [current]:
                 raise ConfigError(f"steps.{step.id}.inputs", "single_named_input_required")
             prepared.append((step, params))
             current = step.id
@@ -72,7 +80,9 @@ class SparkEngine:
             raise FrameworkError("DATA_INVALID", path="dataset.handle") from cause
         for step, params in prepared:
             try:
-                if isinstance(params, SelectParams):
+                if isinstance(params, AggregateParams):
+                    frame, types = aggregate_frame(frame, params, types)
+                elif isinstance(params, SelectParams):
                     if not set(params.columns) <= set(types):
                         raise ValueError("existing_columns_required")
                     frame = frame.select(*[column(name) for name in params.columns])
@@ -160,6 +170,128 @@ class SparkEngine:
             source_uri=dataset.source_uri,
             source_version=dataset.source_version,
         ).with_handle(frame)
+
+    def _join(self, datasets, step, context):
+        params = self._prepare_step(step, context)
+        if not isinstance(params, JoinParams) or set(datasets) != set(step.inputs):
+            raise ConfigError(f"steps.{step.id}.inputs", "explicit_named_join_inputs_required")
+        from pyspark.sql import functions as F
+
+        try:
+            frames, types = [], []
+            sources = [datasets[name] for name in step.inputs]
+            aliases = ["gmldf_left", "gmldf_right"]
+            for name, source in zip(step.inputs, sources, strict=True):
+                if not isinstance(source, DatasetRef) or source.id != name:
+                    raise ValueError("matching_input_identity_required")
+                if source.engine != "spark":
+                    raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
+                frame, schema = frame_input(source)
+                frames.append(frame)
+                types.append(schema)
+            for key in params.keys:
+                dtype = types[0][key].dtype
+                if dtype not in {"int64", "float64", "string"} or dtype != types[1][key].dtype:
+                    raise ValueError("matching_supported_key_types_required")
+                if dtype == "float64":
+                    for frame in frames:
+                        if frame.filter(nonfinite(column(key))).limit(1).count():
+                            raise ValueError("finite_join_keys_required")
+            overlap = (set(frames[0].columns) & set(frames[1].columns)) - set(params.keys)
+            if overlap and params.suffixes is None:
+                raise ValueError("explicit_suffixes_required")
+            suffixes, schema, projections = params.suffixes or ["", ""], [], []
+            for index, source in enumerate(sources):
+                frames[index] = frames[index].alias(aliases[index])
+                for field in source.columns:
+                    if index == 1 and field.name in params.keys:
+                        continue
+                    name = field.name + suffixes[index] if field.name in overlap else field.name
+                    value = qualified(aliases[index], field.name)
+                    if field.name in params.keys:
+                        value = F.coalesce(
+                            qualified(aliases[0], field.name), qualified(aliases[1], field.name)
+                        )
+                    projections.append(value.alias(name))
+                    schema.append(field.model_copy(update={"name": name, "nullable": True}))
+            if len({field.name for field in schema}) != len(schema):
+                raise ValueError("unique_output_names_required")
+            condition = reduce(
+                and_,
+                (qualified(aliases[0], key) == qualified(aliases[1], key) for key in params.keys),
+            )
+            frame = frames[0].join(frames[1], condition, params.how).select(*projections)
+            versions = {name: datasets[name].source_version for name in step.inputs}
+            version = (
+                "sha256:"
+                + hashlib.sha256(json.dumps(versions, sort_keys=True).encode()).hexdigest()
+                if all(value is not None for value in versions.values())
+                else None
+            )
+            return DatasetRef(
+                id=step.id,
+                engine="spark",
+                materialization="table",
+                columns=schema,
+                source_version=version,
+            ).with_handle(frame)
+        except FrameworkError:
+            raise
+        except Exception as cause:
+            raise FrameworkError("DATA_INVALID", path=f"steps.{step.id}.params") from cause
+
+
+def qualified(alias, name):
+    from pyspark.sql import functions as F
+
+    return F.col(alias + ".`" + name.replace("`", "``") + "`")
+
+
+def nonfinite(value):
+    from pyspark.sql import functions as F
+
+    return F.isnan(value) | (F.abs(value) == F.lit(float("inf")))
+
+
+def aggregate_frame(frame, params, types):
+    from pyspark.sql import functions as F
+
+    if any(types[name].dtype not in {"string", "int64", "float64"} for name in params.by):
+        raise ValueError("supported_group_types_required")
+    expressions, columns, invalid = [], {name: types[name] for name in params.by}, []
+    for name, aggregation in params.aggregations.items():
+        dtype, function = types[aggregation.column].dtype, aggregation.function
+        if dtype not in {"string", "int64", "float64"} or (
+            dtype == "string" and function in {"sum", "mean"}
+        ):
+            raise ValueError("supported_aggregation_pair_required")
+        value = column(aggregation.column)
+        if function == "sum" and dtype == "int64":
+            total = F.try_sum(value.cast("decimal(38,0)"))
+            expression = total.try_cast("bigint")
+            invalid.append((F.count(value) > 0) & expression.isNull())
+        else:
+            expression = getattr(F, "avg" if function == "mean" else function)(value)
+        dtype = "int64" if function == "count" else "float64" if function == "mean" else dtype
+        expressions.append(expression.alias(name))
+        columns[name] = types[aggregation.column].model_copy(
+            update={"name": name, "dtype": dtype, "nullable": function != "count"}
+        )
+    groups = [column(name) for name in params.by]
+    if (
+        invalid
+        and frame.groupBy(*groups)
+        .agg(reduce(lambda a, b: a | b, invalid).alias("gmldf_invalid"))
+        .filter(column("gmldf_invalid"))
+        .limit(1)
+        .count()
+    ):
+        raise ValueError("integer_sum_overflow")
+    result = frame.groupBy(*groups).agg(*expressions)
+    for name, field in columns.items():
+        if field.dtype == "float64" and result.filter(nonfinite(column(name))).limit(1).count():
+            raise ValueError("finite_aggregation_required")
+    return result, columns
 
 
 def column(name):

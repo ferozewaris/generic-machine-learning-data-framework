@@ -5,7 +5,7 @@ Initial tested interpreter: CPython 3.11.18 on macOS arm64. Use an isolated virt
 ```sh
 uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -e '.[dev,pandas,parquet,arima,sklearn,polars,duckdb]'
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest tests/unit tests/contract tests/e2e -m 'not integration' -q
 .venv/bin/python -m ruff check src tests examples
 .venv/bin/python -m ruff format --check src tests examples
 .venv/bin/python -m build
@@ -46,3 +46,18 @@ same Python/CLI API. Independent constraints are in `requirements/polars.txt`.
 The `duckdb` extra pins DuckDB2.0.0 and pytz2026.6 for native row operations;
 `requirements/duckdb.txt` records the independently tested install resolution.
 Normal runtime binding is tracked separately from standalone processing support.
+
+Spark processing has an independent `.[dev,spark]` profile constrained by
+`requirements/spark.txt`, with no pandas/NumPy/Arrow requirement. Its integration
+suite needs an installed JDK 21 and localhost JVM communication. Run explicitly:
+
+```sh
+JAVA_HOME=/absolute/path/to/jdk/Contents/Home SPARK_LOCAL_IP=127.0.0.1 \
+  .venv/bin/python -m pytest tests/integration/processing -m integration -q
+```
+
+The fixture starts/stops only its own local session and scopes worker Python to
+its current interpreter. It never downloads Java or changes system configuration.
+Native SQL/dataframe processing is verified; pandas-on-Spark and Connect extras
+are outside this profile. Installing pandas3 alongside Spark may produce Spark's
+upstream compatibility warning; the Spark-only suite also passes without pandas.
