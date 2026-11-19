@@ -53,3 +53,14 @@ def publication_failure(
         trials=result.candidates,
         artifact_writes=(failure.receipt,),
     )
+
+
+def publish_result(result, context, previous=None):
+    try:
+        return result.with_model_reference(context.artifact_saver(result, context))
+    except SaveFailure as cause:
+        raise publication_failure(result, cause, previous=previous) from cause
+    except FrameworkError:
+        raise
+    except Exception as cause:
+        raise FrameworkError("OUTPUT_INCOMPLETE", path="model.bundle") from cause

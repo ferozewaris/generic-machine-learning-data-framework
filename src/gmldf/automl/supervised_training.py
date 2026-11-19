@@ -6,7 +6,7 @@ from itertools import product
 from math import prod
 from time import monotonic
 
-from gmldf.automl.base import TrainingFailure, publication_failure
+from gmldf.automl.base import TrainingFailure, publish_result
 from gmldf.automl.candidates.profiles import runtime_dependencies
 from gmldf.automl.candidates.sklearn_classification import fit_classifier
 from gmldf.automl.candidates.sklearn_regression import fit_regressor
@@ -22,7 +22,6 @@ from gmldf.automl.workers import (
     require_worker_support,
     run_in_worker,
 )
-from gmldf.core.artifacts import SaveFailure
 from gmldf.core.capabilities import CapabilityRegistry, CapabilityRequest
 from gmldf.core.config import METRIC_DIRECTIONS, ConfigError, MLSpec
 from gmldf.core.errors import FrameworkError
@@ -231,7 +230,7 @@ class SupervisedTrainer:
                 assessment_fit_count=1,
                 assessment_duration_seconds=monotonic() - started,
             )
-            completed = _publish(prepared, context)
+            completed = publish_result(prepared, context)
             budget.check()
             if spec.refit_on_all_data:
                 started = monotonic()
@@ -260,7 +259,7 @@ class SupervisedTrainer:
                         "refit_duration_seconds": monotonic() - started,
                     }
                 )
-                completed = _publish(prepared, context, previous=completed)
+                completed = publish_result(prepared, context, previous=completed)
                 budget.check()
             return completed
         except TrainingFailure:
@@ -272,17 +271,6 @@ class SupervisedTrainer:
                 completed=completed,
                 cancelled=isinstance(cause, TrainingStopped) and cause.reason == "cancelled",
             ) from cause
-
-
-def _publish(result, context, previous=None):
-    try:
-        return result.with_model_reference(context.artifact_saver(result, context))
-    except SaveFailure as cause:
-        raise publication_failure(result, cause, previous=previous) from cause
-    except FrameworkError:
-        raise
-    except Exception as cause:
-        raise FrameworkError("OUTPUT_INCOMPLETE", path="model.bundle") from cause
 
 
 def _fit_data(dataset):
