@@ -8,7 +8,7 @@ Task status source: [todo.md](todo.md).
 ## Current coding checkpoint
 
 - Completed:54 of86 required tasks;32 required tasks remain, plus optionalT080.
-- Active:T055 native PySpark classifier/regressor pipelines, training-only preprocessing and native reload; 3 native/13 clean-profile adapter checks and396 unit checks pass; versioned domains registered; native search/resource/core-artifact integration next. Then group/time CV and remaining agreed integrations.
+- Active:T055 native PySpark classifier/regressor pipelines, training-only preprocessing and native reload; 3 native/13 clean-profile adapter checks and396 unit checks pass; versioned domains registered; native scoped deadline/cancellation and exact stable-id holdouts pass; native search/metric/core-artifact integration next. Then group/time CV and remaining agreed integrations.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
 - Latest integrated evidence:1389 native tests (through T054);41 separately selected real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.

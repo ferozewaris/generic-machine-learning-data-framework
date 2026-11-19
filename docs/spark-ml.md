@@ -43,3 +43,22 @@ checks and package isolation (13 checks in a clean standard-pip Spark-ML-only
 environment). The later default-domain checks also pass in that profile. All396
 current unit tests pass. T055 remains incomplete until its remaining workflow,
 artifact, split/evaluation and supported resource semantics meet acceptance.
+
+The native worker helper now scopes owned work to a unique local job group,
+monitors the shared deadline/cancellation predicate, cancels that group only,
+and restores all caller job properties. Callbacks must be nonblocking and safe
+to call from its monitor thread. Real checks prove a concurrent caller job keeps
+running. Classic Spark4.3.0 local masters are supported for this helper;
+local-cluster/remote/Connect modes remain unverified and reject before work.
+The leaf fit still rejects callbacks unless composed inside a supported runner;
+full training-runner integration remains pending.
+
+Native holdouts now require `split.row_id_column`, a unique nonnull string/int64
+identity excluded from learned features and target. They rank stable identities
+using the declared seed, select exact per-class holdout sizes for classification
+(or whole-population sizes for regression), and reject empty strata/cohorts.
+Membership is invariant to repartitioning; feature rows remain native Spark
+frames. Ranking sorts identity/label columns, then joins identities back to the
+original frame. Regression uses one global rank window and may need an optimized
+partitioned implementation for very large identity sets; it never collects
+feature rows onto the Python driver.
