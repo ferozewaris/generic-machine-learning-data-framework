@@ -438,3 +438,5 @@ User resumed coding and deferred separate review, review-driven fixes, and simpl
 - [ ] Full integrated verification after coding; separate review deferred by user.
 
 - T026/T027 implemented and acceptance checks pass: 386 core/lifecycle, 83 workflow,16 search,44 event/training-CLI/clean-profile tests. Full pre-fix run had947passed/8failed/6errors from one alias-schema mismatch; regression fixed and all affected paths rechecked. Separate review deferred.30 required complete,56 remain; T029/T030 next, T028 container evidence independent after local install.
+
+- T029/T030 implemented:65 focused checks, lint/format/build/diff pass; public HostContext+run accept mapping/spec/path, reuse CLI runtime, enforce policies before I/O and exclude caller sessions from metadata/workers.32 required complete,54 remain. T028 coding present but Docker daemon unavailable; no container evidence claim. Next T031 invocation signals/deadlines, then independent remaining coding; review-only milestones deferred.

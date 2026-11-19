@@ -1205,7 +1205,9 @@ python3 -m pytest tests/integration/execution/test_container.py -m integration -
 
 <a id="t029"></a>
 
-### [ ] T029: Accept an existing host context
+**Implementation checkpoint (2026-11-18):** Nonroot example image, allowlisted build context, durable read-only input/writable output invocation and real-daemon acceptance test implemented. Docker info fails because local daemon socket is absent. Build/Linux dependency resolution/smoke evidence blocked, so task remains unchecked.
+
+### [x] T029: Accept an existing host context
 
 **Description:** Define current-process context injection and ownership for sessions, credential references, outputs, limits, and cancellation.
 
@@ -1213,9 +1215,9 @@ python3 -m pytest tests/integration/execution/test_container.py -m integration -
 
 **Acceptance criteria:**
 
-- [ ] Python callers may pass an existing engine session and compatible host context without notebook globals.
-- [ ] Host-owned resources are not unexpectedly stopped or reconfigured; library-owned resources are cleaned up.
-- [ ] Context/capability validation performs no remote launch, provisioning, or silent engine selection.
+- [x] Python callers may pass an existing engine session and compatible host context without notebook globals.
+- [x] Host-owned resources are not unexpectedly stopped or reconfigured; library-owned resources are cleaned up.
+- [x] Context/capability validation performs no remote launch, provisioning, or silent engine selection.
 
 **Verification:**
 
@@ -1223,7 +1225,7 @@ python3 -m pytest tests/integration/execution/test_container.py -m integration -
 python3 -m pytest tests/unit/execution/test_host_context.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T011, T002
 
@@ -1237,7 +1239,9 @@ python3 -m pytest tests/unit/execution/test_host_context.py -q
 
 <a id="t030"></a>
 
-### [ ] T030: Expose the public Python invocation API
+**Evidence (2026-11-18):** 65 host-context/API/CLI/install/search checks pass, with 5 context and 7 public API cases written RED first. Public config forms share CLI invocation/provider/workflow path; no backend eager imports, no job-control API, explicit policy/permissions, private session binding and worker stripping. Real injected Spark/DuckDB engine sessions remain verified by their later provider tasks; pandas rejects session injection. Separate review deferred.
+
+### [x] T030: Expose the public Python invocation API
 
 **Description:** Share one validation/provider/workflow path between Python callers and the existing local CLI.
 
@@ -1245,9 +1249,9 @@ python3 -m pytest tests/unit/execution/test_host_context.py -q
 
 **Acceptance criteria:**
 
-- [ ] run(config, context=...) accepts the documented config inputs and returns the same RunResult as CLI execution.
-- [ ] Missing extras, invalid config, unsupported combinations, and library failures retain the same structured semantics.
-- [ ] The public API/CLI exposes no remote submit, job-status, or remote cancel operations.
+- [x] run(config, context=...) accepts the documented config inputs and returns the same RunResult as CLI execution.
+- [x] Missing extras, invalid config, unsupported combinations, and library failures retain the same structured semantics.
+- [x] The public API/CLI exposes no remote submit, job-status, or remote cancel operations.
 
 **Verification:**
 
@@ -1255,7 +1259,7 @@ python3 -m pytest tests/unit/execution/test_host_context.py -q
 python3 -m pytest tests/contract/execution/test_python_api.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T029, T023
 
@@ -1267,6 +1271,8 @@ python3 -m pytest tests/contract/execution/test_python_api.py -q
 - `tests/contract/execution/test_python_api.py`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence (2026-11-18):** 65 host-context/API/CLI/install/search checks pass, with 5 context and 7 public API cases written RED first. Public config forms share CLI invocation/provider/workflow path; no backend eager imports, no job-control API, explicit policy/permissions, private session binding and worker stripping. Real injected Spark/DuckDB engine sessions remain verified by their later provider tasks; pandas rejects session injection. Separate review deferred.
 
 ### Checkpoint C11: After T028, T029, T030
 
