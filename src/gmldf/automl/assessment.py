@@ -9,19 +9,20 @@ from time import monotonic
 from pydantic import ValidationError
 
 from gmldf.automl.base import publication_failure
-from gmldf.automl.candidates.arima import ArimaModel, fit_arima
-from gmldf.automl.candidates.naive import NaiveModel, fit_naive
+from gmldf.automl.candidates.arima import ArimaModel
+from gmldf.automl.candidates.naive import NaiveModel
+from gmldf.automl.candidates.profiles import FORECAST_PROFILES
+from gmldf.automl.candidates.prophet import ProphetModel
 from gmldf.automl.default_spaces import resolve_search
 from gmldf.automl.forecast_data import split_forecast_data
 from gmldf.automl.forecasting import (
-    ARIMA,
-    NAIVE_LAST,
     _forecast_mae,
     _prediction_reference,
     _require_exact_targets,
     _require_univariate_mae,
     _split_identity,
     _validated_candidate_spec,
+    fit_selected_forecast,
 )
 from gmldf.automl.search import SearchResult
 from gmldf.automl.selection import select_winner
@@ -42,7 +43,7 @@ from gmldf.core.types import (
 @dataclass(frozen=True)
 class ForecastAssessment:
     selected: CandidateRecord
-    model: NaiveModel | ArimaModel
+    model: NaiveModel | ArimaModel | ProphetModel
     fit: FitData
     predictions: DatasetRef
     feature_signature: list[ColumnSpec]
@@ -96,7 +97,7 @@ def assess_forecast(
             "algorithms": [{"name": selected.algorithm, "parameters": selected.parameters}],
         }
     )
-    capability = NAIVE_LAST if selected.algorithm == "naive.last" else ARIMA
+    capability = FORECAST_PROFILES[selected.algorithm]
     _validated_candidate_spec(dataset, trial_spec, context, capability)
     _require_univariate_mae(spec)
     require_worker_support(budget)
@@ -114,18 +115,14 @@ def _assess_split(dataset, split, selected) -> ForecastAssessment:
 
     actual = split.test[split.target]
     _require_exact_targets(actual)
-    fit_candidate = (
-        fit_naive
-        if selected.algorithm == "naive.last"
-        else partial(fit_arima, parameters=selected.parameters)
-    )
+    fit_candidate = partial(fit_selected_forecast, selected=selected)
     training = pd.concat([split.train, split.validation], ignore_index=True)
     model = fit_candidate(
         training, time_column=split.time_column, target=split.target, frequency=split.frequency
     )
     predictions = model.forecast(split.horizon)
     score = _forecast_mae(actual, predictions, split.test[split.time_column])
-    capability = NAIVE_LAST if selected.algorithm == "naive.last" else ARIMA
+    capability = FORECAST_PROFILES[selected.algorithm]
     pipeline = serialize_pipeline(model, selected, capability.dependencies)
     result = ForecastAssessment(
         selected=selected,

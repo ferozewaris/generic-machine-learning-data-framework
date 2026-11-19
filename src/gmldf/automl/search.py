@@ -8,16 +8,16 @@ from typing import Literal
 
 from pydantic import ValidationError
 
+from gmldf.automl.candidates.profiles import FORECAST_PROFILES
 from gmldf.automl.default_spaces import resolve_search
 from gmldf.automl.forecast_data import split_forecast_data
 from gmldf.automl.forecasting import (
-    ARIMA,
-    NAIVE_LAST,
     ForecastEvaluation,
     _require_univariate_mae,
     _split_identity,
     evaluate_arima,
     evaluate_naive,
+    evaluate_prophet,
 )
 from gmldf.automl.selection import select_winner
 from gmldf.automl.workers import (
@@ -93,7 +93,7 @@ def search_forecasts(
                 dataset_versions={dataset.id: dataset.source_version},
             )
 
-        registry = CapabilityRegistry([NAIVE_LAST, ARIMA])
+        registry = CapabilityRegistry(FORECAST_PROFILES.values())
         for index, algorithm in enumerate(spec.algorithms):
             registry.require(
                 CapabilityRequest(
@@ -119,7 +119,11 @@ def search_forecasts(
                 "artifact_saver": None,
             }
         )
-        evaluators = {"naive.last": evaluate_naive, "statsmodels.arima": evaluate_arima}
+        evaluators = {
+            "naive.last": evaluate_naive,
+            "statsmodels.arima": evaluate_arima,
+            "prophet": evaluate_prophet,
+        }
         for domain in resolved:
             for values in product(*domain.domain.values()):
                 if len(records) >= spec.tuning.max_trials:

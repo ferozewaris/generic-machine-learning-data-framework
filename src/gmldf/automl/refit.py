@@ -7,10 +7,8 @@ from urllib.parse import urlsplit
 from pydantic import ValidationError
 
 from gmldf.automl.base import TrainingFailure, publication_failure
-from gmldf.automl.candidates.arima import fit_arima
-from gmldf.automl.candidates.naive import fit_naive
 from gmldf.automl.candidates.persistence import serialize_pipeline
-from gmldf.automl.candidates.profiles import ARIMA, NAIVE_LAST
+from gmldf.automl.candidates.profiles import FORECAST_PROFILES
 from gmldf.automl.default_spaces import resolve_search
 from gmldf.automl.forecast_data import split_forecast_data
 from gmldf.automl.forecasting import (
@@ -18,6 +16,7 @@ from gmldf.automl.forecasting import (
     _require_univariate_mae,
     _split_identity,
     _validated_candidate_spec,
+    fit_selected_forecast,
 )
 from gmldf.automl.selection import select_winner
 from gmldf.automl.workers import (
@@ -102,7 +101,7 @@ def refit_forecast(
                 "algorithms": [{"name": selected.algorithm, "parameters": selected.parameters}],
             }
         )
-        capability = NAIVE_LAST if selected.algorithm == "naive.last" else ARIMA
+        capability = FORECAST_PROFILES[selected.algorithm]
         _validated_candidate_spec(dataset, trial_spec, context, capability)
         _require_univariate_mae(spec)
         require_worker_support(budget)
@@ -162,15 +161,11 @@ def _fit_all_data(dataset, split, selected, evaluated, run_id) -> TrainingResult
 
     training = pd.concat([split.train, split.validation, split.test], ignore_index=True)
     _require_exact_targets(training[split.target])
-    fit_candidate = (
-        fit_naive
-        if selected.algorithm == "naive.last"
-        else partial(fit_arima, parameters=selected.parameters)
-    )
+    fit_candidate = partial(fit_selected_forecast, selected=selected)
     model = fit_candidate(
         training, time_column=split.time_column, target=split.target, frequency=split.frequency
     )
-    capability = NAIVE_LAST if selected.algorithm == "naive.last" else ARIMA
+    capability = FORECAST_PROFILES[selected.algorithm]
     pipeline = serialize_pipeline(model, selected, capability.dependencies)
     reference = ArtifactRef(
         uri=f"memory://{run_id}/refit/{pipeline.checksum[7:]}",

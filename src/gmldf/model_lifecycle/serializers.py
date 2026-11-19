@@ -34,6 +34,10 @@ def load_native(reference: ArtifactRef, context: RunContext) -> tuple[object, Tr
         from gmldf.model_lifecycle.xgboost import load_xgboost
 
         return load_xgboost(result, reference, context)
+    if pipeline.task == "forecasting" and pipeline.format == "gmldf.prophet.json.v1":
+        from gmldf.model_lifecycle.prophet import load_prophet
+
+        return load_prophet(result, reference, context)
     profiles = {
         "gmldf.naive.last.json.v1": NAIVE_LAST,
         "gmldf.statsmodels.arima.pickle.v1": ARIMA,

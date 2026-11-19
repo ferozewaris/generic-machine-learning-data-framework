@@ -32,7 +32,9 @@ This table distinguishes profiles to test from verified behavior. Only an execut
 | Local sklearn classification / scikit-learn1.9.1 and pinned sklearn profile | Verified local profile | T046–T048: stratified protocol, fold-local preprocessing, explicit prior/logistic candidates, bounded search/assessment/refit, trusted loading and native/transfer Python/CLI recipes |
 | Local sklearn regression / pinned sklearn profile | Verified local profile | T049/T050: explicit random holdouts, mean/Ridge, shared bounded supervised trials/assessment/refit, trusted loading and pandas/transfer recipes |
 | Local KMeans clustering / pinned sklearn profile | Verified local profile | T051/T052: bounded named holdouts/metrics, identity-preserving assignments, default evaluated/separate refit artifacts and trusted no-fit prediction |
-| XGBoost, Prophet, PySpark ML, group/time/CV protocols | Planned | T053–T056 |
+| Local CPU XGBoost3.2.0 / pinned xgboost profile / CPython3.11.18 macOS arm64 | Verified local profile | T053: classifier/regressor, configured bounded search/assessment/refit, trusted no-fit loading, Python/CLI and independent pip profile; compatible OpenMP runtime required; GPU/distributed and Linux runtime evidence unverified |
+| Local Prophet1.5.0 / CmdStanPy1.3.2 / CPython3.11.18 macOS arm64 | Implementation acceptance in progress | T054: native Stan and JSON, shared search/assessment/refit, UTC microsecond origin and no-fit public inference; independent profile checks recorded in backlog |
+| PySpark ML, group/time/CV protocols | Planned | T055/T056 |
 | Cloud/database/catalog connectors and Delta outputs | Planned | T059–T072 |
 | MLflow lifecycle | Planned | T057–T058 |
 | User-launched container/Kubernetes invocation | Examples implemented; live evidence unavailable | T028/T032; Docker daemon, cluster/PVCs and caller-launched result evidence unavailable |
@@ -44,6 +46,6 @@ See [host-profile requirements](decisions/host-compatibility.md) and the [comple
 
 Tested core dependency versions: Pydantic 2.14.3, pydantic-core 2.50.4, PyYAML 6.0.3. This evidence does not verify any processing engine, connector, model, external host, or public PyPI installation.
 
-Tested local CSV optional profile: pandas3.1.1, NumPy2.4.6, python-dateutil4.0.0, tzdata2026.6. These exact versions are pinned in `.[pandas]` and checked by its local reader declaration. Latest completed integrated snapshot:1320 native checks plus41 separately selected Spark checks. Clean sklearn-only pip profiles additionally pass25classification,19regression and21clustering checks. Current evidence is recorded in the task backlog. Local data coordination, CLI, cancellation/recovery and clean pip installations are verified; remote hosts remain pending.
+Tested local CSV optional profile: pandas3.1.1, NumPy2.4.6, python-dateutil4.0.0, tzdata2026.6. These exact versions are pinned in `.[pandas]` and checked by its local reader declaration. Latest completed integrated snapshot:1359 native checks (through T053) plus41 separately selected Spark checks. Clean sklearn-only pip profiles additionally pass25classification,19regression and21clustering checks. Current evidence is recorded in the task backlog. Local data coordination, CLI, cancellation/recovery and clean pip installations are verified; remote hosts remain pending.
 
 The optional `.[arima]` runtime profile is pinned in pyproject.toml and checked by the `pandas_arima` fit declaration, including statsmodels, SciPy and transitive runtime versions. This evidence covers local univariate candidates and trusted native loading, with owned search/assessment/refit workers; local training workflows are implemented, local trusted inference and the forecasting recipe are verified; remote execution remains pending.

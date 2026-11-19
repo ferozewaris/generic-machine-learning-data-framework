@@ -7,6 +7,7 @@ from itertools import product
 from pydantic import ValidationError
 
 from gmldf.automl.candidates.arima import ArimaParams
+from gmldf.automl.candidates.prophet import ProphetParams
 from gmldf.automl.candidates.sklearn_classification import LogisticParams
 from gmldf.automl.candidates.sklearn_clustering import KMeansParams
 from gmldf.automl.candidates.sklearn_regression import RidgeParams
@@ -19,6 +20,18 @@ from gmldf.core.errors import FrameworkError
 from gmldf.core.types import SearchDomain
 
 _DEFAULTS = {
+    "prophet": {
+        "growth": ["linear"],
+        "n_changepoints": [25],
+        "changepoint_range": [0.8],
+        "changepoint_prior_scale": [0.01, 0.05, 0.1],
+        "seasonality_prior_scale": [10.0],
+        "seasonality_mode": ["additive"],
+        "yearly_seasonality": [0],
+        "weekly_seasonality": [0],
+        "daily_seasonality": [0],
+        "maxiter": [1000],
+    },
     "naive.last": {},
     "sklearn.kmeans": {
         "n_clusters": [2, 3, 4, 5],
@@ -39,6 +52,7 @@ _DEFAULTS = {
     },
 }
 _PARAMETER_MODELS = {
+    "prophet": ProphetParams,
     "naive.last": Spec,
     "sklearn.kmeans": KMeansParams,
     "statsmodels.arima": ArimaParams,
@@ -83,7 +97,8 @@ def resolve_search(spec: MLSpec) -> list[SearchDomain]:
     for index, algorithm in enumerate(spec.algorithms):
         path = f"ml.algorithms.{index}"
         if algorithm.name not in _DEFAULTS or (
-            spec.task == "forecasting" and algorithm.name not in {"naive.last", "statsmodels.arima"}
+            spec.task == "forecasting"
+            and algorithm.name not in {"naive.last", "statsmodels.arima", "prophet"}
         ):
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path=f"{path}.name")
         domain = copy.deepcopy(_DEFAULTS[algorithm.name])

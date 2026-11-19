@@ -8,7 +8,7 @@ Task status source: [todo.md](todo.md).
 ## Current coding checkpoint
 
 - Completed:53 of86 required tasks;33 required tasks remain, plus optionalT080.
-- Active:T054 native Prophet adapter/install profile implemented (18 independent-profile checks pass); shared forecast search, assessment/refit and trusted JSON loading in progress. Next:PySpark ML and remaining agreed integrations.
+- Active:T054 native Prophet adapter/install profile implemented (18 independent-profile checks pass); shared forecast search, assessment/refit and trusted JSON loading pass402 connected/31 independent-profile checks; full integrated suite running. Next:PySpark ML and remaining agreed integrations.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
 - Latest integrated evidence:1359 native tests (through T053; Prophet not yet integrated);41 separately selected real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.

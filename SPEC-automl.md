@@ -228,3 +228,19 @@ metric; `test_score` remains null because this protocol has no separate final
 test population. Training assignments refer to the evaluated artifact. A separate
 full-data refit keeps that report/assignment evidence; run inference against its
 own immutable artifact for its new cluster labels.
+
+## Optional native profiles (T053/T054)
+
+`xgboost.classifier` / `xgboost.regressor` use native CPU histogram Boosters and
+fold-fitted sklearn preprocessing, retaining original discrete class labels.
+Only configured algorithms run; v1 domains and fixed overrides feed the shared
+supervised holdout runner. See [XGBoost](docs/xgboost.md) for exact supported
+parameters, native runtime needs and trusted pickle loading.
+
+`prophet` uses the shared univariate temporal forecasting contract, explicit
+linear/flat growth and Fourier seasonality orders, and the versioned configured
+domain. Fitting is scoped to owned workers; native Stan subprocesses share their
+process group for cancellation. Artifacts use native JSON with microsecond time
+precision and trusted no-fit loading. See [Prophet](docs/prophet.md) for exact
+parameter/runtime constraints and tested profile evidence. Unsupported custom,
+exogenous, grouped, GPU and distributed variants do not silently fall back.

@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from gmldf.automl.assessment import assess_forecast, publish_assessment
 from gmldf.automl.base import TrainingFailure
-from gmldf.automl.candidates.profiles import ARIMA, NAIVE_LAST
+from gmldf.automl.candidates.profiles import FORECAST_PROFILES
 from gmldf.automl.default_spaces import resolve_search
 from gmldf.automl.forecast_data import validate_forecast_spec
 from gmldf.automl.forecasting import _require_univariate_mae
@@ -47,7 +47,7 @@ def _failure(
 
 
 class LocalForecastTrainer:
-    capabilities = (NAIVE_LAST, ARIMA)
+    capabilities = tuple(FORECAST_PROFILES.values())
 
     def _prepare(self, spec: MLSpec, context: RunContext) -> tuple[MLSpec, TrainingBudget]:
         try:
@@ -70,6 +70,12 @@ class LocalForecastTrainer:
                 allowed=context.allowed_capabilities,
                 path=f"ml.algorithms.{index}.name",
             )
+            if (
+                algorithm.name == "prophet"
+                and spec.tuning.seed is not None
+                and not 0 <= spec.tuning.seed < 2**32
+            ):
+                raise ConfigError("ml.tuning.seed", "supported_random_seed_required")
         _require_univariate_mae(spec)
         validate_forecast_spec(spec)
         require_worker_support(budget)

@@ -11,7 +11,8 @@ from pydantic import ValidationError
 
 from gmldf.automl.candidates.arima import ArimaModel, ArimaParams, fit_arima
 from gmldf.automl.candidates.naive import NaiveModel, fit_naive
-from gmldf.automl.candidates.profiles import ARIMA, NAIVE_LAST
+from gmldf.automl.candidates.profiles import ARIMA, NAIVE_LAST, PROPHET
+from gmldf.automl.candidates.prophet import ProphetModel, ProphetParams, fit_prophet
 from gmldf.automl.forecast_data import split_forecast_data
 from gmldf.core.capabilities import CapabilityRegistry, CapabilityRequest
 from gmldf.core.config import ConfigError, MLSpec, Spec
@@ -24,7 +25,7 @@ class ForecastEvaluation:
     record: CandidateRecord
     fit: FitData
     predictions: DatasetRef
-    model: NaiveModel | ArimaModel
+    model: NaiveModel | ArimaModel | ProphetModel
     metric: str
     greater_is_better: bool
 
@@ -57,6 +58,36 @@ def evaluate_arima(dataset: DatasetRef, spec: MLSpec, context: RunContext) -> Fo
         raise ConfigError("ml.algorithms.0.search_space", "single_resolved_candidate_required")
     _require_univariate_mae(spec)
     return _evaluate_forecast(dataset, spec, partial(fit_arima, parameters=parameters), parameters)
+
+
+def evaluate_prophet(dataset: DatasetRef, spec: MLSpec, context: RunContext) -> ForecastEvaluation:
+    spec = _validated_candidate_spec(dataset, spec, context, PROPHET)
+    if len(spec.algorithms) != 1 or spec.algorithms[0].search_space is not None:
+        raise ConfigError("ml.algorithms", "single_resolved_prophet_candidate_required")
+    try:
+        parameters = ProphetParams.model_validate(spec.algorithms[0].parameters).model_dump(
+            mode="json"
+        )
+    except ValidationError as cause:
+        raise ConfigError("ml.algorithms.0.parameters", "invalid_prophet_parameters") from cause
+    _require_univariate_mae(spec)
+    return _evaluate_forecast(
+        dataset,
+        spec,
+        partial(fit_prophet, parameters=parameters, seed=spec.tuning.seed),
+        parameters,
+    )
+
+
+def fit_selected_forecast(training, *, selected, time_column, target, frequency):
+    fitters = {
+        "naive.last": fit_naive,
+        "statsmodels.arima": partial(fit_arima, parameters=selected.parameters),
+        "prophet": partial(fit_prophet, parameters=selected.parameters, seed=selected.seed),
+    }
+    return fitters[selected.algorithm](
+        training, time_column=time_column, target=target, frequency=frequency
+    )
 
 
 def _validated_candidate_spec(dataset, spec, context, capability) -> MLSpec:

@@ -14,8 +14,28 @@ Automatic seasonality, logistic capacity, holidays, regressors, MCMC, custom
 Stan backends, and grouped settings are rejected. Native fitting uses bounded
 L-BFGS iterations with no Newton fallback; nonzero native errors fail the fit.
 
-Native forecasting and JSON roundtrip are implemented. Configured search,
-shared forecast assessment and trusted public loading remain the next T054 slice.
+Configure `name: prophet` in `ml.algorithms`. Versioned v1 defaults explicitly
+select linear growth,25 changepoints over the first80% of training rows,
+changepoint prior choices0.01/0.05/0.1, seasonality prior10, additive mode,
+all seasonalities disabled, and1000 maximum optimizer iterations. Fixed
+`parameters` and finite `search_space` lists override these values.
+
+The shared forecasting runner applies trial/time/cancellation bounds to owned
+worker process groups (including the Stan subprocess). It ranks validation MAE,
+refits the selected configuration on train+validation, and assesses untouched
+test rows once. Optional full-data refit uses a separate artifact and origin.
+Tiny numerical priors that cause a native optimization error produce failed
+trial evidence, never a successful fitted model.
+
+The `gmldf.prophet.json.v1` artifact uses native Prophet JSON with explicit
+microsecond time-field precision. Trusted loading checks parameters, seed,
+training population/lattice/origin, dependency versions and native fitted state.
+It needs an approved artifact root; JSON does not require pickle permission.
+Inference consumes exact future timestamps and never fits. Python/CLI acceptance
+reuses the generic forecasting recipe; change its algorithm list to Prophet.
+
+Acceptance: `tests/contract/automl/test_prophet.py` and
+`tests/e2e/test_prophet_recipe.py`.
 Prophet's upstream pandas deprecation warnings remain visible; they are not
 suppressed. Optional plotting is outside the framework's forecasting API.
 
