@@ -43,6 +43,7 @@ def _safe_uri(value: str) -> str:
 SafeURI = Annotated[Text, AfterValidator(_safe_uri)]
 SchemaVersion = Annotated[int, Field(ge=1, le=1)]
 Checksum = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
+DiagnosticLabel = Annotated[Text, Field(pattern=r"^[A-Za-z][A-Za-z0-9_.-]*$")]
 
 
 class Manifest(Spec):
@@ -253,20 +254,51 @@ class RunIdentity(Manifest):
 
 
 class RunEvent(Manifest):
+    schema_version: SchemaVersion = 1
+    identity: RunIdentity
+    entry_point: Name
+    engine: Engine
+    runtime_profile: Name
     stage_id: Name
+    kind: Literal["run", "stage", "trial", "output"] = "stage"
     event: Literal["started", "succeeded", "failed", "skipped", "cancelled", "committed"]
     timestamp: UTCTime
     error: ErrorInfo | None = None
+    duration_seconds: Annotated[float, Field(ge=0)] | None = None
+    trial_id: Name | None = None
+    algorithm: DiagnosticLabel | None = None
+    metric: DiagnosticLabel | None = None
+    score: float | None = None
+    progress_completed: Annotated[int, Field(ge=0)] | None = None
+    progress_total: Annotated[int, Field(gt=0)] | None = None
+    output_id: Name | None = None
+    commit_status: Literal["committed", "not_committed", "unknown"] | None = None
+    dataset_versions: dict[DiagnosticLabel, Checksum | None] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def outcome(self):
         if (self.event == "failed") != (self.error is not None):
             raise ValueError("event_error_mismatch")
+        if (self.progress_completed is None) != (self.progress_total is None) or (
+            self.progress_total is not None and self.progress_completed > self.progress_total
+        ):
+            raise ValueError("invalid_event_progress")
+        if self.kind == "trial" and (
+            self.trial_id is None or self.algorithm is None or self.metric is None
+        ):
+            raise ValueError("trial_event_identity_required")
+        if self.kind == "output" and self.output_id is None:
+            raise ValueError("output_event_identity_required")
+        if self.event == "committed" and (
+            self.kind != "output" or self.commit_status != "committed"
+        ):
+            raise ValueError("confirmed_output_commit_required")
         return self
 
 
 class RunContext(Manifest):
     identity: RunIdentity
+    entry_point: Name = "python"
     artifact_root: SafeURI
     trusted_artifact_roots: list[SafeURI] = Field(default_factory=list)
     deadline: UTCTime | None = None

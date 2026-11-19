@@ -56,7 +56,12 @@ class Credentials:
 def public_error(error: BaseException) -> ErrorInfo:
     """Never stringify an external exception or follow its cause for public output."""
     if isinstance(error, FrameworkError):
-        return error.error
+        try:
+            return ErrorInfo.model_validate(
+                error.error.model_dump(exclude={"message"}, warnings=False)
+            )
+        except (AttributeError, TypeError, ValueError):
+            return ErrorInfo(code="EXECUTION_FAILED")
     if isinstance(error, ConfigError):
         try:
             return ErrorInfo(code="CONFIG_INVALID", path=error.path)

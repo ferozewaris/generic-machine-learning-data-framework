@@ -102,3 +102,21 @@ def test_redacting_a_sensitive_or_opaque_key_cannot_expose_its_value(key, secret
     result = redact({key: "SENTINEL"}, secret_values=secrets)
     assert "SENTINEL" not in json.dumps(result)
     assert list(result.values()) == ["[REDACTED]"]
+
+
+def test_public_error_normalizes_a_copied_provider_message_without_losing_its_code():
+    cause = FrameworkError("OUTPUT_INCOMPLETE", path="outputs.result")
+    cause.error = cause.error.model_copy(update={"message": "https://user:SENTINEL@host"})
+    error = public_error(cause)
+    assert error.code == "OUTPUT_INCOMPLETE"
+    assert error.path == "outputs.result"
+    assert "SENTINEL" not in error.model_dump_json()
+
+
+def test_public_error_discards_invalid_copied_diagnostic_paths():
+    cause = FrameworkError("EXECUTION_FAILED")
+    cause.error = cause.error.model_copy(update={"path": "https://user:SENTINEL@host"})
+    error = public_error(cause)
+    assert error.code == "EXECUTION_FAILED"
+    assert error.path is None
+    assert "SENTINEL" not in error.model_dump_json()

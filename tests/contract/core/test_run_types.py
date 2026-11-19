@@ -179,8 +179,16 @@ def test_write_receipt_records_output_commit_independently_of_source_version():
 def test_event_error_matches_outcome(change):
     from gmldf.core.types import RunEvent
 
-    with pytest.raises(ValidationError):
-        RunEvent(stage_id="read", timestamp=datetime.now(timezone.utc), **change)
+    with pytest.raises(ValidationError, match="event_error_mismatch"):
+        RunEvent(
+            identity=identity(),
+            entry_point="python",
+            engine="pandas",
+            runtime_profile="local",
+            stage_id="read",
+            timestamp=datetime.now(timezone.utc),
+            **change,
+        )
 
 
 def test_artifact_saver_is_process_local_and_absent_after_json_restoration():

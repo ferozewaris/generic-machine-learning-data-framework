@@ -60,3 +60,50 @@ def test_masked_identity_key_cannot_hide_a_secret_value_from_classification(key)
     report = RunResult(identity=identity(environment={key: "SENTINEL"}), status="pending")
     assert "SENTINEL" not in report.model_dump_json()
     assert list(report.identity.environment.values()) == ["[REDACTED]"]
+
+
+def test_public_manifests_reject_a_copied_unsafe_error_message():
+    from datetime import datetime, timezone
+
+    from gmldf.core.errors import ErrorInfo
+
+    now = datetime.now(timezone.utc)
+    unsafe = ErrorInfo(code="EXECUTION_FAILED").model_copy(update={"message": "SENTINEL"})
+    with pytest.raises(ValidationError, match="invalid_error_message") as caught:
+        RunResult(
+            identity=identity(),
+            status="failed",
+            reason="failed",
+            started_at=now,
+            finished_at=now,
+            errors=[unsafe],
+        )
+    assert "SENTINEL" not in str(caught.value)
+
+
+def test_public_manifests_revalidate_nested_dependency_diagnostics():
+    from datetime import datetime, timezone
+
+    from gmldf.core.errors import DependencyHint, ErrorInfo
+
+    now = datetime.now(timezone.utc)
+    dependency = DependencyHint(
+        package="pandas", expected_version="3.1.1", install_extra="pandas", reason="missing"
+    )
+    unsafe = ErrorInfo(code="CAPABILITY_UNSUPPORTED", dependency=dependency).model_copy(
+        update={
+            "dependency": dependency.model_copy(
+                update={"expected_version": "https://user:SENTINEL@host"}
+            )
+        }
+    )
+    with pytest.raises(ValidationError) as caught:
+        RunResult(
+            identity=identity(),
+            status="failed",
+            reason="failed",
+            started_at=now,
+            finished_at=now,
+            errors=[unsafe],
+        )
+    assert "SENTINEL" not in str(caught.value)
