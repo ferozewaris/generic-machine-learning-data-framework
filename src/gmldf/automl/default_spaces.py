@@ -8,7 +8,9 @@ from pydantic import ValidationError
 
 from gmldf.automl.candidates.arima import ArimaParams
 from gmldf.automl.candidates.sklearn_classification import LogisticParams
+from gmldf.automl.candidates.sklearn_regression import RidgeParams
 from gmldf.automl.classification import validate_classification_spec
+from gmldf.automl.regression import validate_regression_spec
 from gmldf.core.config import ConfigError, MLSpec, Spec, validate_ml_intent
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import SearchDomain
@@ -16,6 +18,8 @@ from gmldf.core.types import SearchDomain
 _DEFAULTS = {
     "naive.last": {},
     "sklearn.dummy_classifier": {},
+    "sklearn.dummy_regressor": {},
+    "sklearn.ridge": {"alpha": [0.1, 1.0, 10.0], "max_iter": [1000], "tol": [0.0001]},
     "sklearn.logistic_regression": {"C": [0.1, 1.0, 10.0], "max_iter": [200], "tol": [0.0001]},
     "statsmodels.arima": {
         "order": [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 1]],
@@ -29,6 +33,8 @@ _PARAMETER_MODELS = {
     "naive.last": Spec,
     "statsmodels.arima": ArimaParams,
     "sklearn.dummy_classifier": Spec,
+    "sklearn.dummy_regressor": Spec,
+    "sklearn.ridge": RidgeParams,
     "sklearn.logistic_regression": LogisticParams,
 }
 
@@ -41,6 +47,8 @@ def resolve_search(spec: MLSpec) -> list[SearchDomain]:
     validate_ml_intent(spec)
     if spec.task == "classification":
         validate_classification_spec(spec)
+    elif spec.task == "regression":
+        validate_regression_spec(spec)
     else:
         if spec.task != "forecasting":
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.task")

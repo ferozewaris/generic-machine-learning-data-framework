@@ -170,3 +170,11 @@ These choices follow the
 [sklearn regression metric definitions](https://scikit-learn.org/stable/modules/model_evaluation.html#regression-metrics)
 and explicitly avoid the default finite replacement described for
 [R2](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html).
+
+Regression's concrete sklearn variants are `DummyRegressor(strategy="mean")`
+with no tunable parameters and `Ridge(solver="lsqr")` with positive `alpha`,
+positive `tol` and `max_iter` in 1..10000. Versioned defaults search
+`alpha: [0.1, 1.0, 10.0]`, `tol: [0.0001]`, `max_iter: [1000]`.
+The solver is fixed for the verified sparse/dense preprocessing profile.
+Raw feature signatures and fitted preprocessing are stored with each estimator;
+owned serialization roundtrips predict without refitting.
