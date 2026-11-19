@@ -84,13 +84,19 @@ for _variant in ("logistic_regression", "linear_regression"):
     _PARAMETER_MODELS[f"pyspark.{_variant}"] = LinearParams
 
 
-def resolve_search(spec: MLSpec) -> list[SearchDomain]:
+def resolve_search(spec: MLSpec, *, engine: str = "pandas") -> list[SearchDomain]:
     try:
         spec = MLSpec.model_validate(spec.model_dump())
     except ValidationError as cause:
         raise ConfigError("ml", "invalid_ml_spec") from cause
     validate_ml_intent(spec)
-    if spec.task == "classification":
+    if engine == "spark":
+        from gmldf.automl.spark_data import validate_spark_spec
+
+        validate_spark_spec(spec)
+    elif engine != "pandas":
+        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.engine")
+    elif spec.task == "classification":
         validate_classification_spec(spec)
     elif spec.task == "clustering":
         validate_clustering_spec(spec)

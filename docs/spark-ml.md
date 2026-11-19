@@ -62,3 +62,12 @@ frames. Ranking sorts identity/label columns, then joins identities back to the
 original frame. Regression uses one global rank window and may need an optimized
 partitioned implementation for very large identity sets; it never collects
 feature rows onto the Python driver.
+
+Native evaluation supports accuracy/log loss for the classifier and
+MAE/MSE/RMSE/R² for regression, with the core metric direction contract. Labels
+map through the fitted class order; unknown labels, invalid targets,
+nonconstant-population requirements for R², and non-finite scores reject.
+Inference checks native predictions/probabilities before returning a distributed
+result, including overflow from otherwise finite numeric inputs. Other native
+metric/profile pairs remain unsupported. Spark-aware domain resolution validates
+its explicit identity-bearing holdout config without importing SDK packages.

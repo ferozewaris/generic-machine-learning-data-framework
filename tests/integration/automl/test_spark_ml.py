@@ -116,6 +116,15 @@ def test_spark_native_pipeline_fits_only_training_rows_without_driver_collection
         assert predicted.handle.agg(F.min("prediction")).first()[0] > 0.5
     with pytest.raises(FrameworkError, match="DATA_INVALID"):
         model.predict(inputs.model_copy(update={"row_count": 21}))
+    from gmldf.automl.candidates.spark_ml import score_spark
+
+    heldout = training.model_copy(update={"row_count": 20}).with_handle(frame.filter("id >= 60"))
+    if task == "classification":
+        assert score_spark(model, heldout, target="target", metric="accuracy") == 1.0
+        assert score_spark(model, heldout, target="target", metric="log_loss") < 0.5
+    else:
+        assert score_spark(model, heldout, target="target", metric="mae") < 0.5
+        assert score_spark(model, heldout, target="target", metric="r2") > 0.8
     path = str(tmp_path / "native-pipeline")
     model._pipeline.write().save(path)
     restored = replace(model, _pipeline=PipelineModel.load(path))
@@ -142,3 +151,37 @@ def test_spark_adapter_rejects_unverified_cancellation_before_frame_access():
             context=context().model_copy(update={"cancelled": lambda: False}),
         )
     assert caught.value.error.path == "execution.spark_cancellation"
+
+
+def test_spark_native_prediction_rejects_finite_inputs_that_overflow_predictions(spark):
+    from pyspark.sql import functions as F
+
+    from gmldf.automl.candidates.spark_ml import fit_spark
+
+    frame = spark.range(20).select(F.col("id").cast("double").alias("x"))
+    frame = frame.withColumn("target", 3 * F.col("x") + 1)
+    data = DatasetRef(
+        id="train",
+        engine="spark",
+        materialization="table",
+        row_count=20,
+        columns=[ColumnSpec(name="x", dtype="float64"), ColumnSpec(name="target", dtype="float64")],
+    ).with_handle(frame)
+    model = fit_spark(
+        data,
+        task="regression",
+        algorithm="pyspark.linear_regression",
+        target="target",
+        features=FeatureSpec(features=["x"], numeric=["x"]),
+        parameters={"regParam": 0.0},
+        context=context(spark),
+    )
+    inputs = DatasetRef(
+        id="features",
+        engine="spark",
+        materialization="table",
+        row_count=1,
+        columns=data.columns[:1],
+    ).with_handle(spark.range(1).select(F.lit(1e308).alias("x")))
+    with pytest.raises(FrameworkError, match="DATA_INVALID"):
+        model.predict(inputs)

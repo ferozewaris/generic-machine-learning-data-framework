@@ -83,3 +83,34 @@ def test_only_configured_spark_algorithm_gets_versioned_overridable_search_domai
         "maxIter": [20],
         "tol": [1e-6],
     }
+
+
+def test_native_spark_domain_validation_accepts_explicit_row_identity_without_importing_sdk():
+    from gmldf.automl.default_spaces import resolve_search
+    from gmldf.core.config import MLSpec
+
+    values = {
+        "task": "regression",
+        "target": "y",
+        "features": ["x"],
+        "preprocessing": {"numeric": ["x"]},
+        "algorithms": [{"name": "pyspark.linear_regression"}],
+        "evaluation": {"metric": "mae"},
+        "tuning": {"max_trials": 1, "timeout_seconds": 20.0},
+        "split": {
+            "method": "random_holdout",
+            "row_id_column": "id",
+            "validation_fraction": 0.2,
+            "test_fraction": 0.2,
+            "seed": 42,
+        },
+    }
+    spec = MLSpec.model_validate(values)
+    (domain,) = resolve_search(spec, engine="spark")
+    assert domain.algorithm == "pyspark.linear_regression"
+    assert domain.defaults_version == "pyspark.linear_regression.v1"
+    values["split"]["row_id_column"] = "x"
+    from gmldf.core.config import ConfigError
+
+    with pytest.raises(ConfigError):
+        resolve_search(MLSpec.model_validate(values), engine="spark")

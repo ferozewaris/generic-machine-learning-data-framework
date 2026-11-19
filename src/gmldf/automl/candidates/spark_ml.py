@@ -99,6 +99,7 @@ class SparkModel:
 
     def predict(self, dataset):
         from pyspark.ml.functions import vector_to_array
+        from pyspark.sql import functions as F
 
         try:
             frame, _, rows = _inputs(dataset, self.features, self.input_signature)
@@ -125,6 +126,21 @@ class SparkModel:
                     name = f"probability_{index}"
                     expressions.append(probabilities[index].alias(name))
                     columns.append(ColumnSpec(name=name, dtype="float64", nullable=False))
+            selected = native.select(*expressions)
+            invalid = column("prediction").isNull()
+            if self.task == "classification":
+                total = F.lit(0.0)
+                for index in range(len(self.classes)):
+                    value = column(f"probability_{index}")
+                    invalid = (
+                        invalid | value.isNull() | nonfinite(value) | (value < 0) | (value > 1)
+                    )
+                    total = total + value
+                invalid = invalid | (F.abs(total - 1.0) > 1e-6)
+            else:
+                invalid = invalid | nonfinite(column("prediction"))
+            if selected.filter(invalid).limit(1).count():
+                raise ValueError("finite_matching_predictions_required")
             return DatasetRef(
                 id="predictions",
                 engine="spark",
@@ -133,7 +149,7 @@ class SparkModel:
                 row_count=rows,
                 source_uri=dataset.source_uri,
                 source_version=dataset.source_version,
-            ).with_handle(native.select(*expressions))
+            ).with_handle(selected)
         except FrameworkError:
             raise
         except Exception as cause:
@@ -293,3 +309,67 @@ def fit_spark(training, *, task, algorithm, target, features, parameters, contex
         return SparkModel(task, algorithm, parameters, features, signature, classes, rows, pipeline)
     except Exception as cause:
         raise FrameworkError("EXECUTION_FAILED", path="ml.fit") from cause
+
+
+def score_spark(model, dataset, *, target, metric):
+    import math
+
+    from pyspark.ml.evaluation import MulticlassClassificationEvaluator, RegressionEvaluator
+    from pyspark.sql import functions as F
+
+    metrics = (
+        {"accuracy": "accuracy", "log_loss": "logLoss"}
+        if model.task == "classification"
+        else {name: name for name in ("mae", "mse", "rmse", "r2")}
+    )
+    if metric not in metrics:
+        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.evaluation.metric")
+    try:
+        _, _, rows = _inputs(dataset, model.features, model.input_signature)
+        frame, types = frame_input(dataset)
+        value = column(target)
+        if model.task == "classification":
+            expected = "string" if type(model.classes[0]) is str else "int64"
+            if types[target].dtype != expected:
+                raise ValueError("matching_class_label_type_required")
+            values = []
+            for index, label in enumerate(model.classes):
+                values.extend([F.lit(label), F.lit(float(index))])
+            label = F.create_map(*values)[value]
+        else:
+            if types[target].dtype not in {"int64", "float64"}:
+                raise ValueError("numeric_target_required")
+            label = value.cast("double")
+            invalid = value.isNull() | nonfinite(label)
+            if types[target].dtype == "int64":
+                converted = label.try_cast("long")
+                invalid = invalid | converted.isNull() | (converted != value)
+            if frame.filter(invalid).limit(1).count():
+                raise ValueError("finite_exact_real_target_required")
+            if metric == "r2" and (rows < 2 or frame.select(value).distinct().limit(2).count() < 2):
+                raise ValueError("r2_requires_nonconstant_multiple_rows")
+        prepared = frame.select(
+            *[column(name).alias(f"gmldf_x_{i}") for i, name in enumerate(model.features.features)],
+            label.alias("gmldf_label"),
+        )
+        if prepared.filter(column("gmldf_label").isNull()).limit(1).count():
+            raise ValueError("known_nonnull_labels_required")
+        predicted = model._pipeline.transform(prepared)
+        options = {
+            "labelCol": "gmldf_label",
+            "predictionCol": "gmldf_prediction",
+            "metricName": metrics[metric],
+        }
+        evaluator = (
+            MulticlassClassificationEvaluator(probabilityCol="gmldf_probability", **options)
+            if model.task == "classification"
+            else RegressionEvaluator(**options)
+        )
+        score = float(evaluator.evaluate(predicted))
+        if not math.isfinite(score):
+            raise ValueError("finite_metric_required")
+        return score
+    except FrameworkError:
+        raise
+    except Exception as cause:
+        raise FrameworkError("DATA_INVALID", path="ml.evaluation.metric") from cause
