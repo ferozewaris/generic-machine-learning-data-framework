@@ -1,0 +1,403 @@
+"""Shared bounded supervised trial, assessment and publication orchestration."""
+
+import hashlib
+import pickle
+from itertools import product
+from math import prod
+from time import monotonic
+
+from gmldf.automl.base import TrainingFailure, publication_failure
+from gmldf.automl.candidates.profiles import runtime_dependencies
+from gmldf.automl.candidates.sklearn_classification import fit_classifier
+from gmldf.automl.classification import (
+    classification_score,
+)
+from gmldf.automl.default_spaces import resolve_search
+from gmldf.automl.selection import select_winner
+from gmldf.automl.workers import (
+    TrainingBudget,
+    TrainingStopped,
+    require_worker_support,
+    run_in_worker,
+)
+from gmldf.core.artifacts import SaveFailure
+from gmldf.core.capabilities import CapabilityRegistry, CapabilityRequest
+from gmldf.core.config import METRIC_DIRECTIONS, ConfigError, MLSpec
+from gmldf.core.errors import FrameworkError
+from gmldf.core.events import RunEvents
+from gmldf.core.secrets import public_error
+from gmldf.core.types import (
+    ArtifactRef,
+    Assessment,
+    CandidateRecord,
+    ColumnSpec,
+    DatasetRef,
+    FitData,
+    PipelinePayload,
+    TrainingResult,
+)
+from gmldf.processing.preprocessing import SKLEARN_DEPENDENCIES
+
+
+class SupervisedTrainer:
+    def _prepare(self, spec, context):
+        try:
+            spec = MLSpec.model_validate(spec.model_dump())
+        except (ValueError, AttributeError) as cause:
+            raise ConfigError("ml", "valid_ml_spec_required") from cause
+        budget = TrainingBudget(context, spec.tuning.timeout_seconds)
+        budget.check()
+        self.validate_spec(spec)
+        features = self.feature_spec(spec)
+        domains = resolve_search(spec)
+        registry = CapabilityRegistry(self.capabilities)
+        for algorithm in spec.algorithms:
+            registry.require(
+                CapabilityRequest(
+                    operation="fit",
+                    engine="pandas",
+                    profile="local",
+                    task=self.task,
+                    algorithm=algorithm.name,
+                ),
+                allowed=context.allowed_capabilities,
+                path="ml.algorithms",
+            )
+        registry.require(
+            CapabilityRequest(operation="preprocess", engine="pandas", profile="local"),
+            allowed=context.allowed_capabilities,
+            path="ml.preprocessing",
+        )
+        require_worker_support(budget)
+        return spec, features, domains, budget
+
+    def validate(self, spec, context):
+        try:
+            self._prepare(spec, context)
+        except TrainingStopped as cause:
+            raise TrainingFailure(
+                public_error(cause), cancelled=cause.reason == "cancelled"
+            ) from cause
+
+    def train(self, dataset, spec, context) -> TrainingResult:
+        records, completed = [], None
+        try:
+            spec, features, domains, budget = self._prepare(spec, context)
+            if context.artifact_saver is None:
+                raise FrameworkError("CAPABILITY_UNSUPPORTED", path="model.artifact_saver")
+            split = self.split(dataset, spec)
+            budget.check()
+            worker_context = context.model_copy(
+                update={
+                    "engine_session": None,
+                    "credential_resolver": None,
+                    "cancelled": None,
+                    "event_recorder": None,
+                    "artifact_saver": None,
+                }
+            )
+            events = RunEvents(context, engine="pandas", profile="local")
+            total = min(
+                spec.tuning.max_trials,
+                sum(prod(len(values) for values in d.domain.values()) for d in domains),
+            )
+            for domain in domains:
+                for values in product(*domain.domain.values()):
+                    if len(records) >= spec.tuning.max_trials:
+                        break
+                    budget.check()
+                    parameters = dict(zip(domain.domain, values, strict=True))
+                    trial_id = f"trial_{len(records)}"
+                    started = monotonic()
+                    details = {
+                        "kind": "trial",
+                        "trial_id": trial_id,
+                        "algorithm": domain.algorithm,
+                        "metric": spec.evaluation.metric,
+                        "progress_total": total,
+                    }
+                    events.emit("training", "started", progress_completed=len(records), **details)
+                    try:
+                        score = run_in_worker(
+                            _trial_score,
+                            split.train,
+                            split.validation,
+                            split.target,
+                            features,
+                            domain.algorithm,
+                            parameters,
+                            spec.evaluation.metric,
+                            split.classes,
+                            split.positive_label,
+                            worker_context,
+                            budget=budget,
+                        )
+                    except FrameworkError as cause:
+                        record = CandidateRecord(
+                            trial_id=trial_id,
+                            algorithm=domain.algorithm,
+                            defaults_version=domain.defaults_version,
+                            parameters=parameters,
+                            status="failed",
+                            error=cause.error,
+                            seed=spec.tuning.seed,
+                            fit_count=1 if cause.error.path == "ml.fit" else None,
+                            split_id=split.split_id,
+                            duration_seconds=monotonic() - started,
+                        )
+                        records.append(record)
+                        events.emit(
+                            "training",
+                            "failed",
+                            error=record.error,
+                            progress_completed=len(records),
+                            duration_seconds=record.duration_seconds,
+                            **details,
+                        )
+                        if cause.error.code != "EXECUTION_FAILED" or cause.error.path != "ml.fit":
+                            raise
+                    else:
+                        record = CandidateRecord(
+                            trial_id=trial_id,
+                            algorithm=domain.algorithm,
+                            defaults_version=domain.defaults_version,
+                            parameters=parameters,
+                            status="succeeded",
+                            validation_score=score,
+                            seed=spec.tuning.seed,
+                            fit_count=1,
+                            split_id=split.split_id,
+                            duration_seconds=monotonic() - started,
+                        )
+                        records.append(record)
+                        events.emit(
+                            "training",
+                            "succeeded",
+                            score=score,
+                            progress_completed=len(records),
+                            duration_seconds=record.duration_seconds,
+                            **details,
+                        )
+                if len(records) >= spec.tuning.max_trials:
+                    break
+            budget.check()
+            selected = select_winner(
+                records, greater_is_better=METRIC_DIRECTIONS[spec.evaluation.metric]
+            )
+            if selected is None:
+                raise FrameworkError("EXECUTION_FAILED", path="ml.algorithms")
+            import pandas as pd
+
+            training = dataset.model_copy(
+                update={"row_count": len(split.train.handle) + len(split.validation.handle)}
+            ).with_handle(
+                pd.concat([split.train.handle, split.validation.handle], ignore_index=True)
+            )
+            started = monotonic()
+            pipeline, predictions, signature, test_score = run_in_worker(
+                _assess,
+                training,
+                split.test,
+                split.target,
+                features,
+                selected,
+                spec.evaluation.metric,
+                split.classes,
+                split.positive_label,
+                worker_context,
+                budget=budget,
+            )
+            reference = _reference(pipeline, context.identity.run_id, "evaluated")
+            prepared = TrainingResult(
+                evaluated_model=reference,
+                model=reference,
+                assessment=Assessment(
+                    model=reference,
+                    metric=spec.evaluation.metric,
+                    greater_is_better=METRIC_DIRECTIONS[spec.evaluation.metric],
+                    validation_score=selected.validation_score,
+                    test_score=test_score,
+                ),
+                candidates=records,
+                resolved_search=domains,
+                feature_signature=list(signature),
+                evaluated_fit=_fit_data(training),
+                predictions=predictions,
+                pipeline=pipeline,
+                assessment_fit_count=1,
+                assessment_duration_seconds=monotonic() - started,
+            )
+            completed = _publish(prepared, context)
+            budget.check()
+            if spec.refit_on_all_data:
+                started = monotonic()
+                payload, signature = run_in_worker(
+                    _refit, dataset, split.target, features, selected, worker_context, budget=budget
+                )
+                if tuple(completed.feature_signature) != signature:
+                    raise FrameworkError("DATA_INVALID", path="ml.refit.signature")
+                reference = _reference(payload, context.identity.run_id, "refit")
+                prepared = TrainingResult.model_validate(
+                    {
+                        **completed.model_dump(),
+                        "predictions": completed.predictions,
+                        "pipeline": payload,
+                        "refit_model": reference,
+                        "model": reference,
+                        "refit_fit": _fit_data(dataset),
+                        "refit_fit_count": 1,
+                        "refit_duration_seconds": monotonic() - started,
+                    }
+                )
+                completed = _publish(prepared, context, previous=completed)
+                budget.check()
+            return completed
+        except TrainingFailure:
+            raise
+        except Exception as cause:
+            raise TrainingFailure(
+                public_error(cause),
+                trials=records,
+                completed=completed,
+                cancelled=isinstance(cause, TrainingStopped) and cause.reason == "cancelled",
+            ) from cause
+
+
+def _publish(result, context, previous=None):
+    try:
+        return result.with_model_reference(context.artifact_saver(result, context))
+    except SaveFailure as cause:
+        raise publication_failure(result, cause, previous=previous) from cause
+    except FrameworkError:
+        raise
+    except Exception as cause:
+        raise FrameworkError("OUTPUT_INCOMPLETE", path="model.bundle") from cause
+
+
+def _fit_data(dataset):
+    return FitData(
+        dataset_ids=[dataset.id],
+        row_count=len(dataset.handle),
+        source_versions={dataset.id: dataset.source_version}
+        if dataset.source_version is not None
+        else {},
+    )
+
+
+def _reference(payload, run_id, role):
+    return ArtifactRef(
+        uri=f"memory://{run_id}/{role}/{payload.checksum[7:]}",
+        version=payload.checksum,
+        kind="model",
+        checksum=payload.checksum,
+        producing_run_id=run_id,
+    )
+
+
+def serialize_classifier(model, selected):
+    if model.algorithm != selected.algorithm or model.parameters != selected.parameters:
+        raise FrameworkError("DATA_INVALID", path="ml.model")
+    content = pickle.dumps(model, protocol=5)
+    return PipelinePayload(
+        task="classification",
+        format="gmldf.sklearn.classifier.pickle.v1",
+        class_labels=list(model.classes),
+        selected_trial_id=selected.trial_id,
+        dependencies={**SKLEARN_DEPENDENCIES, **runtime_dependencies()},
+        preprocessing=[model.preprocessing._configuration],
+        checksum="sha256:" + hashlib.sha256(content).hexdigest(),
+    ).with_content(content)
+
+
+def _trial_score(
+    train,
+    validation,
+    target,
+    features,
+    algorithm,
+    parameters,
+    metric,
+    classes,
+    positive_label,
+    context,
+):
+    model = fit_classifier(
+        train,
+        target=target,
+        features=features,
+        algorithm=algorithm,
+        parameters=parameters,
+        context=context,
+    )
+    predicted = (
+        model.predict_proba(validation)
+        if metric in {"roc_auc", "log_loss"}
+        else model.predict(validation)
+    )
+    return classification_score(
+        validation.handle[target],
+        predicted,
+        metric=metric,
+        classes=classes,
+        positive_label=positive_label,
+    )
+
+
+def _assess(training, test, target, features, selected, metric, classes, positive_label, context):
+    import pandas as pd
+
+    model = fit_classifier(
+        training,
+        target=target,
+        features=features,
+        algorithm=selected.algorithm,
+        parameters=selected.parameters,
+        context=context,
+    )
+    labels, probabilities = model.predict(test), model.predict_proba(test)
+    score = classification_score(
+        test.handle[target],
+        probabilities if metric in {"roc_auc", "log_loss"} else labels,
+        metric=metric,
+        classes=classes,
+        positive_label=positive_label,
+    )
+    dtype = "string" if type(model.classes[0]) is str else "int64"
+    frame = pd.DataFrame(
+        {
+            "prediction": pd.Series(labels, dtype="string" if dtype == "string" else "Int64"),
+            **{f"probability_{i}": probabilities[:, i] for i in range(len(model.classes))},
+        }
+    )
+    predictions = DatasetRef(
+        id="test_predictions",
+        engine="pandas",
+        materialization="memory",
+        columns=[
+            ColumnSpec(name="prediction", dtype=dtype, nullable=False),
+            *[
+                ColumnSpec(name=f"probability_{i}", dtype="float64", nullable=False)
+                for i in range(len(model.classes))
+            ],
+        ],
+        row_count=len(frame),
+        source_version=test.source_version,
+    ).with_handle(frame)
+    return (
+        serialize_classifier(model, selected),
+        predictions,
+        model.preprocessing.input_signature,
+        score,
+    )
+
+
+def _refit(dataset, target, features, selected, context):
+    model = fit_classifier(
+        dataset,
+        target=target,
+        features=features,
+        algorithm=selected.algorithm,
+        parameters=selected.parameters,
+        context=context,
+    )
+    return serialize_classifier(model, selected), model.preprocessing.input_signature
