@@ -31,3 +31,22 @@ unsupported choices fail; installed dependencies never select an engine for user
 
 Only passing real-provider fixtures establish parity. The relational cases specify
 future provider acceptance and do not advertise currently unimplemented operations.
+
+## Explicit training transfer
+
+`ml.input_transfer` defaults to disabled. The first supported route is local
+`polars` → `pandas`; it needs the `transfer` extra, explicitly enabled source and
+target engines, and positive `max_rows` / `max_bytes`. All other routes reject
+before accessing a handle. In particular, Spark/distributed input is never
+collected by this route, including input with unknown size.
+
+Limits use actual native frame height and Arrow logical buffer bytes (`nbytes`,
+including validity/offset buffers), with a conservative native-size check before
+Arrow export. Both limits must pass before constructing pandas data. `max_bytes`
+is a transfer payload bound; it is not an operating-system process-memory limit
+or a promise about peak memory during conversion. The source is already local.
+Integer/null/timestamp types, column order and provenance survive the explicit
+conversion. A successful `materialization` event records the target engine and
+source-version digest without data rows. Unsupported decimals/types reject.
+Native processing and outputs continue to use the configured engine; only the
+configured ML input crosses this boundary.

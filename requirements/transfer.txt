@@ -1,0 +1,14 @@
+# Tested explicit Polars-to-pandas transfer profile.
+annotated-types==0.8.0
+pydantic==2.14.3
+pydantic-core==2.50.4
+PyYAML==6.0.3
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+polars==2.1.0
+polars-runtime-32==2.1.0
+pandas==3.1.1
+numpy==2.4.6
+python-dateutil==4.0.0
+tzdata==2026.6
+pyarrow==26.0.1
