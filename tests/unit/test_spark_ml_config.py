@@ -114,3 +114,74 @@ def test_native_spark_domain_validation_accepts_explicit_row_identity_without_im
 
     with pytest.raises(ConfigError):
         resolve_search(MLSpec.model_validate(values), engine="spark")
+
+
+@pytest.fixture
+def spark_context():
+    from gmldf.core.types import RunContext, RunIdentity
+
+    return RunContext(
+        identity=RunIdentity(
+            run_id="run",
+            attempt_id="attempt",
+            config_digest="sha256:" + "a" * 64,
+            code_version="test",
+            environment={"python": "3.11"},
+        ),
+        artifact_root="file:///tmp/spark-preflight",
+        allowed_capabilities=[],
+    )
+
+
+def test_native_spark_preflight_wraps_invalid_spec_before_runtime_access(spark_context):
+    from gmldf.automl.spark_training import SparkTrainer
+    from gmldf.core.config import ConfigError
+
+    with pytest.raises(ConfigError):
+        SparkTrainer().validate(None, spark_context)
+
+
+def test_native_spark_preflight_preserves_cancellation_status_before_runtime_access(spark_context):
+    from gmldf.automl.base import TrainingFailure
+    from gmldf.automl.spark_training import SparkTrainer
+    from gmldf.core.config import MLSpec
+
+    spec = MLSpec.model_validate(
+        {
+            "task": "regression",
+            "features": ["x"],
+            "target": "y",
+            "preprocessing": {"numeric": ["x"]},
+            "algorithms": [{"name": "pyspark.linear_regression"}],
+            "evaluation": {"metric": "mae"},
+            "tuning": {"max_trials": 1, "timeout_seconds": 20.0},
+            "split": {
+                "method": "random_holdout",
+                "row_id_column": "id",
+                "validation_fraction": 0.2,
+                "test_fraction": 0.2,
+                "seed": 42,
+            },
+        }
+    )
+    with pytest.raises(TrainingFailure) as caught:
+        SparkTrainer().validate(spec, spark_context.model_copy(update={"cancelled": lambda: True}))
+    assert caught.value.cancelled and not caught.value.trials
+
+
+def test_native_spark_trainer_and_lifecycle_import_without_backend_sdks():
+    code = """
+import importlib.abc,sys
+class Block(importlib.abc.MetaPathFinder):
+    def find_spec(self,fullname,path=None,target=None):
+        if fullname.split('.')[0] in {'pyspark','numpy','pandas','sklearn','scipy','pyarrow','xgboost','prophet','statsmodels'}:
+            raise ModuleNotFoundError(fullname)
+sys.meta_path.insert(0,Block())
+from gmldf.automl.spark_training import SparkTrainer
+from gmldf.model_lifecycle import spark
+assert len(SparkTrainer.capabilities)==3
+assert len(spark.capabilities)==4
+assert not any(name.split('.')[0] in {'pyspark','numpy','pandas','sklearn','scipy','pyarrow','xgboost','prophet','statsmodels'} for name in sys.modules)
+"""
+    response = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+    assert response.returncode == 0, response.stderr

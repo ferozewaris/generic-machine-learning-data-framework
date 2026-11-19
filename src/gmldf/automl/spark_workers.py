@@ -6,7 +6,7 @@ from uuid import uuid4
 from gmldf.core.errors import FrameworkError
 
 
-def run_in_spark(function, *args, session, budget, **kwargs):
+def require_spark_session(session):
     from pyspark.sql import SparkSession
 
     if not isinstance(session, SparkSession) or session.version != "4.3.0":
@@ -14,6 +14,11 @@ def run_in_spark(function, *args, session, budget, **kwargs):
     sc = session.sparkContext
     if sc.master != "local" and not sc.master.startswith("local["):
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="execution.spark_worker")
+    return sc
+
+
+def run_in_spark(function, *args, session, budget, **kwargs):
+    sc = require_spark_session(session)
     budget.check()
     group = "gmldf_" + uuid4().hex
     keys = ("spark.jobGroup.id", "spark.job.description", "spark.job.interruptOnCancel")

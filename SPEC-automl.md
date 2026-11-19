@@ -244,3 +244,13 @@ process group for cancellation. Artifacts use native JSON with microsecond time
 precision and trusted no-fit loading. See [Prophet](docs/prophet.md) for exact
 parameter/runtime constraints and tested profile evidence. Unsupported custom,
 exogenous, grouped, GPU and distributed variants do not silently fall back.
+
+## Native Spark ML provider (T055)
+
+The `SparkTrainer` and Spark lifecycle providers implement native classifier and
+regressor search, exact stable-id holdouts, configured metric direction,
+training-only preprocessing, evaluated/separate-refit artifacts and no-fit native
+prediction. Resource control scopes local job groups and preserves caller work.
+See [Spark ML](docs/spark-ml.md) for precise config, supported metrics, serialization
+bounds and execution limitations. This provider-contract capability does not
+claim remote Spark/Connect or public Spark CSV runtime binding.

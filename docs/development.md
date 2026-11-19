@@ -81,3 +81,10 @@ included in the tested macOS wheel (`requirements/prophet.txt`). No sklearn,
 Arrow or Spark package is needed for this profile. See [Prophet](prophet.md) for
 explicit domains, native JSON persistence and platform evidence. Set a writable
 `MPLCONFIGDIR` if your host disallows Matplotlib's usual user cache directory.
+
+Native Spark ML uses `.[dev,spark_ml]` with `requirements/spark_ml.txt`, adding
+NumPy without pandas/Arrow/sklearn/SciPy. Its provider-contract training and native
+model lifecycle acceptance checks are documented in [Spark ML](spark-ml.md).
+Integration tests share one explicitly owned local Spark fixture and scope worker
+Python to the current interpreter. Remote masters/Connect are not claimed by the
+local cancellation profile.

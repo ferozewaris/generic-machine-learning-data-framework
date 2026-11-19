@@ -1,73 +1,84 @@
-# Native Spark ML candidates
+# Native Spark ML profile
 
-T055 is in progress. The leaf adapters fit native PySpark4.3.0 pipelines for
-`pyspark.logistic_regression` (explicit multinomial classification) and
-`pyspark.linear_regression` (normal solver/squared-error regression). The
-`spark_ml` extra adds only NumPy2.4.6 to the tested Spark/Py4J profile; pandas,
-Arrow and sklearn are not required. Native ML needs the caller's classic Spark
-session and compatible Java runtime; Connect/remote-platform evidence is pending.
+The `spark_ml` extra pins PySpark4.3.0/Py4J0.10.9.9/NumPy2.4.6. It does not
+require pandas, Arrow, sklearn or SciPy. Current native evidence uses
+CPython3.11.18/macOS arm64 with Temurin21.0.13.1+2. Other platform/runtime
+combinations need separate evidence.
 
-Explicit numeric/categorical roles reuse the feature configuration contract.
-Mean/median numeric imputation, numeric standard scaling, categorical indexing
-and one-hot encoding fit only the supplied training frame. Unknown categories
-can error or encode as zeros. Numeric scaling uses native Spark sample standard
-deviation; pipelines are not claimed to match sklearn's fitted coefficients.
-Categorical imputation and variance selection reject until supported. Targets
-are finite numeric values for regression, or nonnull string/integer classes for
-classification. Exact integer-to-double conversion is checked when needed.
+`SparkTrainer` and `gmldf.model_lifecycle.spark` implement the existing provider
+contracts using a caller-supplied classic Spark session. This native ML provider
+is available directly; public Spark CSV/runtime binding remains separate work.
+The library does not create, stop or reconfigure the host session.
 
-Predictions remain native distributed Spark frames. The adapters do not collect
-business data or convert it to pandas. Native model parameters/class metadata
-are available on the driver, as required by Spark's fitted model API. The caller
-session stays usable, and native PipelineModel persistence/reload preserves
-predictions without fitting.
+Supported algorithms are explicitly listed `pyspark.logistic_regression`
+(multinomial classification) and `pyspark.linear_regression` (normal solver,
+squared-error loss). The v1 domain is regParam0.01/0.1/1.0, elasticNetParam0,
+maxIter100 and tol1e-6. Fixed `parameters` and finite `search_space` lists override
+these values. Only configured algorithms/trials run. Classification supports
+accuracy/log_loss; regression supports mae/mse/rmse/r2. R² requires multiple,
+nonconstant assessment targets. Core metric directions determine selection.
 
-The current leaf fit rejects deadline/cancellation callbacks before accessing a
-frame. It does not claim enforceable Spark budgets. Versioned configurable domains are registered (regParam0.01/0.1/1.0, elasticNetParam0, maxIter100, tol1e-6). Executing configured search, split
-protocols, supported cancellation/resource semantics, and core immutable artifact
-integration remain the next T055 slices; this is not a completed public workflow.
+Use `stratified_holdout` for classification or `random_holdout` for regression,
+with explicit validation/test fractions, seed, and `split.row_id_column`. The
+identity must be a unique nonnull string/int64 column excluded from target and
+learned features. Stable seeded ranks select exact per-class cohort sizes (or
+whole-population sizes for regression). Empty strata/cohorts reject. Membership
+is invariant to repartitioning, and feature rows remain distributed. Regression
+uses a global identity rank window, which may need a partitioned implementation
+for very large identity sets; it never collects feature rows to Python.
 
-Verified initial host: CPython3.11.18/macOS arm64, PySpark4.3.0,
-Py4J0.10.9.9, NumPy2.4.6, Temurin21.0.13.1+2. Run explicit native checks:
+Numeric/categorical feature roles use the existing preprocessing config. Native
+mean/median imputation, numeric scaling, categorical indexing and one-hot
+encoding fit only each training population. Unknown categories error or encode
+as zeros. Spark scaling uses sample standard deviation; fitted coefficients are
+not claimed to match sklearn. Categorical imputation and variance selection
+remain unsupported. Classification preserves string/int64 labels in Spark's
+alphabetical order after string conversion, reflected in `class_labels` and
+numbered probability columns.
+
+One training budget covers splits, trials, assessment, serialization and optional
+full-data refit. A unique local job group scopes each native phase. The monitor
+checks deadline/cancellation, cancels that group only, and restores caller job
+properties. Cancellation callbacks must be nonblocking and thread safe. Native
+checks prove a concurrent caller job remains usable. Classic Spark4.3.0 local
+masters are supported; local-cluster/remote/Connect cancellation modes reject
+before work. Fits and predictions stay native; only learned parameters, labels
+and scalar metadata reach the driver. Predictions/probabilities and scores must
+be finite, including when finite inputs overflow model arithmetic.
+
+Validation selects parameters; the selected pipeline is refitted on
+train+validation and assessed once on untouched test rows. The default returned
+artifact represents that evaluated pipeline. Optional full-data refit produces a
+separate artifact without changing its original report. Known completed trials
+and artifacts survive failures/cancellation through the shared core contracts.
+
+The `gmldf.pyspark.pipeline.zip.v1` payload stores native PipelineModel files and
+typed fitted metadata. Bounded uncompressed archives reject unsafe paths,
+symlinks, duplicate/ambiguous metadata, unsupported versions and unapproved stage
+classes before Java loading. Loading validates selected parameters, fitted row
+count, feature/preprocessing/class identity, native stage layout and finite model
+parameters. Immutable local bundles require the explicit
+`local_spark_model_bundle_save` capability. Trusted load additionally requires
+approved roots and native deserialize/predict capabilities. No pickle or fit runs
+at inference. Direct native loading/inference with cancellation/deadline context
+is not yet supported and rejects explicitly.
+
+Run the real JVM acceptance checks explicitly:
 
 ```sh
 JAVA_HOME=/absolute/path/to/jdk/Contents/Home SPARK_LOCAL_IP=127.0.0.1 \
-  .venv/bin/python -m pytest tests/integration/automl/test_spark_ml.py -m integration -q
+  .venv/bin/python -m pytest tests/integration/automl/test_spark_ml.py \
+  tests/integration/automl/test_spark_budget.py \
+  tests/integration/automl/test_spark_splits.py \
+  tests/integration/automl/test_spark_training.py -m integration -q
 ```
 
-Source APIs: [Spark native pipelines](https://spark.apache.org/docs/4.3.0/ml-pipeline.html)
-and [classification/regression](https://spark.apache.org/docs/4.3.0/ml-classification-regression.html).
+Independent constraints: `requirements/spark_ml.txt`. Unit archive/preflight
+checks are in `tests/unit/test_spark_archive.py` and
+`tests/unit/test_spark_ml_config.py`. Final task counts/evidence are maintained in
+the backlog.
 
-Evidence for this adapter slice:3 real local JVM checks plus9 parameter/lazy-import
-checks and package isolation (13 checks in a clean standard-pip Spark-ML-only
-environment). The later default-domain checks also pass in that profile. All396
-current unit tests pass. T055 remains incomplete until its remaining workflow,
-artifact, split/evaluation and supported resource semantics meet acceptance.
-
-The native worker helper now scopes owned work to a unique local job group,
-monitors the shared deadline/cancellation predicate, cancels that group only,
-and restores all caller job properties. Callbacks must be nonblocking and safe
-to call from its monitor thread. Real checks prove a concurrent caller job keeps
-running. Classic Spark4.3.0 local masters are supported for this helper;
-local-cluster/remote/Connect modes remain unverified and reject before work.
-The leaf fit still rejects callbacks unless composed inside a supported runner;
-full training-runner integration remains pending.
-
-Native holdouts now require `split.row_id_column`, a unique nonnull string/int64
-identity excluded from learned features and target. They rank stable identities
-using the declared seed, select exact per-class holdout sizes for classification
-(or whole-population sizes for regression), and reject empty strata/cohorts.
-Membership is invariant to repartitioning; feature rows remain native Spark
-frames. Ranking sorts identity/label columns, then joins identities back to the
-original frame. Regression uses one global rank window and may need an optimized
-partitioned implementation for very large identity sets; it never collects
-feature rows onto the Python driver.
-
-Native evaluation supports accuracy/log loss for the classifier and
-MAE/MSE/RMSE/R² for regression, with the core metric direction contract. Labels
-map through the fitted class order; unknown labels, invalid targets,
-nonconstant-population requirements for R², and non-finite scores reject.
-Inference checks native predictions/probabilities before returning a distributed
-result, including overflow from otherwise finite numeric inputs. Other native
-metric/profile pairs remain unsupported. Spark-aware domain resolution validates
-its explicit identity-bearing holdout config without importing SDK packages.
+Source APIs: [native pipelines](https://spark.apache.org/docs/latest/ml-pipeline.html),
+[classification/regression](https://spark.apache.org/docs/latest/ml-classification-regression.html),
+[job groups](https://spark.apache.org/docs/latest/api/python/reference/api/pyspark.SparkContext.setJobGroup.html)
+and [scoped cancellation](https://spark.apache.org/docs/latest/api/python/reference/api/pyspark.SparkContext.cancelJobGroup.html).

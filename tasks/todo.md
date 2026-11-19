@@ -2187,7 +2187,7 @@ python3 -m pytest tests/contract/automl/test_prophet.py -q
 
 <a id="t055"></a>
 
-### [ ] T055: Add PySpark ML candidates
+### [x] T055: Add PySpark ML candidates
 
 **Description:** Expand the candidate list only when needed; no adapter stubs for untested models.
 
@@ -2195,9 +2195,9 @@ python3 -m pytest tests/contract/automl/test_prophet.py -q
 
 **Acceptance criteria:**
 
-- [ ] One approved classifier and regressor fit through native Spark pipelines without driver dataframe collection. Its default search domains are registered and overridable.
-- [ ] Real Spark tests verify split/preprocessing isolation, metric direction, artifact reload, and resource/cancellation semantics.
-- [ ] Record only tested Spark/runtime/candidate combinations; unsupported cancellation modes are rejected.
+- [x] One approved classifier and regressor fit through native Spark pipelines without driver dataframe collection. Its default search domains are registered and overridable.
+- [x] Real Spark tests verify split/preprocessing isolation, metric direction, artifact reload, and resource/cancellation semantics.
+- [x] Record only tested Spark/runtime/candidate combinations; unsupported cancellation modes are rejected.
 
 **Verification:**
 
@@ -2205,7 +2205,7 @@ python3 -m pytest tests/contract/automl/test_prophet.py -q
 python3 -m pytest tests/integration/automl/test_spark_ml.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T044, T050, T047, T086
 
@@ -2217,6 +2217,8 @@ python3 -m pytest tests/integration/automl/test_spark_ml.py -m integration -q
 - `src/gmldf/automl/default_spaces.py`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence (2026-11-19):** Native PySpark4.3.0 multinomial logistic/normal linear pipelines, explicit v1 domains, training-only imputation/scaling/indexing/encoding and distributed prediction/metrics are implemented. Exact stable-id holdouts remain disjoint across repartitioning; changed test targets cannot alter validation ranking. The shared budget scopes native phases to owned local job groups; real checks prove deadlines/cancellation, caller property restoration and concurrent caller-job preservation. Immutable native pipeline bundles validate bounded paths/classes/versions, fitted signatures/parameters/populations and reload without fitting. Default evaluated/separate full-data-refit report semantics match core contracts. Combined explicit integration checks:76 passed (61 Spark checks plus15 existing owned-worker checks). Independent standard-pip Spark-ML-only profile:46 passed with clean `pip check`, no pandas/Arrow/sklearn/SciPy. Full native suite:1415 passed,1 external portability check deselected,26 visible upstream warnings. Ruff/format/build pass; no type checker configured. Tested runtime:CPython3.11.18/macOS arm64, PySpark4.3.0/Py4J0.10.9.9/NumPy2.4.6, Temurin21.0.13.1+2. Remote/local-cluster/Connect budget modes and direct deadline/cancellable loading reject until verified; public Spark CSV/runtime binding remains separate work.
 
 <a id="t056"></a>
 
