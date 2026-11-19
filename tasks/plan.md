@@ -8,7 +8,7 @@ Task status source: [todo.md](todo.md).
 ## Current coding checkpoint
 
 - Completed:55 of86 required tasks;31 required tasks remain, plus optionalT080.
-- Next:T056 group-aware and temporal CV, then optional MLflow and remaining agreed integrations. T055 native Spark provider-contract training/lifecycle complete; public Spark CSV/host binding remains later work.
+- Active:T056 group-aware/temporal CV partitioning passes8 focused checks (group isolation, timestamp blocks, explicit gaps, invalid populations). Shared tuning/fold evidence and lifecycle integration next; task remains incomplete. Then optional MLflow and remaining integrations.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
 - Latest integrated evidence:1415 native tests (through T055);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.
