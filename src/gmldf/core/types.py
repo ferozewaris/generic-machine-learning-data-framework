@@ -299,6 +299,7 @@ class RunEvent(Manifest):
 class RunContext(Manifest):
     identity: RunIdentity
     entry_point: Name = "python"
+    engine_session: object | None = Field(default=None, exclude=True, repr=False)
     artifact_root: SafeURI
     trusted_artifact_roots: list[SafeURI] = Field(default_factory=list)
     deadline: UTCTime | None = None

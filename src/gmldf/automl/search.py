@@ -112,6 +112,7 @@ def search_forecasts(
         budget.check()
         worker_context = context.model_copy(
             update={
+                "engine_session": None,
                 "credential_resolver": None,
                 "cancelled": None,
                 "event_recorder": None,

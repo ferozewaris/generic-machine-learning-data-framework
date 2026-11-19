@@ -3,7 +3,8 @@
 import hashlib
 import json
 import platform
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -11,17 +12,18 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
-from gmldf.core.config import ConfigError, load_config, validate_config
+from gmldf.core.config import ConfigError, WorkflowSpec, load_config, validate_config
 from gmldf.core.errors import FrameworkError
 from gmldf.core.secrets import redact
 from gmldf.core.types import RunContext, RunEvent, RunIdentity, RunResult
 from gmldf.data_io.local_publish import publish
+from gmldf.execution.context import HostContext, bind_context
 from gmldf.workflow.providers import ProviderSet
 from gmldf.workflow.runner import run
 
 
-def _providers(config) -> ProviderSet:
-    if config.engine != "pandas":
+def _providers(config, *, session=None) -> ProviderSet:
+    if config.engine != "pandas" or session is not None:
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="engine")
     from gmldf.data_io.csv import PandasCSVReader, PandasCSVWriter
     from gmldf.processing.pandas import PandasEngine
@@ -69,8 +71,40 @@ def run_local(
         not isinstance(root, Path) for root in trusted_artifact_roots
     ):
         raise ConfigError("trusted_artifact_roots", "path_sequence_required")
-    config_path = Path(config_path).absolute()
-    config = load_config(config_path).model_dump(exclude_unset=True)
+    return invoke(
+        config_path,
+        HostContext(
+            profile=profile,
+            run_id=run_id,
+            output_dir=Path(output_dir),
+            trusted_artifact_roots=tuple(trusted_artifact_roots),
+            allow_pickle=allow_pickle,
+            event_recorder=event_recorder,
+        ),
+        entry_point=entry_point,
+    )
+
+
+def invoke(config_input, host: HostContext, *, entry_point: str = "python") -> RunResult:
+    if not isinstance(host, HostContext):
+        raise ConfigError("context", "host_context_required")
+    profile, run_id, output_dir = host.profile, host.run_id, host.output_dir
+    trusted_artifact_roots, allow_pickle = host.trusted_artifact_roots, host.allow_pickle
+    event_recorder = host.event_recorder
+    if isinstance(config_input, (str, Path)):
+        config_path = Path(config_input).absolute()
+        config = load_config(config_path).model_dump(exclude_unset=True)
+        base_dir = config_path.parent
+    elif isinstance(config_input, (Mapping, WorkflowSpec)):
+        values = (
+            config_input.model_dump(exclude_unset=True)
+            if isinstance(config_input, WorkflowSpec)
+            else config_input
+        )
+        config = validate_config(values).model_dump(exclude_unset=True)
+        base_dir = host.base_dir.absolute()
+    else:
+        raise ConfigError("document", "mapping_or_path_required")
     if profile is not None:
         config["execution"]["profile"] = profile
     for collection in ("sources", "outputs"):
@@ -84,7 +118,7 @@ def run_local(
                         f"{collection}.{index}.location", "invalid_location"
                     ) from cause
                 if not uri.scheme:
-                    spec["location"] = str((config_path.parent / location).absolute())
+                    spec["location"] = str((base_dir / location).absolute())
                 elif (
                     uri.scheme == "file"
                     and uri.netloc in {"", "localhost"}
@@ -93,14 +127,14 @@ def run_local(
                 ):
                     path = Path(unquote(uri.path))
                     if not path.is_absolute():
-                        spec["location"] = (config_path.parent / path).absolute().as_uri()
+                        spec["location"] = (base_dir / path).absolute().as_uri()
     workflow = validate_config(config)
-    providers = _providers(workflow)
+    providers = replace(_providers(workflow, session=host.engine_session), policy=host.policy)
     selected = (*providers.readers.values(), *providers.writers.values(), providers.processing)
     selected += tuple(
         provider for provider in (providers.trainer, providers.lifecycle) if provider is not None
     )
-    root = (config_path.parent / output_dir).absolute()
+    root = (base_dir / output_dir).absolute()
     digest = (
         "sha256:"
         + hashlib.sha256(
@@ -129,13 +163,14 @@ def run_local(
         event_recorder=event_recorder,
         artifact_root=folder.as_uri(),
         trusted_artifact_roots=[
-            (config_path.parent / root).absolute().as_uri() for root in trusted_artifact_roots
+            (base_dir / root).absolute().as_uri() for root in trusted_artifact_roots
         ],
         allowed_capabilities=[
             capability.id for provider in selected for capability in provider.capabilities
         ]
         + (["local_pickle_load"] if allow_pickle else []),
     )
+    context = bind_context(context, host, engine=workflow.engine)
     capabilities = providers.validate(workflow, context)
     environment = dict(identity.environment)
     for capability in capabilities:
