@@ -1,0 +1,45 @@
+# User-owned example only. Replace the image with the digest of your tested build.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gmldf-example
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: gmldf
+          image: gmldf-local:example
+          args:
+            - run
+            - --config
+            - /work/workflow.yaml
+            - --run-id
+            - portable
+            - --output-dir
+            - runs
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: "1", memory: 512Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          volumeMounts:
+            - {name: inputs, mountPath: /work, readOnly: true}
+            - {name: outputs, mountPath: /work/runs}
+            - {name: temporary, mountPath: /tmp}
+      volumes:
+        - name: inputs
+          persistentVolumeClaim: {claimName: gmldf-inputs, readOnly: true}
+        - name: outputs
+          persistentVolumeClaim: {claimName: gmldf-outputs}
+        - name: temporary
+          emptyDir: {sizeLimit: 1Gi}
