@@ -4,7 +4,7 @@ import math
 from collections.abc import Sequence
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, JsonValue, model_validator
 
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
 from gmldf.core.config import ConfigError, Spec, StepSpec, Text
@@ -26,6 +26,42 @@ class CastParams(Spec):
     utc: bool = False
 
 
+class RenameParams(Spec):
+    columns: Annotated[dict[str, Text], Field(min_length=1)]
+
+
+class FilterParams(Spec):
+    column: Text
+    operator: Literal["eq", "ne", "lt", "le", "gt", "ge", "in", "is_null", "is_not_null"]
+    value: JsonValue = None
+
+    @model_validator(mode="after")
+    def predicate_value(self):
+        if self.operator in {"is_null", "is_not_null"}:
+            if "value" in self.model_fields_set:
+                raise ValueError("null_predicate_has_no_value")
+        elif self.operator == "in":
+            if (
+                not isinstance(self.value, list)
+                or not self.value
+                or any(value is None or isinstance(value, (dict, list)) for value in self.value)
+            ):
+                raise ValueError("scalar_list_required")
+        elif self.value is None or isinstance(self.value, (dict, list)):
+            raise ValueError("scalar_required")
+        return self
+
+
+class FillParams(Spec):
+    values: Annotated[dict[str, JsonValue], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def constants(self):
+        if any(value is None or isinstance(value, (dict, list)) for value in self.values.values()):
+            raise ValueError("nonnull_constants_required")
+        return self
+
+
 class SortParams(Spec):
     by: Annotated[list[Text], Field(min_length=1)]
     ascending: bool | list[bool] = True
@@ -45,6 +81,19 @@ def _cast(frame, params):
         if dtype == "string":
             result[name] = series.astype("string")
         elif dtype in {"int64", "float64"}:
+            if dtype == "int64" and pd.api.types.is_float_dtype(series.dtype):
+                if (
+                    not series.dropna()
+                    .map(
+                        lambda value: (
+                            math.isfinite(value)
+                            and float(value).is_integer()
+                            and -(2**63) <= float(value) <= 2**63 - 1
+                        )
+                    )
+                    .all()
+                ):
+                    raise ValueError("lossy_integer_cast")
             numeric = series.astype("Int64" if dtype == "int64" else "Float64")
             if (numeric.isna() & series.notna()).any() or not numeric.dropna().map(
                 math.isfinite
@@ -72,10 +121,52 @@ def _sort(frame, params):
     )
 
 
+def _rename(frame, params):
+    result = frame.rename(columns=params.columns, errors="raise")
+    if not result.columns.is_unique:
+        raise ValueError("duplicate_columns")
+    return result
+
+
+def _check_constant(dtype, value):
+    valid = (
+        dtype == "string"
+        and type(value) is str
+        or dtype == "int64"
+        and type(value) is int
+        and -(2**63) <= value <= 2**63 - 1
+        or dtype == "float64"
+        and type(value) in {int, float}
+        and math.isfinite(value)
+    )
+    if not valid:
+        raise ValueError("matching_scalar_type_required")
+
+
+def _filter(frame, params):
+    series = frame[params.column]
+    if params.operator == "is_null":
+        mask = series.isna()
+    elif params.operator == "is_not_null":
+        mask = series.notna()
+    elif params.operator == "in":
+        mask = series.notna() & series.isin(params.value)
+    else:
+        mask = series.notna() & getattr(series, params.operator)(params.value).fillna(False)
+    return frame.loc[mask].copy()
+
+
+def _fill(frame, params):
+    return frame.fillna(params.values)
+
+
 OPERATIONS = {
     "select": (SelectParams, _select),
     "cast": (CastParams, _cast),
     "sort": (SortParams, _sort),
+    "rename": (RenameParams, _rename),
+    "filter": (FilterParams, _filter),
+    "fill": (FillParams, _fill),
 }
 
 
@@ -149,9 +240,26 @@ class PandasEngine:
             raise FrameworkError("DATA_INVALID", path="dataset.columns")
         for step, params, operation in prepared:
             try:
+                if isinstance(params, FilterParams) and params.operator not in {
+                    "is_null",
+                    "is_not_null",
+                }:
+                    values = params.value if params.operator == "in" else [params.value]
+                    for value in values:
+                        _check_constant(types[params.column].dtype, value)
+                if isinstance(params, FillParams):
+                    for name, value in params.values.items():
+                        _check_constant(types[name].dtype, value)
                 frame = operation(frame, params)
             except Exception as cause:
                 raise FrameworkError("DATA_INVALID", path=f"steps.{step.id}.params") from cause
+            if step.operation == "rename":
+                types = {
+                    params.columns.get(name, name): column.model_copy(
+                        update={"name": params.columns.get(name, name)}
+                    )
+                    for name, column in types.items()
+                }
             if step.operation == "cast":
                 types.update(
                     {

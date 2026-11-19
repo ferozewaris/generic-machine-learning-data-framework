@@ -1397,7 +1397,7 @@ python3 -m pytest tests/unit tests/contract tests/e2e/test_data_only.py tests/e2
 
 <a id="t034"></a>
 
-### [ ] T034: Specify common transformation semantics
+### [x] T034: Specify common transformation semantics
 
 **Description:** Keep existing implemented-backend tests passing; newly defined cases are consumed when each backend lands, not added as skipped tests.
 
@@ -1405,9 +1405,9 @@ python3 -m pytest tests/unit tests/contract tests/e2e/test_data_only.py tests/e2
 
 **Acceptance criteria:**
 
-- [ ] Contract cases define null filtering/join keys, duplicate keys, ordering, time zones, decimal precision, casts, and empty data.
-- [ ] Each common operation has expected values/schema or an explicit unsupported case.
-- [ ] Contract cases avoid engine-specific expressions and provide the comparison rules needed for parity.
+- [x] Contract cases define null filtering/join keys, duplicate keys, ordering, time zones, decimal precision, casts, and empty data.
+- [x] Each common operation has expected values/schema or an explicit unsupported case.
+- [x] Contract cases avoid engine-specific expressions and provide the comparison rules needed for parity.
 
 **Verification:**
 
@@ -1415,7 +1415,7 @@ python3 -m pytest tests/unit tests/contract tests/e2e/test_data_only.py tests/e2
 python3 -m pytest tests/contract/processing -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T008
 
@@ -1429,7 +1429,9 @@ python3 -m pytest tests/contract/processing -q
 
 <a id="t035"></a>
 
-### [ ] T035: Extend pandas row transformations
+**Evidence (2026-11-19):** Shared backend-neutral fixture/doc defines row and relational/null/ordering/timezone/precision semantics and explicit unsupported cases.16 actual row cases plus6 invalid-parameter checks and existing provider tests pass (54 processing,89 connected processing/workflow/API/clean data install).11RED cases preceded rename/filter/fill and lossless integer-cast guard. Source frames remain unchanged; no eval/SQL dispatch. Build/lint/format/diff pass. Relational implementation remains T036, other engine parity remains later tasks; separate review deferred.
+
+### [x] T035: Extend pandas row transformations
 
 **Description:** Deliver this processing capability through the provider contracts, keeping previously completed paths working.
 
@@ -1437,9 +1439,9 @@ python3 -m pytest tests/contract/processing -q
 
 **Acceptance criteria:**
 
-- [ ] Rename, filter, and constant-fill implement the declared contract and parameter validation.
-- [ ] Null predicates, missing columns, type errors, and explicit ordering match shared cases.
-- [ ] Only approved operations dispatch; no backend-specific SQL is claimed portable.
+- [x] Rename, filter, and constant-fill implement the declared contract and parameter validation.
+- [x] Null predicates, missing columns, type errors, and explicit ordering match shared cases.
+- [x] Only approved operations dispatch; no backend-specific SQL is claimed portable.
 
 **Verification:**
 
@@ -1447,7 +1449,7 @@ python3 -m pytest tests/contract/processing -q
 python3 -m pytest tests/contract/processing/test_pandas_rows.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T034
 
@@ -1459,6 +1461,8 @@ python3 -m pytest tests/contract/processing/test_pandas_rows.py -q
 **Estimated scope:** Small (2 files).
 
 <a id="t036"></a>
+
+**Evidence (2026-11-19):** Shared backend-neutral fixture/doc defines row and relational/null/ordering/timezone/precision semantics and explicit unsupported cases.16 actual row cases plus6 invalid-parameter checks and existing provider tests pass (54 processing,89 connected processing/workflow/API/clean data install).11RED cases preceded rename/filter/fill and lossless integer-cast guard. Source frames remain unchanged; no eval/SQL dispatch. Build/lint/format/diff pass. Relational implementation remains T036, other engine parity remains later tasks; separate review deferred.
 
 ### [ ] T036: Support pandas joins and aggregates
 
