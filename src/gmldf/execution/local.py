@@ -3,7 +3,7 @@
 import hashlib
 import json
 import platform
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from gmldf.core.config import ConfigError, load_config, validate_config
 from gmldf.core.errors import FrameworkError
 from gmldf.core.secrets import redact
-from gmldf.core.types import RunContext, RunIdentity, RunResult
+from gmldf.core.types import RunContext, RunEvent, RunIdentity, RunResult
 from gmldf.data_io.local_publish import publish
 from gmldf.workflow.providers import ProviderSet
 from gmldf.workflow.runner import run
@@ -60,6 +60,8 @@ def run_local(
     output_dir: Path,
     trusted_artifact_roots: Sequence[Path] = (),
     allow_pickle: bool = False,
+    event_recorder: Callable[[RunEvent], None] | None = None,
+    entry_point: str = "python",
 ) -> RunResult:
     if type(allow_pickle) is not bool:
         raise ConfigError("allow_pickle", "boolean_required")
@@ -123,6 +125,8 @@ def run_local(
     folder = root / identity.run_id
     context = RunContext(
         identity=identity,
+        entry_point=entry_point,
+        event_recorder=event_recorder,
         artifact_root=folder.as_uri(),
         trusted_artifact_roots=[
             (config_path.parent / root).absolute().as_uri() for root in trusted_artifact_roots
@@ -138,7 +142,9 @@ def run_local(
         environment.update({package: version(package) for package in capability.dependencies})
     identity = identity.model_copy(update={"environment": environment})
     context = context.model_copy(update={"identity": identity})
-    reserved = {(folder / name).resolve() for name in ("identity.json", "result.json")}
+    reserved = {
+        (folder / name).resolve() for name in ("identity.json", "result.json", "events.jsonl")
+    }
     for collection in ("sources", "outputs"):
         for index, spec in enumerate(getattr(workflow, collection)):
             if spec.location is not None:
@@ -162,7 +168,16 @@ def run_local(
         )
 
     persist("identity.json", identity.model_dump_json(indent=2) + "\n")
-    result = run(workflow, context, providers)
+    with (folder / "events.jsonl").open("x", encoding="utf-8") as stream:
+
+        def record(event):
+            stream.write(event.model_dump_json() + "\n")
+            stream.flush()
+            if event_recorder is not None:
+                return event_recorder(event)
+
+        context = context.model_copy(update={"event_recorder": record})
+        result = run(workflow, context, providers)
     persist("result.json", result.model_dump_json(indent=2) + "\n")
     return result
 

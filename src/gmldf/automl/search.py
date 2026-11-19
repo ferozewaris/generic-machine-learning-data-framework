@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from itertools import product
+from math import prod
 from time import monotonic
 from typing import Literal
 
@@ -28,6 +29,7 @@ from gmldf.automl.workers import (
 from gmldf.core.capabilities import CapabilityRegistry, CapabilityRequest
 from gmldf.core.config import ConfigError, MLSpec
 from gmldf.core.errors import FrameworkError
+from gmldf.core.events import RunEvents
 from gmldf.core.types import CandidateRecord, DatasetRef, RunContext, SearchDomain
 
 
@@ -67,9 +69,30 @@ def search_forecasts(
     resolved, records = [], []
     winner = None
     reason = "exhausted"
+    events = RunEvents(context, engine=dataset.engine, profile="local")
     try:
         budget.check()
         resolved = resolve_search(spec)
+        total = min(
+            spec.tuning.max_trials, sum(prod(len(v) for v in d.domain.values()) for d in resolved)
+        )
+
+        def trial_event(event, *, record=None):
+            events.emit(
+                "training",
+                event,
+                kind="trial",
+                trial_id=trial_id,
+                algorithm=domain.algorithm,
+                metric=spec.evaluation.metric,
+                score=record.validation_score if record else None,
+                error=record.error if record else None,
+                duration_seconds=monotonic() - trial_started,
+                progress_completed=len(records),
+                progress_total=total,
+                dataset_versions={dataset.id: dataset.source_version},
+            )
+
         registry = CapabilityRegistry([NAIVE_LAST, ARIMA])
         for index, algorithm in enumerate(spec.algorithms):
             registry.require(
@@ -111,6 +134,7 @@ def search_forecasts(
                 )
                 trial_id = f"trial_{len(records)}"
                 trial_started = monotonic()
+                trial_event("started")
                 try:
                     evaluation = run_in_worker(
                         evaluators[domain.algorithm],
@@ -138,6 +162,7 @@ def search_forecasts(
                         duration_seconds=monotonic() - trial_started,
                     )
                     records.append(record)
+                    trial_event("failed", record=record)
                     if (
                         cause.error.code != "EXECUTION_FAILED"
                         or cause.error.path == "ml.cancellation"
@@ -153,6 +178,7 @@ def search_forecasts(
                         }
                     )
                     records.append(record)
+                    trial_event("succeeded", record=record)
                     evaluation = replace(evaluation, record=record)
                     if (
                         winner is None

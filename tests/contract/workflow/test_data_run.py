@@ -298,3 +298,44 @@ def test_failed_provider_cannot_attach_foreign_receipts(tmp_path, context, field
     assert result.status == "failed"
     assert result.errors[0].code == "OUTPUT_INCOMPLETE"
     assert result.writes == []
+
+
+def test_events_correlate_run_stages_dataset_versions_and_commits(tmp_path, context):
+    events = []
+    context = context.model_copy(update={"event_recorder": events.append})
+    (tmp_path / "in.csv").write_text("x,unused\n2,a\n1,b\n")
+    result = run(config(tmp_path), context, providers())
+    assert result.status == "succeeded"
+    assert [(e.kind, e.event) for e in events if e.kind == "run"] == [
+        ("run", "started"),
+        ("run", "succeeded"),
+    ]
+    terminals = [e for e in events if e.kind == "stage" and e.event == "succeeded"]
+    assert [e.stage_id for e in terminals] == [s.stage_id for s in result.stages]
+    assert all(e.duration_seconds >= 0 for e in terminals)
+    assert all(e.identity == result.identity and e.engine == "pandas" for e in events)
+    assert terminals[0].dataset_versions == {"raw": None}
+    output = next(e for e in events if e.kind == "output")
+    assert output.event == "committed" and output.commit_status == "committed"
+    assert output.output_id == "out"
+    assert events[-1].progress_completed == events[-1].progress_total == 4
+
+
+@pytest.mark.parametrize("fail_at", ["started", "committed"])
+def test_event_sink_failure_stops_work_and_retains_known_commits(tmp_path, context, fail_at):
+    events = []
+
+    def sink(event):
+        events.append(event)
+        if event.event == fail_at:
+            raise RuntimeError("https://user:SENTINEL@example.com/?token=SENTINEL")
+
+    context = context.model_copy(update={"event_recorder": sink})
+    (tmp_path / "in.csv").write_text("x,unused\n2,a\n1,b\n")
+    result = run(config(tmp_path), context, providers())
+    assert result.status == "failed"
+    assert result.errors[-1].path == "context.event_recorder"
+    assert "SENTINEL" not in result.model_dump_json()
+    assert len(result.writes) == (1 if fail_at == "committed" else 0)
+    assert (tmp_path / "out.csv").exists() == (fail_at == "committed")
+    assert events[-1].event == fail_at

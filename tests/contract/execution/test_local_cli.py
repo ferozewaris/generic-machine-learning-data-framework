@@ -89,7 +89,7 @@ def test_cli_resolves_paths_and_emits_exact_persisted_library_result(config_path
     assert (config_path.parent / "output.csv").read_text() == "x\n1\n2\n"
     assert not (config_path.parent.parent / "output.csv").exists()
     progress = [json.loads(line) for line in response.stderr.splitlines()]
-    assert [item["event"] for item in progress] == ["started", "succeeded"]
+    assert [item["event"] for item in progress if item["kind"] == "run"] == ["started", "succeeded"]
 
 
 def test_python_local_helper_returns_the_workflow_result(config_path):
@@ -162,7 +162,7 @@ def test_generated_attempt_id_accepts_numeric_uuid_prefix(config_path, monkeypat
     assert result.identity.attempt_id == "attempt_" + "0" * 32
 
 
-@pytest.mark.parametrize("name", ["identity.json", "result.json"])
+@pytest.mark.parametrize("name", ["identity.json", "result.json", "events.jsonl"])
 def test_business_output_cannot_overwrite_reserved_run_metadata(config_path, name):
     config = yaml.safe_load(config_path.read_text())
     config["outputs"][0].update(location=f"runs/demo/{name}", mode="overwrite")

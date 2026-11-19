@@ -127,7 +127,11 @@ def test_cli_training_persists_exact_result_and_selected_immutable_roles(
     assert result["writes"][0]["row_count"] == 8
     assert (training_path.parent / "predictions.csv").exists()
     assert not (training_path.parent.parent / "predictions.csv").exists()
-    assert [json.loads(line)["event"] for line in response.stderr.splitlines()] == [
+    assert [
+        event["event"]
+        for line in response.stderr.splitlines()
+        if (event := json.loads(line))["kind"] == "run"
+    ] == [
         "started",
         "succeeded",
     ]

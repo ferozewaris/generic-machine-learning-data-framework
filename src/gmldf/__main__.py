@@ -6,13 +6,13 @@ import sys
 from pathlib import Path
 
 from gmldf.core.config import ConfigError, load_config, validate_config
+from gmldf.core.secrets import public_error
 
 
 def _run(args) -> int:
     from gmldf.core.secrets import public_error
     from gmldf.execution.local import exit_code, run_local
 
-    print(json.dumps({"event": "started"}), file=sys.stderr)
     try:
         result = run_local(
             args.config,
@@ -21,6 +21,10 @@ def _run(args) -> int:
             output_dir=args.output_dir,
             trusted_artifact_roots=args.trusted_artifact_root,
             allow_pickle=args.allow_pickle,
+            entry_point="cli",
+            event_recorder=lambda event: print(
+                event.model_dump_json(), file=sys.stderr, flush=True
+            ),
         )
     except (Exception, KeyboardInterrupt) as cause:
         error = public_error(cause)
@@ -28,13 +32,23 @@ def _run(args) -> int:
         return (
             2 if error.code in {"CONFIG_INVALID", "CAPABILITY_UNSUPPORTED", "POLICY_DENIED"} else 1
         )
-    print(json.dumps({"event": result.status}), file=sys.stderr)
     print(result.model_dump_json(indent=2))
     return exit_code(result)
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(
+            2,
+            json.dumps(
+                {"error": {"code": "CONFIG_INVALID", "reason": "invalid choice or arguments"}}
+            )
+            + "\n",
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="gmldf")
+    parser = _Parser(prog="gmldf")
     commands = parser.add_subparsers(dest="command", required=True)
     validate = commands.add_parser("validate", help="validate config offline; no provider access")
     validate.add_argument("--config", type=Path, required=True)
@@ -68,7 +82,9 @@ def main(argv: list[str] | None = None) -> int:
             workflow = validate_config(config)
     except ConfigError as exc:
         print(
-            json.dumps({"error": {"code": exc.code, "path": exc.path, "reason": exc.reason}}),
+            json.dumps(
+                {"error": {"code": exc.code, "path": public_error(exc).path, "reason": exc.reason}}
+            ),
             file=sys.stderr,
         )
         return 2

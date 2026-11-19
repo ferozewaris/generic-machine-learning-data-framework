@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from graphlib import TopologicalSorter
+from time import monotonic
 from urllib.parse import urlsplit
 
 from pydantic import ValidationError
@@ -9,6 +10,7 @@ from pydantic import ValidationError
 from gmldf.automl.base import TrainingFailure, publication_failure
 from gmldf.core.config import METRIC_DIRECTIONS, WorkflowSpec, validate_config
 from gmldf.core.errors import FrameworkError
+from gmldf.core.events import RunEvents
 from gmldf.core.secrets import public_error
 from gmldf.core.types import (
     ArtifactRef,
@@ -58,6 +60,21 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
             ],
         )
     datasets, stages, writes, errors = {}, [], [], []
+    events = RunEvents(context, engine=config.engine, profile=config.execution.profile)
+    if events.enabled:
+        context = context.model_copy(update={"event_recorder": events})
+    run_clock = monotonic()
+    total = len(config.sources) + len(config.steps) + len(config.outputs)
+    total += 3 if config.kind == "infer" else 1 if config.kind == "train" else 0
+
+    def emit(stage_id, event, **details):
+        try:
+            events.emit(stage_id, event, **details)
+        except FrameworkError as cause:
+            if cause.error not in errors:
+                errors.append(cause.error)
+
+    emit("run", "started", kind="run", progress_completed=0, progress_total=max(total, 1))
     ready = set()
     training, trials, artifacts, cancelled = None, [], [], False
     artifact_writes = []
@@ -72,16 +89,20 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
 
     def execute(stage_id, dependencies, action, accept):
         nonlocal cancelled
-        if cancelled or any(name not in ready for name in dependencies):
+        if cancelled or events.failure or any(name not in ready for name in dependencies):
             stages.append(
                 StageRecord(
                     stage_id=stage_id, status="skipped", finished_at=datetime.now(timezone.utc)
                 )
             )
+            emit(stage_id, "skipped", duration_seconds=0.0)
             return
         stage_start = datetime.now(timezone.utc)
+        stage_clock = monotonic()
+        write_count = len(writes)
         error = None
         try:
+            events.emit(stage_id, "started")
             cancelled = cancellation_requested()
             if not cancelled:
                 value = action()
@@ -99,6 +120,29 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
                 finished_at=datetime.now(timezone.utc),
                 error=error,
             )
+        )
+
+        stage = stages[-1]
+        for written in writes[write_count:]:
+            emit(
+                stage_id,
+                "committed" if written.commit_status == "committed" else "failed",
+                kind="output",
+                output_id=written.output_id,
+                commit_status=written.commit_status,
+                duration_seconds=monotonic() - stage_clock,
+                error=None
+                if written.commit_status == "committed"
+                else FrameworkError("OUTPUT_INCOMPLETE").error,
+            )
+        emit(
+            stage_id,
+            stage.status,
+            error=stage.error,
+            duration_seconds=monotonic() - stage_clock,
+            progress_completed=len(stages),
+            progress_total=max(total, 1),
+            dataset_versions={name: dataset.source_version for name, dataset in datasets.items()},
         )
 
     def store(value, name):
@@ -303,6 +347,18 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
             lambda: write(output),
             lambda value: receipt(value, output),
         )
+    if events.failure is not None and events.failure not in errors:
+        errors.append(events.failure)
+    status = "failed" if errors else "cancelled" if cancelled else "succeeded"
+    emit(
+        "run",
+        status,
+        kind="run",
+        error=errors[0] if errors else None,
+        duration_seconds=monotonic() - run_clock,
+        progress_completed=len(stages),
+        progress_total=max(total, 1),
+    )
     return RunResult(
         identity=context.identity,
         status="failed" if errors else "cancelled" if cancelled else "succeeded",

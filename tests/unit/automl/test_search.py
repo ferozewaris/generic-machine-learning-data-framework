@@ -234,3 +234,28 @@ def test_actual_equal_mae_ties_follow_configured_algorithm_order(reverse):
     result = search.search_forecasts(dataset, spec, context)
     assert [record.validation_score for record in result.candidates] == [0.0, 0.0]
     assert result.winner.record.algorithm == algorithms[0]["name"]
+
+
+def test_search_emits_parent_trial_progress_and_preserves_evidence_on_sink_failure():
+    dataset, spec, context = inputs([{"name": "naive.last"}])
+    events = []
+    result = search.search_forecasts(
+        dataset, spec, context.model_copy(update={"event_recorder": events.append})
+    )
+    assert [(e.trial_id, e.event) for e in events] == [
+        ("trial_0", "started"),
+        ("trial_0", "succeeded"),
+    ]
+    assert events[-1].score == result.candidates[0].validation_score
+    assert events[-1].progress_completed == 1 and events[-1].progress_total == 1
+    assert events[-1].duration_seconds >= 0
+
+    def fail(event):
+        if event.event == "succeeded":
+            raise RuntimeError("SENTINEL")
+
+    with pytest.raises(search.SearchFailed) as caught:
+        search.search_forecasts(dataset, spec, context.model_copy(update={"event_recorder": fail}))
+    assert caught.value.error.path == "context.event_recorder"
+    assert len(caught.value.result.candidates) == 1
+    assert "SENTINEL" not in str(caught.value)
