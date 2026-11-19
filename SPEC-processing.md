@@ -9,7 +9,7 @@ Depends on: core-contracts
 Apply configured data transformations with documented semantics, and expose trainable preprocessing that can be fitted within each training fold and reused for inference.
 
 The [confirmed intent](docs/intent/generic-data-ml-library.md) defines first-release scope; shared conventions are indexed in [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
-Implemented subset: real local pandas select/cast/sort (T008), documented in docs/processing.md. Other operations, engines and learned preprocessing remain desired work.
+Implemented subset: real local pandas select/cast/sort/rename/filter/fill plus named joins and grouped aggregates (T008/T035/T036), documented in docs/processing.md. Other engines and learned preprocessing remain desired work.
 
 ## Tech Stack
 
@@ -21,14 +21,14 @@ The initial local pandas profile is pinned and verified in docs/compatibility.md
 Provider-owned boundaries:
 ```python
 def transform(
-    dataset: DatasetRef, steps: Sequence[StepSpec], context: RunContext
+    dataset: DatasetRef | Mapping[str, DatasetRef], steps: Sequence[StepSpec], context: RunContext
 ) -> DatasetRef: ...
 
 def fit_preprocessor(
     train: DatasetRef, spec: FeatureSpec, context: RunContext
 ) -> FittedPreprocessor: ...
 ```
-A fitted preprocessor exposes transform, feature signature, and an artifact handle through core-owned reference types.
+A fitted preprocessor exposes transform, feature signature, and an artifact handle through core-owned reference types. Named joins take a mapping of their two explicit input names and one join step; ordinary transformations retain a single DatasetRef. The workflow constructs this mapping without engine conversion.
 
 - Initial operations: select, rename, cast, filter, fill explicit constant values, sort, group/aggregate, and joins on named keys. Named inputs and outputs make dependencies visible.
 - All listed initial operations have explicit supported-engine contracts for first-release acceptance. An example's small subset does not define release completion; no placeholder implementation counts as support.

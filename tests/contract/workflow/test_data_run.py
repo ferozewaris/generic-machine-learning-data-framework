@@ -339,3 +339,32 @@ def test_event_sink_failure_stops_work_and_retains_known_commits(tmp_path, conte
     assert len(result.writes) == (1 if fail_at == "committed" else 0)
     assert (tmp_path / "out.csv").exists() == (fail_at == "committed")
     assert events[-1].event == fail_at
+
+
+def test_workflow_passes_both_explicit_named_inputs_to_a_real_join(tmp_path, context):
+    values = config(tmp_path).model_dump()
+    (tmp_path / "in.csv").write_text("x,unused\n1,a\n2,b\n")
+    (tmp_path / "right.csv").write_text("x,tag\n1,A\n2,B\n")
+    values["sources"].append(
+        {
+            **values["sources"][0],
+            "id": "right",
+            "location": str(tmp_path / "right.csv"),
+            "columns": {"x": "int64", "tag": "string"},
+        }
+    )
+    values["steps"] = [
+        {
+            "id": "joined",
+            "operation": "join",
+            "inputs": ["raw", "right"],
+            "params": {"keys": ["x"], "how": "left"},
+        }
+    ]
+    values["outputs"][0]["dataset"] = "joined"
+    context = context.model_copy(
+        update={"allowed_capabilities": [*context.allowed_capabilities, "pandas_join"]}
+    )
+    result = run(validate_config(values), context, providers())
+    assert result.status == "succeeded", result.errors
+    assert (tmp_path / "out.csv").read_text() == "x,unused,tag\n1,a,A\n2,b,B\n"

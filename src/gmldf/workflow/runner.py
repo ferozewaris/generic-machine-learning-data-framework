@@ -212,7 +212,13 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         execute(
             f"step_{index}",
             step.inputs,
-            lambda: providers.processing.transform(datasets[step.inputs[0]], [step], context),
+            lambda: providers.processing.transform(
+                {name: datasets[name] for name in step.inputs}
+                if len(step.inputs) > 1
+                else datasets[step.inputs[0]],
+                [step],
+                context,
+            ),
             lambda value: store(value, step.id),
         )
 

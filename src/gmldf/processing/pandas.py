@@ -1,7 +1,9 @@
 """Stateless named pandas select/cast/sort operations."""
 
+import hashlib
+import json
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Annotated, Literal
 
 from pydantic import Field, JsonValue, model_validator
@@ -59,6 +61,34 @@ class FillParams(Spec):
     def constants(self):
         if any(value is None or isinstance(value, (dict, list)) for value in self.values.values()):
             raise ValueError("nonnull_constants_required")
+        return self
+
+
+class JoinParams(Spec):
+    keys: Annotated[list[Text], Field(min_length=1)]
+    how: Literal["inner", "left", "right", "full"]
+    suffixes: Annotated[list[Text], Field(min_length=2, max_length=2)] | None = None
+
+    @model_validator(mode="after")
+    def unique_keys(self):
+        if len(self.keys) != len(set(self.keys)):
+            raise ValueError("unique_join_keys_required")
+        return self
+
+
+class Aggregation(Spec):
+    column: Text
+    function: Literal["sum", "count", "mean", "min", "max"]
+
+
+class AggregateParams(Spec):
+    by: Annotated[list[Text], Field(min_length=1)]
+    aggregations: Annotated[dict[Text, Aggregation], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def names(self):
+        if len(self.by) != len(set(self.by)) or set(self.by) & set(self.aggregations):
+            raise ValueError("unique_group_and_output_names_required")
         return self
 
 
@@ -160,6 +190,47 @@ def _fill(frame, params):
     return frame.fillna(params.values)
 
 
+def _aggregate(frame, params, types):
+    import pandas as pd
+
+    if any(types[name].dtype not in {"string", "int64", "float64"} for name in params.by):
+        raise ValueError("unsupported_group_type")
+    grouped = frame.groupby(params.by, dropna=False, sort=False, observed=True)
+    values, columns = {}, {name: types[name] for name in params.by}
+    for name, aggregation in params.aggregations.items():
+        dtype = types[aggregation.column].dtype
+        function = aggregation.function
+        if dtype not in {"string", "int64", "float64"} or (
+            function in {"sum", "mean"} and dtype == "string"
+        ):
+            raise ValueError("unsupported_aggregation_type")
+        group = grouped[aggregation.column]
+        if function == "sum" and dtype == "int64":
+            native = group.agg(
+                lambda series: (
+                    sum(int(value) for value in series.dropna()) if series.notna().any() else pd.NA
+                )
+            )
+        elif function == "sum":
+            native = group.sum(min_count=1)
+        else:
+            native = getattr(group, function)()
+        dtype = "int64" if function == "count" else "float64" if function == "mean" else dtype
+        array = pd.array(
+            native.tolist(),
+            dtype={"string": "string", "int64": "Int64", "float64": "Float64"}[dtype],
+        )
+        if dtype == "float64" and not all(
+            math.isfinite(value) for value in array if not pd.isna(value)
+        ):
+            raise ValueError("nonfinite_aggregation")
+        values[name] = pd.Series(array, index=native.index)
+        columns[name] = types[aggregation.column].model_copy(
+            update={"name": name, "dtype": dtype, "nullable": function != "count"}
+        )
+    return pd.DataFrame(values).reset_index(), columns
+
+
 OPERATIONS = {
     "select": (SelectParams, _select),
     "cast": (CastParams, _cast),
@@ -167,6 +238,8 @@ OPERATIONS = {
     "rename": (RenameParams, _rename),
     "filter": (FilterParams, _filter),
     "fill": (FillParams, _fill),
+    "aggregate": (AggregateParams, _aggregate),
+    "join": (JoinParams, None),
 }
 
 
@@ -190,8 +263,9 @@ class PandasEngine:
             allowed=context.allowed_capabilities,
             path=f"steps.{step.id}.operation",
         )
-        if len(step.inputs) != 1:
-            raise ConfigError(f"steps.{step.id}.inputs", "single_named_input_required")
+        expected = 2 if step.operation == "join" else 1
+        if len(step.inputs) != expected or len(set(step.inputs)) != expected:
+            raise ConfigError(f"steps.{step.id}.inputs", "explicit_named_inputs_required")
         params_model, operation = OPERATIONS[step.operation]
         try:
             params = params_model.model_validate(step.params)
@@ -216,15 +290,22 @@ class PandasEngine:
         self._prepare_step(step, context)
 
     def transform(
-        self, dataset: DatasetRef, steps: Sequence[StepSpec], context: RunContext
+        self,
+        dataset: DatasetRef | Mapping[str, DatasetRef],
+        steps: Sequence[StepSpec],
+        context: RunContext,
     ) -> DatasetRef:
+        if isinstance(dataset, Mapping):
+            if len(steps) != 1:
+                raise ConfigError("steps", "one_named_join_step_required")
+            return self._join(dataset, steps[0], context)
         if dataset.engine != "pandas":
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
         prepared = []
         current_id = dataset.id
         for step in steps:
             params, operation = self._prepare_step(step, context)
-            if step.inputs != [current_id]:
+            if step.operation == "join" or step.inputs != [current_id]:
                 raise ConfigError(f"steps.{step.id}.inputs", "single_named_input_required")
             prepared.append((step, params, operation))
             current_id = step.id
@@ -250,7 +331,10 @@ class PandasEngine:
                 if isinstance(params, FillParams):
                     for name, value in params.values.items():
                         _check_constant(types[name].dtype, value)
-                frame = operation(frame, params)
+                if isinstance(params, AggregateParams):
+                    frame, types = operation(frame, params, types)
+                else:
+                    frame = operation(frame, params)
             except Exception as cause:
                 raise FrameworkError("DATA_INVALID", path=f"steps.{step.id}.params") from cause
             if step.operation == "rename":
@@ -276,3 +360,94 @@ class PandasEngine:
             source_uri=dataset.source_uri,
             source_version=dataset.source_version,
         ).with_handle(frame)
+
+    def _join(self, datasets, step, context):
+        params, _ = self._prepare_step(step, context)
+        if not isinstance(params, JoinParams) or set(datasets) != set(step.inputs):
+            raise ConfigError(f"steps.{step.id}.inputs", "explicit_named_join_inputs_required")
+        import pandas as pd
+
+        try:
+            sources = [datasets[name] for name in step.inputs]
+            for name, source in zip(step.inputs, sources, strict=True):
+                if not isinstance(source, DatasetRef) or source.id != name:
+                    raise ValueError("matching_dataset_identity_required")
+                if source.engine != "pandas":
+                    raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
+                if not isinstance(source.handle, pd.DataFrame) or list(source.handle.columns) != [
+                    column.name for column in source.columns
+                ]:
+                    raise ValueError("matching_frame_schema_required")
+            frames = []
+            for source in sources:
+                integers = {
+                    column.name: "int64" for column in source.columns if column.dtype == "int64"
+                }
+                frames.append(
+                    _cast(source.handle, CastParams(columns=integers))
+                    if integers
+                    else source.handle
+                )
+            left, right = frames
+            types = [{column.name: column for column in source.columns} for source in sources]
+            for key in params.keys:
+                if types[0][key].dtype != types[1][key].dtype or types[0][key].dtype not in {
+                    "int64",
+                    "float64",
+                    "string",
+                }:
+                    raise ValueError("matching_supported_join_key_types_required")
+            overlap = (set(left.columns) & set(right.columns)) - set(params.keys)
+            if overlap and params.suffixes is None:
+                raise ValueError("explicit_suffixes_required")
+            suffixes = params.suffixes or ["", ""]
+            schema = []
+            for index, source in enumerate(sources):
+                for column in source.columns:
+                    if index == 1 and column.name in params.keys:
+                        continue
+                    name = column.name + suffixes[index] if column.name in overlap else column.name
+                    schema.append(column.model_copy(update={"name": name, "nullable": True}))
+            if len({column.name for column in schema}) != len(schema):
+                raise ValueError("unique_join_output_names_required")
+            left_valid, right_valid = (
+                frame[params.keys].notna().all(axis=1) for frame in (left, right)
+            )
+            how = "outer" if params.how == "full" else params.how
+            chunks = [
+                left.loc[left_valid].merge(
+                    right.loc[right_valid], on=params.keys, how=how, suffixes=suffixes
+                )
+            ]
+            if params.how in {"left", "full"} and (~left_valid).any():
+                chunks.append(
+                    left.loc[~left_valid].merge(
+                        right.iloc[:0], on=params.keys, how="left", suffixes=suffixes
+                    )
+                )
+            if params.how in {"right", "full"} and (~right_valid).any():
+                chunks.append(
+                    left.iloc[:0].merge(
+                        right.loc[~right_valid], on=params.keys, how="right", suffixes=suffixes
+                    )
+                )
+            frame = pd.concat(chunks, ignore_index=True).loc[:, [column.name for column in schema]]
+            versions = {name: datasets[name].source_version for name in step.inputs}
+            source_version = (
+                "sha256:"
+                + hashlib.sha256(json.dumps(versions, sort_keys=True).encode()).hexdigest()
+                if all(version is not None for version in versions.values())
+                else None
+            )
+            return DatasetRef(
+                id=step.id,
+                engine="pandas",
+                materialization="memory",
+                columns=schema,
+                row_count=len(frame),
+                source_version=source_version,
+            ).with_handle(frame)
+        except FrameworkError:
+            raise
+        except Exception as cause:
+            raise FrameworkError("DATA_INVALID", path=f"steps.{step.id}.params") from cause

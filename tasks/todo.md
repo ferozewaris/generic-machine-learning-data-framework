@@ -1464,7 +1464,7 @@ python3 -m pytest tests/contract/processing/test_pandas_rows.py -q
 
 **Evidence (2026-11-19):** Shared backend-neutral fixture/doc defines row and relational/null/ordering/timezone/precision semantics and explicit unsupported cases.16 actual row cases plus6 invalid-parameter checks and existing provider tests pass (54 processing,89 connected processing/workflow/API/clean data install).11RED cases preceded rename/filter/fill and lossless integer-cast guard. Source frames remain unchanged; no eval/SQL dispatch. Build/lint/format/diff pass. Relational implementation remains T036, other engine parity remains later tasks; separate review deferred.
 
-### [ ] T036: Support pandas joins and aggregates
+### [x] T036: Support pandas joins and aggregates
 
 **Description:** Deliver this processing capability through the provider contracts, keeping previously completed paths working.
 
@@ -1472,9 +1472,9 @@ python3 -m pytest tests/contract/processing/test_pandas_rows.py -q
 
 **Acceptance criteria:**
 
-- [ ] Configured named-input joins and grouped aggregates use explicit keys, join type, aggregation, and schema.
-- [ ] Duplicate/null join keys, empty groups, decimal precision, and unspecified row order match shared cases.
-- [ ] Unsupported operation/type pairs reject before output publication.
+- [x] Configured named-input joins and grouped aggregates use explicit keys, join type, aggregation, and schema.
+- [x] Duplicate/null join keys, empty groups, decimal precision, and unspecified row order match shared cases.
+- [x] Unsupported operation/type pairs reject before output publication.
 
 **Verification:**
 
@@ -1482,7 +1482,7 @@ python3 -m pytest tests/contract/processing/test_pandas_rows.py -q
 python3 -m pytest tests/contract/processing/test_pandas_relational.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T035
 
@@ -1492,6 +1492,8 @@ python3 -m pytest tests/contract/processing/test_pandas_relational.py -q
 - `tests/contract/processing/test_pandas_relational.py`
 
 **Estimated scope:** Small (2 files).
+
+**Evidence (2026-11-19):** 18 relational contracts and actual CSV named-input workflow pass; 156 connected processing/workflow checks pass, plus build/lint/format/diff.11 initial RED cases preceded grouped sum/count/mean/min/max and two named-input joins; additional RED regressions protect exact int64 outer joins and preflight output names. Null keys never match; duplicates multiply; empty/all-null groups, suffix collisions, integer overflow and explicit decimal rejection verified. Shared protocol/caller/docs updated; source frames unchanged. Native integrated recheck follows next feature slice; separate review deferred.
 
 ### Checkpoint C13: After T034, T035, T036
 

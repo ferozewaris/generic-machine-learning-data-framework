@@ -1,6 +1,6 @@
 """The small operation boundary; no dataframe facade or backend conversion."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from gmldf.core.capabilities import Capability
@@ -14,5 +14,8 @@ class ProcessingEngine(Protocol):
     def validate_step(self, step: StepSpec, context: RunContext) -> None: ...
 
     def transform(
-        self, dataset: DatasetRef, steps: Sequence[StepSpec], context: RunContext
+        self,
+        dataset: DatasetRef | Mapping[str, DatasetRef],
+        steps: Sequence[StepSpec],
+        context: RunContext,
     ) -> DatasetRef: ...
