@@ -6,7 +6,15 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 
-from gmldf.core.config import ConfigError, Connector, Engine, Name, Text, WorkflowSpec
+from gmldf.core.config import (
+    ConfigError,
+    Connector,
+    Engine,
+    Name,
+    Text,
+    WorkflowSpec,
+    training_output_name,
+)
 from gmldf.core.errors import DependencyHint, FrameworkError
 from gmldf.core.policy import Policy
 from gmldf.core.types import Manifest, RunContext
@@ -115,7 +123,9 @@ def preflight(
         )
     for index, output in enumerate(workflow.outputs):
         request = CapabilityRequest(
-            engine=training_engine if output.dataset == "ml.test_predictions" else workflow.engine,
+            engine=training_engine
+            if workflow.kind == "train" and output.dataset == training_output_name(workflow.ml)
+            else workflow.engine,
             profile=workflow.execution.profile,
             operation="write",
             connector=output.connector,

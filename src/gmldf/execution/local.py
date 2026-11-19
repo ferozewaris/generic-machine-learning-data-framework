@@ -13,7 +13,13 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
-from gmldf.core.config import ConfigError, WorkflowSpec, load_config, validate_config
+from gmldf.core.config import (
+    ConfigError,
+    WorkflowSpec,
+    load_config,
+    training_output_name,
+    validate_config,
+)
 from gmldf.core.errors import FrameworkError
 from gmldf.core.limits import apply_limits
 from gmldf.core.secrets import redact
@@ -50,7 +56,7 @@ def _providers(config, *, session=None) -> ProviderSet:
 
             target_writers = {"csv": PandasCSVWriter()}
             if any(
-                output.dataset == "ml.test_predictions" and output.connector == "parquet"
+                output.dataset == training_output_name(config.ml) and output.connector == "parquet"
                 for output in config.outputs
             ):
                 from gmldf.data_io.parquet import PandasParquetWriter
@@ -64,7 +70,7 @@ def _providers(config, *, session=None) -> ProviderSet:
                 output_writers={
                     output.id: target_writers[output.connector]
                     for output in config.outputs
-                    if output.dataset == "ml.test_predictions"
+                    if output.dataset == training_output_name(config.ml)
                     and output.connector in target_writers
                 },
             )

@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 from pydantic import ValidationError
 
 from gmldf.automl.base import TrainingFailure, publication_failure
-from gmldf.core.config import METRIC_DIRECTIONS, WorkflowSpec, validate_config
+from gmldf.core.config import METRIC_DIRECTIONS, WorkflowSpec, training_output_name, validate_config
 from gmldf.core.errors import FrameworkError
 from gmldf.core.events import RunEvents
 from gmldf.core.limits import apply_limits
@@ -281,8 +281,8 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         if complete:
             if artifact_writes:
                 raise FrameworkError("OUTPUT_INCOMPLETE", path="model.bundle")
-            datasets["ml.test_predictions"] = value.predictions
-            ready.add("ml.test_predictions")
+            datasets[training_output_name(config.ml)] = value.predictions
+            ready.add(training_output_name(config.ml))
 
     def train():
         nonlocal trials, cancelled

@@ -247,6 +247,10 @@ class WorkflowSpec(Spec):
     input_dataset: Name | None = None
 
 
+def training_output_name(ml: MLSpec | None) -> str:
+    return "ml.assignments" if ml is not None and ml.task == "clustering" else "ml.test_predictions"
+
+
 def _validate_references(workflow: WorkflowSpec) -> None:
     ids = set()
     for collection in ("sources", "steps"):
@@ -270,7 +274,9 @@ def _validate_references(workflow: WorkflowSpec) -> None:
         index = next(i for i, step in enumerate(workflow.steps) if step.id in exc.args[1])
         raise ConfigError(f"steps.{index}.inputs", "dependency_cycle") from exc
 
-    artifact = {"train": "ml.test_predictions", "infer": "ml.predictions"}.get(workflow.kind)
+    artifact = {"train": training_output_name(workflow.ml), "infer": "ml.predictions"}.get(
+        workflow.kind
+    )
     output_ids = set()
     for index, output in enumerate(workflow.outputs):
         if output.id in output_ids:
