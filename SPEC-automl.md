@@ -108,3 +108,25 @@ Never label a prior evaluated score as a score measured on the optional full-dat
 - Exact supported candidate variants per task/backend and concrete versioned default search ranges.
 - Provider-specific forecast/group/CV and clustering assessment limitations, documented in the support matrix.
 - Hardware/dependency profiles and trust-approved persistence formats. Business thresholds are dataset-specific user config, not one fixed release criterion.
+
+
+## Classification protocol compatibility choices (T046 implementation)
+
+The local protocol starts with explicitly listed `sklearn.dummy_classifier`
+(prior baseline) and `sklearn.logistic_regression`; no candidate is added unless
+listed. Candidate fitting/search/lifecycle composition is tracked in T047/T048.
+`split.method: stratified_holdout` requires positive `validation_fraction`,
+`test_fraction` with sum below one and an explicit 32-bit `seed`. Split membership
+is positional, disjoint and hashed with the declared source version/config.
+Every train/validation/test partition must contain every label; insufficient
+class support rejects. Integer/string labels must be homogeneous and nonnull.
+
+Accuracy and log loss support multiple classes. F1/precision/recall/ROC AUC
+currently require binary labels and explicit `split.positive_label`; undefined
+precision/recall divisions score zero. Probability arrays must match sorted
+stored classes, contain finite values in [0,1] and normalized rows. This follows
+[the sklearn probability metric contracts](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.log_loss.html).
+[Stratified splitting](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.train_test_split.html)
+never fits feature transformers. Fold preprocessing takes explicit `FeatureSpec`
+roles, fits only training rows, and only transforms validation; test preprocessing
+is deferred until selected-model assessment. Temporal/group/CV variants are T056.
