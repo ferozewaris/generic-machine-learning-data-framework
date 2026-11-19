@@ -139,3 +139,16 @@ for `ml.features`. Imputation/scaling/unknown-category/selection policies use
 classes/callables. Current native naive/ARIMA forecasting rejects nonempty
 `ml.preprocessing`; accepting the shared config field never silently applies or
 ignores unsupported learned transforms.
+
+Classification's bounded training provider uses the existing library-owned worker
+and shared monotonic budget for every trial, selected-model assessment and
+optional full-data refit. Selection workers receive only training/validation
+partitions; changing the already separated test labels cannot change their
+ranking. Convergence failure is a failed candidate, while invalid shared data,
+policy, cancellation or deadline failures terminate the stage with known trial
+evidence. A listed prior baseline may win; an unlisted baseline never runs.
+Assessment refits preprocessing and the selected estimator on train+validation,
+then measures test performance once. Optional full-data refit creates a distinct
+pipeline/artifact while retaining the evaluated model's original report. Fitted
+classification payloads use `gmldf.sklearn.classifier.pickle.v1`; public trusted
+loading and workflow composition are tracked in T048.
