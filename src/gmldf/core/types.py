@@ -134,6 +134,18 @@ class Assessment(Manifest):
     greater_is_better: bool
     validation_score: float
     test_score: float | None = None
+    protocol: Name | None = Field(default=None, exclude_if=lambda value: value is None)
+    row_count: Annotated[int, Field(ge=1)] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    split_id: Checksum | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def complete_population(self):
+        present = [value is not None for value in (self.protocol, self.row_count, self.split_id)]
+        if any(present) and not all(present):
+            raise ValueError("complete_assessment_population_required")
+        return self
 
 
 class PipelinePayload(Manifest):

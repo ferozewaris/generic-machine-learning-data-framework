@@ -219,3 +219,12 @@ collapsed fits fail explicitly. Row identity is validated before fitting or
 prediction and is never a learned feature. Assignments retain original input row
 order/IDs. Labels are local to a fitted artifact and need not align across a
 separate full-data-refitted artifact.
+
+Clustering assessment results record `protocol`, assessment `row_count` and the
+membership `split_id` together. These optional core assessment fields are omitted
+for existing reports and reject incomplete population metadata. The shared
+`validation_score` field holds clustering's explicitly named selection-cohort
+metric; `test_score` remains null because this protocol has no separate final
+test population. Training assignments refer to the evaluated artifact. A separate
+full-data refit keeps that report/assignment evidence; run inference against its
+own immutable artifact for its new cluster labels.
