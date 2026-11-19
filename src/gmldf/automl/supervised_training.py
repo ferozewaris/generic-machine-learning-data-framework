@@ -10,6 +10,8 @@ from gmldf.automl.base import TrainingFailure, publish_result
 from gmldf.automl.candidates.profiles import runtime_dependencies
 from gmldf.automl.candidates.sklearn_classification import fit_classifier
 from gmldf.automl.candidates.sklearn_regression import fit_regressor
+from gmldf.automl.candidates.xgboost import DEPENDENCIES as XGBOOST_DEPENDENCIES
+from gmldf.automl.candidates.xgboost import fit_xgboost, native_xgboost
 from gmldf.automl.classification import (
     classification_score,
 )
@@ -64,6 +66,10 @@ class SupervisedTrainer:
                 allowed=context.allowed_capabilities,
                 path="ml.algorithms",
             )
+            if algorithm.name.startswith("xgboost."):
+                if spec.tuning.seed is not None and not 0 <= spec.tuning.seed < 2**32:
+                    raise ConfigError("ml.tuning.seed", "supported_random_seed_required")
+                native_xgboost()
         registry.require(
             CapabilityRequest(operation="preprocess", engine="pandas", profile="local"),
             allowed=context.allowed_capabilities,
@@ -132,6 +138,7 @@ class SupervisedTrainer:
                             getattr(split, "classes", ()),
                             getattr(split, "positive_label", None),
                             worker_context,
+                            spec.tuning.seed,
                             budget=budget,
                         )
                     except FrameworkError as cause:
@@ -298,18 +305,31 @@ def _serialize(task, model, selected):
         raise FrameworkError("DATA_INVALID", path="ml.model")
     content = pickle.dumps(model, protocol=5)
     variant = "classifier" if task == "classification" else "regressor"
+    backend = "xgboost" if selected.algorithm.startswith("xgboost.") else "sklearn"
+    dependencies = XGBOOST_DEPENDENCIES if backend == "xgboost" else SKLEARN_DEPENDENCIES
     return PipelinePayload(
         task=task,
-        format=f"gmldf.sklearn.{variant}.pickle.v1",
+        format=f"gmldf.{backend}.{variant}.pickle.v1",
         class_labels=list(model.classes) if task == "classification" else [],
         selected_trial_id=selected.trial_id,
-        dependencies={**SKLEARN_DEPENDENCIES, **runtime_dependencies()},
+        dependencies={**dependencies, **runtime_dependencies()},
         preprocessing=[model.preprocessing._configuration],
         checksum="sha256:" + hashlib.sha256(content).hexdigest(),
     ).with_content(content)
 
 
-def _fit(task, training, target, features, algorithm, parameters, context):
+def _fit(task, training, target, features, algorithm, parameters, context, seed=None):
+    if algorithm.startswith("xgboost."):
+        return fit_xgboost(
+            training,
+            task=task,
+            target=target,
+            features=features,
+            algorithm=algorithm,
+            parameters=parameters,
+            seed=seed,
+            context=context,
+        )
     fitter = fit_classifier if task == "classification" else fit_regressor
     return fitter(
         training,
@@ -341,8 +361,9 @@ def _trial_score(
     classes,
     positive_label,
     context,
+    seed,
 ):
-    model = _fit(task, train, target, features, algorithm, parameters, context)
+    model = _fit(task, train, target, features, algorithm, parameters, context, seed)
     predicted = (
         model.predict_proba(validation)
         if task == "classification" and metric in {"roc_auc", "log_loss"}
@@ -356,7 +377,16 @@ def _assess(
 ):
     import pandas as pd
 
-    model = _fit(task, training, target, features, selected.algorithm, selected.parameters, context)
+    model = _fit(
+        task,
+        training,
+        target,
+        features,
+        selected.algorithm,
+        selected.parameters,
+        context,
+        selected.seed,
+    )
     labels = model.predict(test)
     columns = []
     if task == "classification":
@@ -395,5 +425,14 @@ def _assess(
 
 
 def _refit(task, dataset, target, features, selected, context):
-    model = _fit(task, dataset, target, features, selected.algorithm, selected.parameters, context)
+    model = _fit(
+        task,
+        dataset,
+        target,
+        features,
+        selected.algorithm,
+        selected.parameters,
+        context,
+        selected.seed,
+    )
     return _serialize(task, model, selected), model.preprocessing.input_signature

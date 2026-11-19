@@ -234,3 +234,135 @@ assert not any(name.split('.')[0] in {'xgboost','sklearn','numpy','pandas','pyar
 """
     response = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
     assert response.returncode == 0, response.stderr
+
+
+def training_spec(task, refit=False):
+    from gmldf.core.config import MLSpec
+
+    return MLSpec.model_validate(
+        {
+            "task": task,
+            "features": ["x", "category"],
+            "target": "target",
+            "preprocessing": {
+                "numeric": ["x"],
+                "categorical": ["category"],
+                "scaler": "standard",
+                "unknown_categories": "ignore",
+            },
+            "algorithms": [
+                {
+                    "name": "xgboost.classifier"
+                    if task == "classification"
+                    else "xgboost.regressor",
+                    "parameters": {"n_estimators": 20, "max_depth": 3},
+                    "search_space": {"learning_rate": [0.1, 0.2]},
+                }
+            ],
+            "evaluation": {"metric": "accuracy" if task == "classification" else "mae"},
+            "split": {
+                "method": "stratified_holdout" if task == "classification" else "random_holdout",
+                "validation_fraction": 0.2,
+                "test_fraction": 0.2,
+                "seed": 42,
+            },
+            "tuning": {"max_trials": 2, "timeout_seconds": 30.0, "seed": 42},
+            "refit_on_all_data": refit,
+        }
+    )
+
+
+def training_context(tmp_path, **updates):
+    from gmldf.model_lifecycle import local
+
+    return context().model_copy(
+        update={
+            "artifact_root": tmp_path.as_uri(),
+            "artifact_saver": local.save,
+            "allowed_capabilities": [*context().allowed_capabilities, local.LOCAL_SAVE.id],
+            **updates,
+        }
+    )
+
+
+def trainer(task):
+    from gmldf.automl.classification_training import ClassificationTrainer
+    from gmldf.automl.regression_training import RegressionTrainer
+
+    return ClassificationTrainer() if task == "classification" else RegressionTrainer()
+
+
+@pytest.mark.parametrize("task", ["classification", "regression"])
+@pytest.mark.parametrize("refit", [False, True])
+def test_configured_xgboost_search_uses_shared_budget_assessment_and_distinct_refit(
+    tmp_path, task, refit
+):
+    from gmldf.automl.candidates.xgboost import DEPENDENCIES
+    from gmldf.automl.default_spaces import resolve_search
+
+    spec = training_spec(task, refit)
+    (domain,) = resolve_search(spec)
+    assert domain.algorithm == spec.algorithms[0].name
+    assert domain.defaults_version == domain.algorithm + ".v1"
+    assert domain.domain["learning_rate"] == [0.1, 0.2]
+    result = trainer(task).train(source(task), spec, training_context(tmp_path))
+    assert len(result.candidates) == 2
+    assert all(
+        r.algorithm == domain.algorithm and r.status == "succeeded" and r.fit_count == 1
+        for r in result.candidates
+    )
+    assert result.evaluated_fit.row_count == 96 and result.predictions.row_count == 24
+    assert result.assessment_fit_count == 1
+    variant = "classifier" if task == "classification" else "regressor"
+    assert result.pipeline.format == f"gmldf.xgboost.{variant}.pickle.v1"
+    assert all(result.pipeline.dependencies[k] == v for k, v in DEPENDENCIES.items())
+    native = pickle.loads(result.pipeline.content)
+    assert native.seed == 42 and native.fit_rows == (120 if refit else 96)
+    assert native.preprocessing.input_signature == tuple(source(task).columns[:2])
+    choose = max if task == "classification" else min
+    assert result.assessment.validation_score == choose(
+        r.validation_score for r in result.candidates
+    )
+    assert (
+        result.assessment.test_score >= 0.9
+        if task == "classification"
+        else result.assessment.test_score < 0.7
+    )
+    assert len(list(tmp_path.glob("*.gmldf.zip"))) == (2 if refit else 1)
+    if refit:
+        assert result.refit_model == result.model != result.evaluated_model
+        assert result.refit_fit.row_count == 120
+
+
+@pytest.mark.parametrize("task", ["classification", "regression"])
+def test_xgboost_cancellation_keeps_one_trial_without_artifacts(tmp_path, task):
+    from gmldf.automl.base import TrainingFailure
+
+    stopped = False
+
+    def record(event):
+        nonlocal stopped
+        if event.kind == "trial" and event.event == "succeeded":
+            stopped = True
+
+    with pytest.raises(TrainingFailure) as caught:
+        trainer(task).train(
+            source(task),
+            training_spec(task),
+            training_context(tmp_path, cancelled=lambda: stopped, event_recorder=record),
+        )
+    assert caught.value.cancelled and len(caught.value.trials) == 1
+    assert caught.value.completed is None and not list(tmp_path.glob("*.gmldf.zip"))
+
+
+@pytest.mark.parametrize("task", ["classification", "regression"])
+def test_xgboost_native_runtime_is_validated_before_data_access(task, monkeypatch):
+    from gmldf.automl import supervised_training as module
+
+    def unavailable():
+        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dependencies.xgboost_native")
+
+    monkeypatch.setattr(module, "native_xgboost", unavailable)
+    with pytest.raises(FrameworkError) as caught:
+        trainer(task).validate(training_spec(task), context())
+    assert caught.value.error.path == "dependencies.xgboost_native"

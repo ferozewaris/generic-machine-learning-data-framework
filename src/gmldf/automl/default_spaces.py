@@ -10,6 +10,7 @@ from gmldf.automl.candidates.arima import ArimaParams
 from gmldf.automl.candidates.sklearn_classification import LogisticParams
 from gmldf.automl.candidates.sklearn_clustering import KMeansParams
 from gmldf.automl.candidates.sklearn_regression import RidgeParams
+from gmldf.automl.candidates.xgboost import XGBoostParams
 from gmldf.automl.classification import validate_classification_spec
 from gmldf.automl.clustering import validate_clustering_spec
 from gmldf.automl.regression import validate_regression_spec
@@ -46,6 +47,17 @@ _PARAMETER_MODELS = {
     "sklearn.ridge": RidgeParams,
     "sklearn.logistic_regression": LogisticParams,
 }
+for _variant in ("classifier", "regressor"):
+    _DEFAULTS[f"xgboost.{_variant}"] = {
+        "n_estimators": [100],
+        "max_depth": [3, 6],
+        "learning_rate": [0.05, 0.1],
+        "subsample": [1.0],
+        "colsample_bytree": [1.0],
+        "min_child_weight": [1.0],
+        "reg_lambda": [1.0],
+    }
+    _PARAMETER_MODELS[f"xgboost.{_variant}"] = XGBoostParams
 
 
 def resolve_search(spec: MLSpec) -> list[SearchDomain]:
