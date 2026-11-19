@@ -121,7 +121,7 @@ def test_rejection_has_no_business_or_run_output(config_path, change):
     config = yaml.safe_load(config_path.read_text())
     args = []
     if change == "engine":
-        config["engine"] = "duckdb"
+        config["engine"] = "unknown_engine"
     elif change == "profile":
         args = ["--profile", "snowflake"]
     elif change == "run_id":

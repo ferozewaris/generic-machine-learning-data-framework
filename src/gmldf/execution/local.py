@@ -4,6 +4,7 @@ import hashlib
 import json
 import platform
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import ExitStack
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
@@ -24,6 +25,15 @@ from gmldf.workflow.runner import run
 
 
 def _providers(config, *, session=None) -> ProviderSet:
+    if config.engine == "duckdb":
+        from gmldf.data_io.duckdb_csv import DuckDBCSVReader, DuckDBCSVWriter
+        from gmldf.processing.duckdb import DuckDBEngine
+
+        return ProviderSet(
+            readers={"csv": DuckDBCSVReader()},
+            writers={"csv": DuckDBCSVWriter()},
+            processing=DuckDBEngine(),
+        )
     if config.engine == "polars" and session is None:
         from gmldf.data_io.polars_csv import PolarsCSVReader, PolarsCSVWriter
         from gmldf.processing.polars import PolarsEngine
@@ -217,17 +227,38 @@ def invoke(config_input, host: HostContext, *, entry_point: str = "python") -> R
             writer=lambda path: path.write_text(content, encoding="utf-8"),
         )
 
-    persist("identity.json", identity.model_dump_json(indent=2) + "\n")
-    with (folder / "events.jsonl").open("x", encoding="utf-8") as stream:
+    with ExitStack() as resources:
+        if workflow.engine == "duckdb":
+            import duckdb
 
-        def record(event):
-            stream.write(event.model_dump_json() + "\n")
-            stream.flush()
-            if event_recorder is not None:
-                return event_recorder(event)
+            session = context.engine_session
+            if session is None:
+                session = resources.enter_context(
+                    duckdb.connect(config={"enable_external_access": False})
+                )
+            else:
+                session = resources.enter_context(session.cursor())
+            environment = {
+                **identity.environment,
+                "duckdb_timezone": session.sql("SELECT current_setting('TimeZone')").fetchall()[0][
+                    0
+                ],
+            }
+            identity = RunIdentity.model_validate(
+                {**identity.model_dump(), "environment": environment}
+            )
+            context = context.model_copy(update={"identity": identity, "engine_session": session})
+        persist("identity.json", identity.model_dump_json(indent=2) + "\n")
+        with (folder / "events.jsonl").open("x", encoding="utf-8") as stream:
 
-        context = context.model_copy(update={"event_recorder": record})
-        result = run(workflow, context, providers)
+            def record(event):
+                stream.write(event.model_dump_json() + "\n")
+                stream.flush()
+                if event_recorder is not None:
+                    return event_recorder(event)
+
+            context = context.model_copy(update={"event_recorder": record})
+            result = run(workflow, context, providers)
     persist("result.json", result.model_dump_json(indent=2) + "\n")
     return result
 

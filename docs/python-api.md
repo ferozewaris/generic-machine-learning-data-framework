@@ -39,8 +39,11 @@ The context can bind a caller's `engine_session` with an explicit matching
 `session_engine`. Sessions and callbacks are process-local and excluded from
 serialized `RunContext` metadata; the library does not stop, close, reconfigure,
 or infer an engine from them. The currently implemented pandas provider has no
-session API and rejects an injected session. Real Spark/DuckDB reuse is verified
-with those provider tasks, not by the context contract alone.
+session API and rejects an injected session. DuckDB uses a scoped duplicate cursor sharing the supplied database; its parent
+connection/settings/pending results survive. Cursor-local state is independent
+and the actual execution timezone is recorded. With no supplied DuckDB session,
+an owned in-memory connection is opened after preflight and closed after the run.
+Spark reuse remains subject to its provider/host evidence.
 
 For inference, supply approved `trusted_artifact_roots` as paths. Executable ARIMA
 serialization also requires `allow_pickle=True`; the output directory does not

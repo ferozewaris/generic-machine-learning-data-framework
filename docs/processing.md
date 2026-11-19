@@ -214,12 +214,23 @@ provider does not change that caller setting or close its connection. Nanosecond
 physical timestamp profiles are unverified. The timezone conversion dependency is
 pinned because actual aware result fetching requires it.
 
-This checkpoint covers the standalone row provider and independent installation.
-Native joins and grouped sum/count/mean/min/max also pass the shared relational
-cases. Native database I/O/public runtime ownership is the next composition slice; the current default invocation factory still rejects DuckDB until its
-binding is complete. See the official [DuckDB relational API](https://duckdb.org/docs/current/clients/python/relational_api).
+The normal Python/CLI runtime now binds native CSV sources/results and all eight
+row/relational operations. Run `examples/data-duckdb/workflow.yaml` with the same
+`gmldf run` entry point. Parquet/ML and other unverified DuckDB combinations still
+reject explicitly. See the official [DuckDB relational API](https://duckdb.org/docs/current/clients/python/relational_api).
 
 DuckDB joins use qualified quoted keys, SQL null-unequal equality, coalesced keys,
 explicit collision-free suffixes and materialized results. Aggregation retains
 null groups/all-null sums and rejects int64 overflow instead of narrowing the
 wide native sum. Decimal arithmetic remains an explicit unsupported pair.
+
+
+For DuckDB invocation, omit a session to create one owned in-memory connection
+with native external SQL access disabled. It opens only after pure preflight and
+closes on success/failure/cancellation. CSV file access uses the explicit provider
+paths, not unrestricted SQL. Supplied DuckDB connections are borrowed through an
+owned duplicate cursor sharing the database. The parent connection, pending query
+results and settings stay untouched; session-local settings/temp objects are not
+inherited by a duplicate cursor. The actual execution timezone is recorded in
+runtime identity. Aware CSV timestamps serialize as UTC instants. No driver
+connection or native result rows are serialized into run metadata.
