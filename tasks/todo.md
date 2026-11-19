@@ -2143,7 +2143,7 @@ python3 -m pytest tests/contract/automl/test_xgboost.py -q
 
 <a id="t054"></a>
 
-### [ ] T054: Add Prophet forecasting
+### [x] T054: Add Prophet forecasting
 
 **Description:** Deliver this automl capability through the provider contracts, keeping previously completed paths working.
 
@@ -2151,9 +2151,9 @@ python3 -m pytest tests/contract/automl/test_xgboost.py -q
 
 **Acceptance criteria:**
 
-- [ ] Prophet forecasts from the declared origin/horizon using validated parameters and explicit date/target mapping. Its default search domains are registered and overridable.
-- [ ] Validation/test isolation, cancellation, failed fits, and reload predictions pass the shared forecasting contract.
-- [ ] Unsupported seasonality/exogenous/grouped settings fail rather than being ignored.
+- [x] Prophet forecasts from the declared origin/horizon using validated parameters and explicit date/target mapping. Its default search domains are registered and overridable.
+- [x] Validation/test isolation, cancellation, failed fits, and reload predictions pass the shared forecasting contract.
+- [x] Unsupported seasonality/exogenous/grouped settings fail rather than being ignored.
 
 **Verification:**
 
@@ -2161,7 +2161,7 @@ python3 -m pytest tests/contract/automl/test_xgboost.py -q
 python3 -m pytest tests/contract/automl/test_prophet.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T019, T022, T086
 
@@ -2173,6 +2173,8 @@ python3 -m pytest tests/contract/automl/test_prophet.py -q
 - `src/gmldf/automl/default_spaces.py`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence (2026-11-19):** Prophet1.5.0/CmdStanPy1.3.2 native Stan fits and explicit v1 domains use the shared bounded temporal search/assessment/refit runner. Native JSON preserves UTC microsecond time fields; loading validates parameters/seed/history/lattice/dependencies and never fits or unpickles. Twenty-eight focused checks cover native/error/constant-target/seasonality behavior, validation/test isolation, cancellation, failed trials and trusted inconsistent-state rejection;2 public Python/CLI recipes verify evaluated and separate refit origins. Independent standard-pip Prophet-only profile:31 checks and clean `pip check`, without sklearn/Arrow/Spark. Connected regressions:402 passed. Integrated native suite:1389 passed,1 external portability check deselected,26 visible upstream warnings (loky/Prophet pandas). Build/Ruff/format pass. Unsupported custom/automatic seasonality, capacity/exogenous/grouped/MCMC modes reject. Only CPython3.11.18/macOS arm64 native runtime is claimed.
 
 ### Checkpoint C19: After T052, T053, T054
 
