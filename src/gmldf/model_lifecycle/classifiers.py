@@ -81,7 +81,8 @@ def load_classifier(result, reference, context):
         ):
             raise ValueError("native_fit_identity_mismatch")
         if (
-            len(native.classes) < 2
+            tuple(pipeline.class_labels) != native.classes
+            or len(native.classes) < 2
             or type(native.classes[0]) not in {str, int}
             or any(type(value) is not type(native.classes[0]) for value in native.classes)
             or tuple(sorted(set(native.classes))) != native.classes
@@ -134,6 +135,10 @@ def load_classifier(result, reference, context):
 
 
 class ClassifierPredictor(Predictor):
+    @property
+    def classes(self):
+        return self._native.classes
+
     def predict(self, dataset: DatasetRef) -> PredictionResult:
         import pandas as pd
 

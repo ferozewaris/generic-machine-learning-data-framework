@@ -116,3 +116,6 @@ never call fit. Classification prediction returns `prediction` and
 that order is retained inside the fitted pipeline. Unseen categories obey the
 configured preprocessing policy. This uses the same immutable bundle/checksum
 and local-file trust boundary as forecasting.
+The JSON `training.pipeline.class_labels` list maps `probability_0`, etc. to their
+actual labels; a loaded classifier also exposes this order through `.classes`.
+The loader verifies that mapping against native fitted classes before prediction.

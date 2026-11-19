@@ -178,3 +178,10 @@ def test_republished_classifier_with_inconsistent_fitted_state_is_rejected(train
     published = local.save(changed, context)
     with pytest.raises(FrameworkError, match="DATA_INVALID"):
         local.load(published, context)
+
+
+def test_probability_columns_have_public_serializable_class_mapping(trained):
+    result, context = trained
+    assert result.pipeline.class_labels == ["no", "yes"]
+    assert local.load(result.model, context).classes == ("no", "yes")
+    assert result.model_dump(mode="json")["pipeline"]["class_labels"] == ["no", "yes"]

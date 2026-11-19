@@ -306,6 +306,7 @@ def serialize_classifier(model, selected):
     return PipelinePayload(
         task="classification",
         format="gmldf.sklearn.classifier.pickle.v1",
+        class_labels=list(model.classes),
         selected_trial_id=selected.trial_id,
         dependencies={**SKLEARN_DEPENDENCIES, **runtime_dependencies()},
         preprocessing=[model.preprocessing._configuration],

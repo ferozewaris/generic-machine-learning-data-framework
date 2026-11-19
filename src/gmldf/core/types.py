@@ -142,6 +142,7 @@ class PipelinePayload(Manifest):
     selected_trial_id: Name
     dependencies: Annotated[dict[Text, Text], Field(min_length=1)]
     preprocessing: list[Text]
+    class_labels: list[str | int] = Field(default_factory=list, exclude_if=lambda value: not value)
     checksum: Checksum
     _content: bytes | None = PrivateAttr(default=None)
 
