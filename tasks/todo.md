@@ -1285,7 +1285,7 @@ python3 -m pytest tests/contract/execution/test_python_api.py -q
 
 <a id="t031"></a>
 
-### [ ] T031: Honor process cancellation and resource ownership
+### [x] T031: Honor process cancellation and resource ownership
 
 **Description:** Propagate deadlines/cancellation for this library invocation without managing the external platform's jobs.
 
@@ -1293,9 +1293,9 @@ python3 -m pytest tests/contract/execution/test_python_api.py -q
 
 **Acceptance criteria:**
 
-- [ ] Python/CLI cancellation and deadlines stop supported library-owned workers before reporting cancelled.
-- [ ] Caller-owned sessions survive cancellation/failure and shared providers receive safe deadline context.
-- [ ] No job-management SDK calls are made; externally launched job lifecycle remains the caller's responsibility.
+- [x] Python/CLI cancellation and deadlines stop supported library-owned workers before reporting cancelled.
+- [x] Caller-owned sessions survive cancellation/failure and shared providers receive safe deadline context.
+- [x] No job-management SDK calls are made; externally launched job lifecycle remains the caller's responsibility.
 
 **Verification:**
 
@@ -1303,7 +1303,7 @@ python3 -m pytest tests/contract/execution/test_python_api.py -q
 python3 -m pytest tests/contract/execution/test_process_cancellation.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T030, T018
 
@@ -1316,6 +1316,8 @@ python3 -m pytest tests/contract/execution/test_process_cancellation.py -q
 **Estimated scope:** Medium (3 files).
 
 <a id="t032"></a>
+
+**Evidence (2026-11-19):** 9 focused cases and 970 native integrated tests pass. Actual CLI SIGTERM observes a real isolated training PID, confirms exit before cancellation/exit130, and preserves result metadata. Scoped signal restoration; strict callback cancellation; earlier host/config deadlines; safe unrepresentable timeout rejection; explicit unsupported memory cap; preflight train stops before ingestion. Synchronous host-owned calls are cooperative between/after actions, not forcibly interrupted. Review deferred.
 
 ### [ ] T032: Verify user-launched Kubernetes invocation
 
@@ -1350,6 +1352,8 @@ python3 -m pytest tests/e2e/test_portability.py -m integration -q
 **Estimated scope:** Medium (3 files).
 
 <a id="t033"></a>
+
+**Coding checkpoint (2026-11-19):** Manifest and caller-launched artifact comparison present; no cluster/image/PVC/output evidence available. Real portability and host signal tests remain unverified; no workloads submitted.
 
 ### [ ] T033: Review the first integrated development milestone
 

@@ -11,6 +11,7 @@ from gmldf.automl.base import TrainingFailure, publication_failure
 from gmldf.core.config import METRIC_DIRECTIONS, WorkflowSpec, validate_config
 from gmldf.core.errors import FrameworkError
 from gmldf.core.events import RunEvents
+from gmldf.core.limits import apply_limits
 from gmldf.core.secrets import public_error
 from gmldf.core.types import (
     ArtifactRef,
@@ -33,11 +34,12 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
     if config.ml is not None and config.ml.input_transfer.enabled:
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.input_transfer")
     started = datetime.now(timezone.utc)
+    context = apply_limits(context, config.execution)
     try:
         providers.validate(config, context)
     except TrainingFailure as cause:
         if (
-            cause.cancelled is not True
+            (cause.cancelled is not True and cause.error.code != "RESOURCE_LIMIT")
             or cause.completed is not None
             or cause.trials
             or cause.artifact_writes
@@ -46,14 +48,16 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         finished = datetime.now(timezone.utc)
         return RunResult(
             identity=context.identity,
-            status="cancelled",
-            reason="cancelled",
+            status="cancelled" if cause.cancelled else "failed",
+            reason="cancelled" if cause.cancelled else "failed",
+            errors=[] if cause.cancelled else [cause.error],
             started_at=started,
             finished_at=finished,
             stages=[
                 StageRecord(
                     stage_id="preflight",
-                    status="cancelled",
+                    status="cancelled" if cause.cancelled else "failed",
+                    error=None if cause.cancelled else cause.error,
                     started_at=started,
                     finished_at=finished,
                 )
@@ -85,6 +89,12 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         requested = context.cancelled() if context.cancelled is not None else False
         if type(requested) is not bool:
             raise FrameworkError("EXECUTION_FAILED", path="context.cancelled")
+        if (
+            not requested
+            and context.deadline is not None
+            and datetime.now(timezone.utc) >= context.deadline
+        ):
+            raise FrameworkError("RESOURCE_LIMIT", path="context.deadline")
         return requested
 
     def execute(stage_id, dependencies, action, accept):

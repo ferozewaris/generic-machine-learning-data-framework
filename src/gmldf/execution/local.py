@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from gmldf.core.config import ConfigError, WorkflowSpec, load_config, validate_config
 from gmldf.core.errors import FrameworkError
+from gmldf.core.limits import apply_limits
 from gmldf.core.secrets import redact
 from gmldf.core.types import RunContext, RunEvent, RunIdentity, RunResult
 from gmldf.data_io.local_publish import publish
@@ -64,6 +65,7 @@ def run_local(
     allow_pickle: bool = False,
     event_recorder: Callable[[RunEvent], None] | None = None,
     entry_point: str = "python",
+    cancelled: Callable[[], bool] | None = None,
 ) -> RunResult:
     if type(allow_pickle) is not bool:
         raise ConfigError("allow_pickle", "boolean_required")
@@ -80,6 +82,7 @@ def run_local(
             trusted_artifact_roots=tuple(trusted_artifact_roots),
             allow_pickle=allow_pickle,
             event_recorder=event_recorder,
+            cancelled=cancelled,
         ),
         entry_point=entry_point,
     )
@@ -171,7 +174,10 @@ def invoke(config_input, host: HostContext, *, entry_point: str = "python") -> R
         + (["local_pickle_load"] if allow_pickle else []),
     )
     context = bind_context(context, host, engine=workflow.engine)
-    capabilities = providers.validate(workflow, context)
+    context = apply_limits(context, workflow.execution)
+    capabilities = providers.validate(
+        workflow, context.model_copy(update={"cancelled": None, "deadline": None})
+    )
     environment = dict(identity.environment)
     for capability in capabilities:
         environment.update({package: version(package) for package in capability.dependencies})

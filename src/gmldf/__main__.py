@@ -11,21 +11,24 @@ from gmldf.core.secrets import public_error
 
 def _run(args) -> int:
     from gmldf.core.secrets import public_error
+    from gmldf.execution.context import process_cancellation
     from gmldf.execution.local import exit_code, run_local
 
     try:
-        result = run_local(
-            args.config,
-            profile=args.profile,
-            run_id=args.run_id,
-            output_dir=args.output_dir,
-            trusted_artifact_roots=args.trusted_artifact_root,
-            allow_pickle=args.allow_pickle,
-            entry_point="cli",
-            event_recorder=lambda event: print(
-                event.model_dump_json(), file=sys.stderr, flush=True
-            ),
-        )
+        with process_cancellation() as cancelled:
+            result = run_local(
+                args.config,
+                profile=args.profile,
+                run_id=args.run_id,
+                output_dir=args.output_dir,
+                trusted_artifact_roots=args.trusted_artifact_root,
+                allow_pickle=args.allow_pickle,
+                entry_point="cli",
+                cancelled=cancelled,
+                event_recorder=lambda event: print(
+                    event.model_dump_json(), file=sys.stderr, flush=True
+                ),
+            )
     except (Exception, KeyboardInterrupt) as cause:
         error = public_error(cause)
         print(json.dumps({"error": error.model_dump(mode="json")}), file=sys.stderr)

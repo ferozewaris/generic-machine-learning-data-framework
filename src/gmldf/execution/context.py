@@ -1,6 +1,8 @@
 """Caller-owned host resources and invocation settings; no platform job client."""
 
+import signal
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -66,3 +68,22 @@ def bind_context(context: RunContext, host: HostContext, *, engine: Engine) -> R
         return RunContext.model_validate(values)
     except ValidationError as cause:
         raise ConfigError("context", "invalid_host_context") from cause
+
+
+@contextmanager
+def process_cancellation():
+    """CLI-only signal bridge; Python callers retain their own signal policy."""
+    requested = False
+
+    def request(signum, frame):
+        nonlocal requested
+        requested = True
+
+    previous = {}
+    try:
+        for signum in (signal.SIGINT, signal.SIGTERM):
+            previous[signum] = signal.signal(signum, request)
+        yield lambda: requested
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)

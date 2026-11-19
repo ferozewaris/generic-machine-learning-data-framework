@@ -29,8 +29,10 @@ contract; `allowed_capabilities=None` selects implemented provider permissions,
 while an explicit sequence restricts them (an empty sequence denies all).
 
 `deadline` is an aware UTC-compatible datetime and `cancelled` is a zero-argument
-callback returning an exact bool. Training workers honor these fields. General
-invocation handling remains T031 until its evidence is recorded. Unsupported
+callback returning an exact bool. Training workers honor these fields with confirmed owned-process stop/reaping.
+Other synchronous actions check before and after returning; a host-owned blocking
+call is not forcibly interrupted. Configured execution timeout can shorten a
+caller deadline. Unenforced process-wide memory limits reject explicitly. Unsupported
 settings reject with safe structured errors before business access where possible.
 
 The context can bind a caller's `engine_session` with an explicit matching
