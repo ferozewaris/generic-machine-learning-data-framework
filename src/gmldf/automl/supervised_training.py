@@ -9,10 +9,12 @@ from time import monotonic
 from gmldf.automl.base import TrainingFailure, publication_failure
 from gmldf.automl.candidates.profiles import runtime_dependencies
 from gmldf.automl.candidates.sklearn_classification import fit_classifier
+from gmldf.automl.candidates.sklearn_regression import fit_regressor
 from gmldf.automl.classification import (
     classification_score,
 )
 from gmldf.automl.default_spaces import resolve_search
+from gmldf.automl.regression import regression_score
 from gmldf.automl.selection import select_winner
 from gmldf.automl.workers import (
     TrainingBudget,
@@ -120,6 +122,7 @@ class SupervisedTrainer:
                     try:
                         score = run_in_worker(
                             _trial_score,
+                            self.task,
                             split.train,
                             split.validation,
                             split.target,
@@ -127,8 +130,8 @@ class SupervisedTrainer:
                             domain.algorithm,
                             parameters,
                             spec.evaluation.metric,
-                            split.classes,
-                            split.positive_label,
+                            getattr(split, "classes", ()),
+                            getattr(split, "positive_label", None),
                             worker_context,
                             budget=budget,
                         )
@@ -196,14 +199,15 @@ class SupervisedTrainer:
             started = monotonic()
             pipeline, predictions, signature, test_score = run_in_worker(
                 _assess,
+                self.task,
                 training,
                 split.test,
                 split.target,
                 features,
                 selected,
                 spec.evaluation.metric,
-                split.classes,
-                split.positive_label,
+                getattr(split, "classes", ()),
+                getattr(split, "positive_label", None),
                 worker_context,
                 budget=budget,
             )
@@ -232,7 +236,14 @@ class SupervisedTrainer:
             if spec.refit_on_all_data:
                 started = monotonic()
                 payload, signature = run_in_worker(
-                    _refit, dataset, split.target, features, selected, worker_context, budget=budget
+                    _refit,
+                    self.task,
+                    dataset,
+                    split.target,
+                    features,
+                    selected,
+                    worker_context,
+                    budget=budget,
                 )
                 if tuple(completed.feature_signature) != signature:
                     raise FrameworkError("DATA_INVALID", path="ml.refit.signature")
@@ -294,14 +305,15 @@ def _reference(payload, run_id, role):
     )
 
 
-def serialize_classifier(model, selected):
+def _serialize(task, model, selected):
     if model.algorithm != selected.algorithm or model.parameters != selected.parameters:
         raise FrameworkError("DATA_INVALID", path="ml.model")
     content = pickle.dumps(model, protocol=5)
+    variant = "classifier" if task == "classification" else "regressor"
     return PipelinePayload(
-        task="classification",
-        format="gmldf.sklearn.classifier.pickle.v1",
-        class_labels=list(model.classes),
+        task=task,
+        format=f"gmldf.sklearn.{variant}.pickle.v1",
+        class_labels=list(model.classes) if task == "classification" else [],
         selected_trial_id=selected.trial_id,
         dependencies={**SKLEARN_DEPENDENCIES, **runtime_dependencies()},
         preprocessing=[model.preprocessing._configuration],
@@ -309,7 +321,28 @@ def serialize_classifier(model, selected):
     ).with_content(content)
 
 
+def _fit(task, training, target, features, algorithm, parameters, context):
+    fitter = fit_classifier if task == "classification" else fit_regressor
+    return fitter(
+        training,
+        target=target,
+        features=features,
+        algorithm=algorithm,
+        parameters=parameters,
+        context=context,
+    )
+
+
+def _score(task, actual, predicted, metric, classes, positive_label):
+    if task == "classification":
+        return classification_score(
+            actual, predicted, metric=metric, classes=classes, positive_label=positive_label
+        )
+    return regression_score(actual, predicted, metric=metric)
+
+
 def _trial_score(
+    task,
     train,
     validation,
     target,
@@ -321,83 +354,58 @@ def _trial_score(
     positive_label,
     context,
 ):
-    model = fit_classifier(
-        train,
-        target=target,
-        features=features,
-        algorithm=algorithm,
-        parameters=parameters,
-        context=context,
-    )
+    model = _fit(task, train, target, features, algorithm, parameters, context)
     predicted = (
         model.predict_proba(validation)
-        if metric in {"roc_auc", "log_loss"}
+        if task == "classification" and metric in {"roc_auc", "log_loss"}
         else model.predict(validation)
     )
-    return classification_score(
-        validation.handle[target],
-        predicted,
-        metric=metric,
-        classes=classes,
-        positive_label=positive_label,
-    )
+    return _score(task, validation.handle[target], predicted, metric, classes, positive_label)
 
 
-def _assess(training, test, target, features, selected, metric, classes, positive_label, context):
+def _assess(
+    task, training, test, target, features, selected, metric, classes, positive_label, context
+):
     import pandas as pd
 
-    model = fit_classifier(
-        training,
-        target=target,
-        features=features,
-        algorithm=selected.algorithm,
-        parameters=selected.parameters,
-        context=context,
-    )
-    labels, probabilities = model.predict(test), model.predict_proba(test)
-    score = classification_score(
-        test.handle[target],
-        probabilities if metric in {"roc_auc", "log_loss"} else labels,
-        metric=metric,
-        classes=classes,
-        positive_label=positive_label,
-    )
-    dtype = "string" if type(model.classes[0]) is str else "int64"
-    frame = pd.DataFrame(
-        {
-            "prediction": pd.Series(labels, dtype="string" if dtype == "string" else "Int64"),
-            **{f"probability_{i}": probabilities[:, i] for i in range(len(model.classes))},
-        }
-    )
+    model = _fit(task, training, target, features, selected.algorithm, selected.parameters, context)
+    labels = model.predict(test)
+    columns = []
+    if task == "classification":
+        probabilities = model.predict_proba(test)
+        dtype = "string" if type(model.classes[0]) is str else "int64"
+        frame = pd.DataFrame(
+            {
+                "prediction": pd.Series(labels, dtype="string" if dtype == "string" else "Int64"),
+                **{f"probability_{i}": probabilities[:, i] for i in range(len(model.classes))},
+            }
+        )
+        columns = [
+            ColumnSpec(name=f"probability_{i}", dtype="float64", nullable=False)
+            for i in range(len(model.classes))
+        ]
+        assessed = probabilities if metric in {"roc_auc", "log_loss"} else labels
+    else:
+        dtype = "float64"
+        frame = pd.DataFrame({"prediction": labels})
+        assessed = labels
+    score = _score(task, test.handle[target], assessed, metric, classes, positive_label)
     predictions = DatasetRef(
         id="test_predictions",
         engine="pandas",
         materialization="memory",
-        columns=[
-            ColumnSpec(name="prediction", dtype=dtype, nullable=False),
-            *[
-                ColumnSpec(name=f"probability_{i}", dtype="float64", nullable=False)
-                for i in range(len(model.classes))
-            ],
-        ],
+        columns=[ColumnSpec(name="prediction", dtype=dtype, nullable=False), *columns],
         row_count=len(frame),
         source_version=test.source_version,
     ).with_handle(frame)
     return (
-        serialize_classifier(model, selected),
+        _serialize(task, model, selected),
         predictions,
         model.preprocessing.input_signature,
         score,
     )
 
 
-def _refit(dataset, target, features, selected, context):
-    model = fit_classifier(
-        dataset,
-        target=target,
-        features=features,
-        algorithm=selected.algorithm,
-        parameters=selected.parameters,
-        context=context,
-    )
-    return serialize_classifier(model, selected), model.preprocessing.input_signature
+def _refit(task, dataset, target, features, selected, context):
+    model = _fit(task, dataset, target, features, selected.algorithm, selected.parameters, context)
+    return _serialize(task, model, selected), model.preprocessing.input_signature
