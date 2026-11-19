@@ -165,6 +165,10 @@ def load(reference: ArtifactRef, context: RunContext) -> "Predictor":
         from gmldf.model_lifecycle.regressors import RegressorPredictor
 
         predictor_type = RegressorPredictor
+    elif result.pipeline.task == "clustering":
+        from gmldf.model_lifecycle.clusters import ClusterPredictor
+
+        predictor_type = ClusterPredictor
     return predictor_type(
         model=result.model,
         feature_signature=tuple(result.feature_signature),

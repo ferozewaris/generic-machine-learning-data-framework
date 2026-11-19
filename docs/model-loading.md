@@ -125,3 +125,11 @@ approved-root, separate pickle permission and exact sklearn dependency checks.
 It validates the concrete mean/Ridge model, parameters, fitted rows, preprocessing
 and feature signatures, and returns one finite float64 `prediction` column.
 Public loading and inference never fit. Regression has no class/probability map.
+
+KMeans uses `gmldf.sklearn.kmeans.pickle.v1`, the same explicit trust/pickle gates,
+and exact sklearn dependencies. The loader verifies held-out assessment metadata,
+fit counts, row/feature signatures, preprocessing, seed/parameters, centers and
+stored labels. Prediction preserves the declared unique nonnull row ID and returns
+`row_id_column` plus integer `cluster`. IDs are required inputs but never learned
+features. Cluster labels remain stable for the same fitted artifact; a separate
+full-data-refitted artifact may label clusters differently.
