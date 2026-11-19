@@ -1124,9 +1124,9 @@ python3 -m pytest tests/contract/core/test_events.py tests/e2e/test_redaction.py
 
 **Estimated scope:** Medium (4 files).
 
-<a id="t027"></a>
-
 **Evidence (2026-11-18):** 386 core/lifecycle checks and 44 event/training-CLI/clean-install checks pass; workflow suite 83 and search suite 16 pass. Run/stage/trial/output events, fingerprints, safe bounded sink failures, JSONL and CLI privacy implemented. Integrated run exposed generated prediction aliases rejected by the event schema; regression reproduced and corrected, affected paths rechecked. Full integrated recheck follows API work. Separate review deferred at user request.
+
+<a id="t027"></a>
 
 ### [x] T027: Verify a clean local installation milestone
 
@@ -1203,9 +1203,9 @@ python3 -m pytest tests/integration/execution/test_container.py -m integration -
 
 **Estimated scope:** Medium (4 files).
 
-<a id="t029"></a>
-
 **Implementation checkpoint (2026-11-18):** Nonroot example image, allowlisted build context, durable read-only input/writable output invocation and real-daemon acceptance test implemented. Docker info fails because local daemon socket is absent. Build/Linux dependency resolution/smoke evidence blocked, so task remains unchecked.
+
+<a id="t029"></a>
 
 ### [x] T029: Accept an existing host context
 
@@ -1237,9 +1237,9 @@ python3 -m pytest tests/unit/execution/test_host_context.py -q
 
 **Estimated scope:** Medium (3 files).
 
-<a id="t030"></a>
-
 **Evidence (2026-11-18):** 65 host-context/API/CLI/install/search checks pass, with 5 context and 7 public API cases written RED first. Public config forms share CLI invocation/provider/workflow path; no backend eager imports, no job-control API, explicit policy/permissions, private session binding and worker stripping. Real injected Spark/DuckDB engine sessions remain verified by their later provider tasks; pandas rejects session injection. Separate review deferred.
+
+<a id="t030"></a>
 
 ### [x] T030: Expose the public Python invocation API
 
@@ -1315,9 +1315,9 @@ python3 -m pytest tests/contract/execution/test_process_cancellation.py -q
 
 **Estimated scope:** Medium (3 files).
 
-<a id="t032"></a>
-
 **Evidence (2026-11-19):** 9 focused cases and 970 native integrated tests pass. Actual CLI SIGTERM observes a real isolated training PID, confirms exit before cancellation/exit130, and preserves result metadata. Scoped signal restoration; strict callback cancellation; earlier host/config deadlines; safe unrepresentable timeout rejection; explicit unsupported memory cap; preflight train stops before ingestion. Synchronous host-owned calls are cooperative between/after actions, not forcibly interrupted. Review deferred.
+
+<a id="t032"></a>
 
 ### [ ] T032: Verify user-launched Kubernetes invocation
 
@@ -1351,9 +1351,9 @@ python3 -m pytest tests/e2e/test_portability.py -m integration -q
 
 **Estimated scope:** Medium (3 files).
 
-<a id="t033"></a>
-
 **Coding checkpoint (2026-11-19):** Manifest and caller-launched artifact comparison present; no cluster/image/PVC/output evidence available. Real portability and host signal tests remain unverified; no workloads submitted.
+
+<a id="t033"></a>
 
 ### [ ] T033: Review the first integrated development milestone
 
@@ -1427,9 +1427,9 @@ python3 -m pytest tests/contract/processing -q
 
 **Estimated scope:** Medium (3 files).
 
-<a id="t035"></a>
-
 **Evidence (2026-11-19):** Shared backend-neutral fixture/doc defines row and relational/null/ordering/timezone/precision semantics and explicit unsupported cases.16 actual row cases plus6 invalid-parameter checks and existing provider tests pass (54 processing,89 connected processing/workflow/API/clean data install).11RED cases preceded rename/filter/fill and lossless integer-cast guard. Source frames remain unchanged; no eval/SQL dispatch. Build/lint/format/diff pass. Relational implementation remains T036, other engine parity remains later tasks; separate review deferred.
+
+<a id="t035"></a>
 
 ### [x] T035: Extend pandas row transformations
 
@@ -1460,9 +1460,9 @@ python3 -m pytest tests/contract/processing/test_pandas_rows.py -q
 
 **Estimated scope:** Small (2 files).
 
-<a id="t036"></a>
-
 **Evidence (2026-11-19):** Shared backend-neutral fixture/doc defines row and relational/null/ordering/timezone/precision semantics and explicit unsupported cases.16 actual row cases plus6 invalid-parameter checks and existing provider tests pass (54 processing,89 connected processing/workflow/API/clean data install).11RED cases preceded rename/filter/fill and lossless integer-cast guard. Source frames remain unchanged; no eval/SQL dispatch. Build/lint/format/diff pass. Relational implementation remains T036, other engine parity remains later tasks; separate review deferred.
+
+<a id="t036"></a>
 
 ### [x] T036: Support pandas joins and aggregates
 
@@ -1535,11 +1535,11 @@ python3 -m pytest tests/contract/processing/test_causal_features.py -q
 
 **Estimated scope:** Small (2 files).
 
-<a id="t038"></a>
-
 **Evidence (2026-11-19):** 14RED→14 causal feature cases pass;86 processing tests pass. Group-local observation lags and shifted complete rolling means, explicit aware cutoff and null/drop/error history policy; future-target mutation cannot alter prior values, and schemas/order persist without mutation. Duplicate/unordered/naive/nonfinite/colliding inputs reject. This is a data-preparation capability, not exogenous support in existing univariate trainers. Review deferred; integrated recheck follows.
 
-### [ ] T038: Fit reusable preprocessing inside a training fold
+<a id="t038"></a>
+
+### [x] T038: Fit reusable preprocessing inside a training fold
 
 **Description:** Choose only transformations needed by the classification example; feature selection can follow through the same contract.
 
@@ -1547,9 +1547,9 @@ python3 -m pytest tests/contract/processing/test_causal_features.py -q
 
 **Acceptance criteria:**
 
-- [ ] Approved imputers/encoders/scalers/feature selectors fit only training rows and expose a stable persisted feature signature.
-- [ ] Validation-only categories/extreme values do not affect statistics; inference uses stored policies and never refits.
-- [ ] Serialization/reload preserves signature and transformed values; optional full-data refit learns a distinct preprocessing instance without mutating evaluated statistics.
+- [x] Approved imputers/encoders/scalers/feature selectors fit only training rows and expose a stable persisted feature signature.
+- [x] Validation-only categories/extreme values do not affect statistics; inference uses stored policies and never refits.
+- [x] Serialization/reload preserves signature and transformed values; optional full-data refit learns a distinct preprocessing instance without mutating evaluated statistics.
 
 **Verification:**
 
@@ -1557,7 +1557,7 @@ python3 -m pytest tests/contract/processing/test_causal_features.py -q
 python3 -m pytest tests/contract/processing/test_fitted_preprocessing.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T036, T022
 
@@ -1568,6 +1568,8 @@ python3 -m pytest tests/contract/processing/test_fitted_preprocessing.py -q
 - `pyproject.toml`
 
 **Estimated scope:** Medium (3 files).
+
+**Evidence (2026-11-19):** 15 fitted-preprocessing and101processing checks pass;1040native integrated tests pass (1external portability case deselected). Imputation/encoding/scaling/variance selection fit only supplied train data; unknown categories/extreme validation values cannot alter fitted state; transform never refits, serialized owned state and independent full-data refit preserve evaluated state. New sklearn1.9.1 optional extra independently installs from the wheel via standard pip/constraints, pip check and isolated imports pass. Build/lint/format/diff pass. Standalone provider integration into non-forecast ML workflows remains T046 onward. Separate review deferred.
 
 <a id="t039"></a>
 

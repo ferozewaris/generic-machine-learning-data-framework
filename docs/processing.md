@@ -114,3 +114,56 @@ rolling means are float64. Missing-history policy is explicit. The source frame
 and its declared signature remain unchanged. This step does not expand a model's
 supported feature set: current univariate naive/ARIMA trainers still reject
 configured exogenous features until that model contract is implemented.
+
+## Fold-fitted preprocessing
+
+The standalone preprocessing provider uses the optional `sklearn` profile:
+
+```python
+from gmldf.processing.preprocessing import FeatureSpec, fit_preprocessor
+
+spec = FeatureSpec(
+    features=["amount", "category"],
+    numeric=["amount"],
+    categorical=["category"],
+    numeric_imputation="median",
+    categorical_imputation="most_frequent",
+    scaler="standard",
+    unknown_categories="ignore",
+    selector="variance",
+)
+fitted = fit_preprocessor(training_dataset, spec, run_context)
+validation_matrix = fitted.transform(validation_dataset)
+```
+
+The caller explicitly grants `pandas_sklearn_preprocess`. Numeric and categorical
+roles must be disjoint and cover the configured features exactly; extra target
+columns are excluded. Imputation/scaling/selection default to `none`; unknown
+categories default to `error`. The supported selector removes zero-variance
+features learned in the training fold. All-missing training features reject.
+There is no arbitrary class/import/callable dispatch.
+
+Only the supplied training dataset enters fit. Transform validates names/types
+and reuses the fitted policies; it does not fit, infer categories from validation,
+or revise statistics. The input signature preserves selected feature order;
+the output signature follows explicit numeric/categorical branches and the fitted
+encoder/selector. Empty inference yields an empty matrix with that same width.
+Refitting on all data requires another explicit fit and produces a distinct
+instance without changing evaluated statistics.
+
+Numeric model inputs become float64. One-hot categorical outputs remain sparse
+when combined density permits it; the provider does not force a dense expansion.
+The returned matrix is a native sklearn-compatible array/sparse matrix, not a new
+processing engine or dataframe facade. Source frames remain unchanged. The fitted
+component is serializable with its owning model pipeline; native loading belongs
+to the approved model-bundle trust boundary. There is no standalone untrusted
+pickle-loader API. Configuring classification/regression/clustering workflows
+with this component remains the corresponding later AutoML task.
+
+Implementation follows the official [ColumnTransformer](https://scikit-learn.org/stable/modules/generated/sklearn.compose.ColumnTransformer.html),
+[SimpleImputer](https://scikit-learn.org/stable/modules/generated/sklearn.impute.SimpleImputer.html),
+[OneHotEncoder](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.OneHotEncoder.html),
+[StandardScaler](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.StandardScaler.html)
+and [VarianceThreshold](https://scikit-learn.org/stable/modules/generated/sklearn.feature_selection.VarianceThreshold.html)
+contracts. The exercised profile is scikit-learn1.9.1 on CPython3.11.18/macOS arm64;
+its dependency constraints are in `requirements/sklearn.txt`.
