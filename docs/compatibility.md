@@ -13,7 +13,9 @@ This table distinguishes profiles to test from verified behavior. Only an execut
 | Clean offline pip install / local CSV recipe | Verified | T012:4 e2e cases, newly built wheel, isolated runtime/dev environments, config-only path changes and offline build |
 | Local Parquet / PyArrow26.0.1 / pinned pandas profile | Verified | T013:26 nativeParquet cases,4 format permutations, missing-extra rejection in a clean CSV-only pip install |
 | pandas select/cast/sort / pinned local pandas profile | Verified | T008:23 real pandas contract tests, stable ordering, strict casts, native handles and untouched inputs |
-| Further pandas/Spark/Polars/DuckDB processing | Planned | T034–T045 |
+| Native pandas/Polars/DuckDB row/relational processing and local CSV invocation | Verified | T034–T042; strict typed operations/joins/aggregates and independent optional installs; per-provider limits in processing docs |
+| Native Spark row/relational processing / PySpark4.3.0, Py4J0.10.9.9, Temurin21.0.13.1+2, CPython3.11.18 macOS arm64 | Verified processing provider | T043/T044:41 real JVM checks, also in a Spark-only pip environment; no public Spark CSV or remote platform claim |
+| Explicit bounded local Polars → pandas training transfer | Verified | T045:15 focused checks, independent pip profile, actual naive/ARIMA recipe; distributed/unlisted routes reject |
 | Forecast data/temporal holdout validation / pinned local pandas profile | Verified | T014:27 tests;731 synthetic daily rows, exact675/28/28 windows, alternate frequency/columns |
 | Explicit naive forecast candidate / pinned local pandas profile | Verified | T015:17 native-state and15 evaluation tests, causal MAE/fit accounting/JSON precision |
 | Explicit ARIMA forecast candidate / statsmodels0.15.0 pinned profile | Verified | T016:45 native/evaluation contracts;675 training rows, origin forecasts, safe failures and causal MAE |
@@ -27,10 +29,11 @@ This table distinguishes profiles to test from verified behavior. Only an execut
 | Local naive/ARIMA training workflow and CLI / pinned local profiles | Verified | T020: real CSV pipelines and CLI with evaluated/refit identities, safe failures, required outputs and exact selected dependency metadata |
 | Local trusted inference workflow/CLI and forecasting CSV/Parquet recipe | Verified | T023/T024: actual artifact origins, no fitting, explicit trust/pickle permission, immutable resolution and required-output semantics; four format/refit recipe cases with independent MAE and1e-6 parity |
 | Workflow failure/receipt/retry contracts / pinned local profiles | Verified | T025: confirmed vs uncertain model publication, direct/workflow evidence, failed-attempt reservation, strict append preflight, dependency matrix and confirmed preflight cancellation |
-| Other requested ML task/backend integrations | Planned | T046–T056 |
+| Local sklearn classification / scikit-learn1.9.1 and pinned sklearn profile | Verified local profile | T046–T048: stratified protocol, fold-local preprocessing, explicit prior/logistic candidates, bounded search/assessment/refit, trusted loading and native/transfer Python/CLI recipes |
+| Regression/clustering, XGBoost, Prophet, PySpark ML, group/time/CV protocols | Planned | T049–T056 |
 | Cloud/database/catalog connectors and Delta outputs | Planned | T059–T072 |
 | MLflow lifecycle | Planned | T057–T058 |
-| User-launched container/Kubernetes invocation | Planned | T028, T032 |
+| User-launched container/Kubernetes invocation | Examples implemented; live evidence unavailable | T028/T032; Docker daemon, cluster/PVCs and caller-launched result evidence unavailable |
 | Existing Databricks/Snowflake/AWS hosts | Planned | T073–T077 |
 
 Unknown combinations are unsupported. The package must fail explicitly rather than infer another engine, add algorithms, or collect data without explicit bounds.
@@ -39,6 +42,6 @@ See [host-profile requirements](decisions/host-compatibility.md) and the [comple
 
 Tested core dependency versions: Pydantic 2.14.3, pydantic-core 2.50.4, PyYAML 6.0.3. This evidence does not verify any processing engine, connector, model, external host, or public PyPI installation.
 
-Tested local CSV optional profile: pandas3.1.1, NumPy2.4.6, python-dateutil4.0.0, tzdata2026.6. These exact versions are pinned in `.[pandas]` and checked by its local reader declaration. Total current suite:914 tests. Local data coordination, CLI and clean-install CSV recipe are verified; Parquet is additionally verified with PyArrow26.0.1; cancellation/recovery and remote hosts remain pending.
+Tested local CSV optional profile: pandas3.1.1, NumPy2.4.6, python-dateutil4.0.0, tzdata2026.6. These exact versions are pinned in `.[pandas]` and checked by its local reader declaration. Latest completed integrated snapshot:1207 native checks plus41 separately selected Spark checks. A clean sklearn-only pip profile additionally passes25classification checks. Current evidence is recorded in the task backlog. Local data coordination, CLI, cancellation/recovery and clean pip installations are verified; remote hosts remain pending.
 
 The optional `.[arima]` runtime profile is pinned in pyproject.toml and checked by the `pandas_arima` fit declaration, including statsmodels, SciPy and transitive runtime versions. This evidence covers local univariate candidates and trusted native loading, with owned search/assessment/refit workers; local training workflows are implemented, local trusted inference and the forecasting recipe are verified; remote execution remains pending.

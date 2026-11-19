@@ -1,0 +1,63 @@
+schema_version: 1
+name: generic-classification
+kind: train
+engine: pandas
+execution:
+  profile: local
+input_dataset: raw
+sources:
+- id: raw
+  connector: csv
+  location: input.csv
+  columns:
+    x: float64
+    segment: string
+    label: string
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_values:
+    - 'NULL'
+steps: []
+outputs:
+- id: test_predictions
+  dataset: ml.test_predictions
+  connector: csv
+  location: test-predictions.csv
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_value: 'NULL'
+ml:
+  task: classification
+  features:
+  - x
+  - segment
+  target: label
+  preprocessing:
+    numeric:
+    - x
+    categorical:
+    - segment
+    scaler: standard
+    unknown_categories: ignore
+  algorithms:
+  - name: sklearn.dummy_classifier
+  - name: sklearn.logistic_regression
+    search_space:
+      C:
+      - 0.1
+      - 1.0
+  evaluation:
+    metric: accuracy
+    greater_is_better: true
+  tuning:
+    max_trials: 3
+    timeout_seconds: 60.0
+    seed: 42
+  split:
+    method: stratified_holdout
+    validation_fraction: 0.2
+    test_fraction: 0.2
+    seed: 42
+  refit_on_all_data: false

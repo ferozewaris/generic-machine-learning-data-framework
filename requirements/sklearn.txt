@@ -1,4 +1,4 @@
-# Verified preprocessing profile: CPython3.11.18/macOS arm64.
+# Verified preprocessing/classification profile: CPython3.11.18/macOS arm64.
 annotated-types==0.8.0
 cloudpickle==3.1.3
 joblib==1.6.0

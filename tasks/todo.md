@@ -1841,7 +1841,7 @@ python3 -m pytest tests/contract/processing/test_transfers.py -q
 
 <a id="t046"></a>
 
-### [ ] T046: Implement explicit classification evaluation
+### [x] T046: Implement explicit classification evaluation
 
 **Description:** Provide a first-release classification protocol; synthetic examples choose their own metric/candidates rather than setting library-wide defaults.
 
@@ -1849,9 +1849,9 @@ python3 -m pytest tests/contract/processing/test_transfers.py -q
 
 **Acceptance criteria:**
 
-- [ ] Validate an explicit classification task, compatible configured metric, and user algorithm list; no task/metric/candidate inference.
-- [ ] Stratified holdout separates train/validation/test, validates labels/class support, and fits preprocessing only within training.
-- [ ] Selection/refit/test reuses the existing metric-direction, budget, failure, and immutable-result contracts.
+- [x] Validate an explicit classification task, compatible configured metric, and user algorithm list; no task/metric/candidate inference.
+- [x] Stratified holdout separates train/validation/test, validates labels/class support, and fits preprocessing only within training.
+- [x] Selection/refit/test reuses the existing metric-direction, budget, failure, and immutable-result contracts.
 
 **Verification:**
 
@@ -1859,7 +1859,7 @@ python3 -m pytest tests/contract/processing/test_transfers.py -q
 python3 -m pytest tests/unit/automl/test_classification_protocol.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Gate:** Record concrete candidate variants and assessment semantics as technical compatibility choices; users still explicitly configure task/candidates/metric.
 
@@ -1873,9 +1873,11 @@ python3 -m pytest tests/unit/automl/test_classification_protocol.py -q
 
 **Estimated scope:** Medium (3 files).
 
+**Evidence (2026-11-19):** Explicit stratified protocol and sklearn prior/logistic candidates integrated with fold-local preprocessing, versioned domains, validation-only bounded worker trials, untouched test assessment, shared immutable TrainingResult and distinct full-data refit.16protocol/6config/11nativecandidate/6training/12trustedlifecycle checks and4public pandas/Polars-transfer recipe cases verify the relevant boundaries.314connected AutoML checks and final1207native integrated tests pass (1external portability case deselected); build/lint/format/diff pass. A clean standard-pip sklearn-only environment passes25candidate/lifecycle/pandas-recipe checks with no Arrow/Polars/DuckDB/Spark/statsmodels installed (2Polars cases deliberately deselected for that profile). No separate review performed.
+
 <a id="t047"></a>
 
-### [ ] T047: Fit scikit-learn classification candidates
+### [x] T047: Fit scikit-learn classification candidates
 
 **Description:** Deliver this automl capability through the provider contracts, keeping previously completed paths working.
 
@@ -1883,9 +1885,9 @@ python3 -m pytest tests/unit/automl/test_classification_protocol.py -q
 
 **Acceptance criteria:**
 
-- [ ] Explicitly listed baseline/estimator train and predict through existing candidate contracts with validated search spaces. Its default search domains are registered and overridable.
-- [ ] Returned predictions/probabilities match metric requirements; invalid label/candidate pairs fail before fitting.
-- [ ] Reloaded full pipelines preserve predictions and feature signature without test-set selection.
+- [x] Explicitly listed baseline/estimator train and predict through existing candidate contracts with validated search spaces. Its default search domains are registered and overridable.
+- [x] Returned predictions/probabilities match metric requirements; invalid label/candidate pairs fail before fitting.
+- [x] Reloaded full pipelines preserve predictions and feature signature without test-set selection.
 
 **Verification:**
 
@@ -1893,7 +1895,7 @@ python3 -m pytest tests/unit/automl/test_classification_protocol.py -q
 python3 -m pytest tests/contract/automl/test_sklearn_classification.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T046, T018, T086
 
@@ -1905,9 +1907,11 @@ python3 -m pytest tests/contract/automl/test_sklearn_classification.py -q
 
 **Estimated scope:** Medium (3 files).
 
+**Evidence (2026-11-19):** Explicit stratified protocol and sklearn prior/logistic candidates integrated with fold-local preprocessing, versioned domains, validation-only bounded worker trials, untouched test assessment, shared immutable TrainingResult and distinct full-data refit.16protocol/6config/11nativecandidate/6training/12trustedlifecycle checks and4public pandas/Polars-transfer recipe cases verify the relevant boundaries.314connected AutoML checks and final1207native integrated tests pass (1external portability case deselected); build/lint/format/diff pass. A clean standard-pip sklearn-only environment passes25candidate/lifecycle/pandas-recipe checks with no Arrow/Polars/DuckDB/Spark/statsmodels installed (2Polars cases deliberately deselected for that profile). No separate review performed.
+
 <a id="t048"></a>
 
-### [ ] T048: Prove generic classification acceptance
+### [x] T048: Prove generic classification acceptance
 
 **Description:** Classification is equal-status first-release scope, using the same public contracts as the other tasks.
 
@@ -1915,9 +1919,9 @@ python3 -m pytest tests/contract/automl/test_sklearn_classification.py -q
 
 **Acceptance criteria:**
 
-- [ ] Synthetic binary classification completes config-driven train/save/load/infer using existing public workflow/lifecycle contracts.
-- [ ] Tests prove fold-local preprocessing and no inference fit calls, including an unseen-category case.
-- [ ] Metrics, immutable bundle identities, failures, and any explicitly listed baseline appear in evidence without use-case-specific source edits.
+- [x] Synthetic binary classification completes config-driven train/save/load/infer using existing public workflow/lifecycle contracts.
+- [x] Tests prove fold-local preprocessing and no inference fit calls, including an unseen-category case.
+- [x] Metrics, immutable bundle identities, failures, and any explicitly listed baseline appear in evidence without use-case-specific source edits.
 
 **Verification:**
 
@@ -1925,7 +1929,7 @@ python3 -m pytest tests/contract/automl/test_sklearn_classification.py -q
 python3 -m pytest tests/e2e/test_classification.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T047, T024
 
@@ -1937,6 +1941,8 @@ python3 -m pytest tests/e2e/test_classification.py -q
 - `docs/classification.md`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence (2026-11-19):** Complete static synthetic classification recipe through CLI/Python, train/save/load/infer and both evaluated/refit policies;4pandas/explicitPolars-transfer cases pass. Persisted immutable identities, class/probability mapping, only-listed baseline/logistic evidence, fold-local/unseen-category behavior and inference with native fit methods forbidden are verified.1207native integrated checks pass in230.22s (1external portability case deselected); clean sklearn-only pip environment passes25related checks with no Arrow or unrelated engines/models. Build/lint/format/diff pass. Regression protocol tests prepared after the integrated snapshot are not part of that passed count.
 
 ### Checkpoint C17: After T046, T047, T048
 

@@ -36,8 +36,9 @@ Its base and full local environments use `requirements/local.txt` constraints an
 `pip check`; no optional dependency is borrowed from the development environment.
 
 The `sklearn` extra pins scikit-learn1.9.1 and its tested runtime dependencies
-for fold-fitted preprocessing. `requirements/sklearn.txt` records that independent
-resolution. Model-family workflow integration is tracked separately.
+for fold-fitted preprocessing and explicit prior/logistic classification.
+`requirements/sklearn.txt` records that independent resolution; the native recipe
+and trusted loading also pass in a clean sklearn-only environment.
 
 The `polars` extra supports the native local CSV/data profile with no pandas,
 NumPy or Arrow dependency. Run `examples/data-polars/workflow.yaml` through the
@@ -45,7 +46,7 @@ same Python/CLI API. Independent constraints are in `requirements/polars.txt`.
 
 The `duckdb` extra pins DuckDB2.0.0 and pytz2026.6 for native row operations;
 `requirements/duckdb.txt` records the independently tested install resolution.
-Normal runtime binding is tracked separately from standalone processing support.
+Its native CSV profile also runs through normal Python/CLI runtime binding.
 
 Spark processing has an independent `.[dev,spark]` profile constrained by
 `requirements/spark.txt`, with no pandas/NumPy/Arrow requirement. Its integration

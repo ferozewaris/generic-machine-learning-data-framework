@@ -44,7 +44,6 @@ def _providers(config, *, session=None) -> ProviderSet:
             processing=PolarsEngine(),
         )
         if config.kind == "train" and config.ml.input_transfer.enabled:
-            from gmldf.automl.local import LocalForecastTrainer
             from gmldf.data_io.csv import PandasCSVWriter
             from gmldf.model_lifecycle import local
             from gmldf.processing.transfers import LocalTransfer
@@ -59,7 +58,7 @@ def _providers(config, *, session=None) -> ProviderSet:
                 target_writers["parquet"] = PandasParquetWriter()
             providers = replace(
                 providers,
-                trainer=LocalForecastTrainer(),
+                trainer=_trainer(config.ml),
                 lifecycle=local,
                 transfer=LocalTransfer(),
                 output_writers={
@@ -89,9 +88,7 @@ def _providers(config, *, session=None) -> ProviderSet:
 
         lifecycle = local
         if config.kind == "train":
-            from gmldf.automl.local import LocalForecastTrainer
-
-            trainer = LocalForecastTrainer()
+            trainer = _trainer(config.ml)
     return ProviderSet(
         readers=readers,
         writers=writers,
@@ -99,6 +96,18 @@ def _providers(config, *, session=None) -> ProviderSet:
         trainer=trainer,
         lifecycle=lifecycle,
     )
+
+
+def _trainer(spec):
+    if spec.task == "classification":
+        from gmldf.automl.classification_training import ClassificationTrainer
+
+        return ClassificationTrainer()
+    if spec.task == "forecasting":
+        from gmldf.automl.local import LocalForecastTrainer
+
+        return LocalForecastTrainer()
+    raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.task")
 
 
 def run_local(
