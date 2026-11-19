@@ -26,6 +26,14 @@ def load_native(reference: ArtifactRef, context: RunContext) -> tuple[object, Tr
         from gmldf.model_lifecycle.clusters import load_cluster
 
         return load_cluster(result, reference, context)
+    xgboost_formats = {
+        "classification": "gmldf.xgboost.classifier.pickle.v1",
+        "regression": "gmldf.xgboost.regressor.pickle.v1",
+    }
+    if pipeline.format == xgboost_formats.get(pipeline.task):
+        from gmldf.model_lifecycle.xgboost import load_xgboost
+
+        return load_xgboost(result, reference, context)
     profiles = {
         "gmldf.naive.last.json.v1": NAIVE_LAST,
         "gmldf.statsmodels.arima.pickle.v1": ARIMA,
