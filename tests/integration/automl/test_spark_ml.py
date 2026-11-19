@@ -1,5 +1,3 @@
-from dataclasses import replace
-
 import pytest
 
 from gmldf.core.errors import FrameworkError
@@ -125,9 +123,60 @@ def test_spark_native_pipeline_fits_only_training_rows_without_driver_collection
     else:
         assert score_spark(model, heldout, target="target", metric="mae") < 0.5
         assert score_spark(model, heldout, target="target", metric="r2") > 0.8
-    path = str(tmp_path / "native-pipeline")
-    model._pipeline.write().save(path)
-    restored = replace(model, _pipeline=PipelineModel.load(path))
+    from gmldf.automl.candidates.spark_persistence import serialize_spark_pipeline
+    from gmldf.core.types import CandidateRecord
+    from gmldf.model_lifecycle.spark_pipeline import SPARK_DESERIALIZE, load_spark_pipeline
+
+    selected = CandidateRecord(
+        trial_id="trial_0",
+        algorithm=algorithm,
+        parameters=model.parameters,
+        status="succeeded",
+        validation_score=0.1,
+        seed=42,
+    )
+    payload = serialize_spark_pipeline(model, selected, session=spark)
+    load_context = context(spark).model_copy(
+        update={"allowed_capabilities": [SPARK_DESERIALIZE.id]}
+    )
+    restored = load_spark_pipeline(
+        payload,
+        selected=selected,
+        signature=model.input_signature,
+        fit_rows=model.fit_rows,
+        context=load_context,
+    )
+    with pytest.raises(FrameworkError, match="CAPABILITY_UNSUPPORTED") as unsupported:
+        load_spark_pipeline(
+            payload,
+            selected=selected,
+            signature=model.input_signature,
+            fit_rows=model.fit_rows,
+            context=load_context.model_copy(update={"cancelled": lambda: False}),
+        )
+    assert unsupported.value.error.path == "execution.spark_cancellation"
+    with pytest.MonkeyPatch.context() as patch:
+
+        def no_native_load(*args, **kwargs):
+            raise AssertionError("native_load_before_authorization_or_identity")
+
+        patch.setattr(PipelineModel, "read", no_native_load)
+        with pytest.raises(FrameworkError, match="POLICY_DENIED"):
+            load_spark_pipeline(
+                payload,
+                selected=selected,
+                signature=model.input_signature,
+                fit_rows=model.fit_rows,
+                context=load_context.model_copy(update={"allowed_capabilities": []}),
+            )
+        with pytest.raises(FrameworkError, match="DATA_INVALID"):
+            load_spark_pipeline(
+                payload,
+                selected=selected,
+                signature=model.input_signature,
+                fit_rows=model.fit_rows + 1,
+                context=load_context,
+            )
     with pytest.MonkeyPatch.context() as patch:
         from pyspark.ml import Pipeline
 
