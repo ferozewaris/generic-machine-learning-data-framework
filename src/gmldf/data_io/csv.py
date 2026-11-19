@@ -1,19 +1,20 @@
 """Strict local CSV reads for the optional pandas backend."""
 
 import csv
-import io
 import math
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Literal
 
-from pydantic import Field, ValidationError
+from pydantic import ValidationError
 
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
-from gmldf.core.config import ConfigError, OutputSpec, SourceSpec, Spec, Text
+from gmldf.core.config import ConfigError, OutputSpec, SourceSpec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.runtime_profiles import PANDAS_LOCAL
 from gmldf.core.types import ColumnSpec, DatasetRef, RunContext, WriteReceipt
+from gmldf.data_io.csv_options import CSVOptions as CSVOptions
+from gmldf.data_io.csv_options import CSVWriteOptions as CSVWriteOptions
+from gmldf.data_io.csv_options import validate_framing as _validate_framing
 from gmldf.data_io.local_paths import local_path
 from gmldf.data_io.local_publish import publish
 
@@ -29,25 +30,6 @@ CSV_READ = Capability(
     dependencies=PANDAS_LOCAL,
 )
 COLUMN_TYPES = {"string", "int64", "float64", "boolean", "decimal", "date", "timestamp"}
-
-
-class CSVOptions(Spec):
-    encoding: Text
-    delimiter: Annotated[str, Field(min_length=1, max_length=1)]
-    null_values: list[str]
-    date_formats: dict[str, Text] = Field(default_factory=dict)
-    decimal: Literal[".", ","] = "."
-    utc: bool = False
-
-
-def _validate_framing(encoding: str, delimiter: str, path_prefix: str) -> None:
-    try:
-        # Validate the text codec without opening the configured source.
-        io.TextIOWrapper(io.BytesIO(), encoding=encoding).close()
-    except (LookupError, ValueError) as cause:
-        raise ConfigError(f"{path_prefix}.options.encoding", "unsupported_encoding") from cause
-    if delimiter in {"\n", "\r", "\0", '"'}:
-        raise ConfigError(f"{path_prefix}.options.delimiter", "unsupported_delimiter")
 
 
 def _cast(series, dtype, options):
@@ -177,14 +159,6 @@ class PandasCSVReader:
             source_version=None,
             row_count=len(frame),
         ).with_handle(frame)
-
-
-class CSVWriteOptions(Spec):
-    encoding: Text
-    delimiter: Annotated[str, Field(min_length=1, max_length=1)]
-    null_value: str
-    date_formats: dict[str, Text] = Field(default_factory=dict)
-    decimal: Literal[".", ","] = "."
 
 
 def _render(frame, columns, options):

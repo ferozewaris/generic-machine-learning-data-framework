@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
 from gmldf.core.config import ConfigError, StepSpec
 from gmldf.core.errors import FrameworkError
+from gmldf.core.runtime_profiles import POLARS_LOCAL as DEPENDENCIES
 from gmldf.core.types import DatasetRef, RunContext
 from gmldf.processing.params import (
     AggregateParams,
@@ -21,7 +22,6 @@ from gmldf.processing.params import (
     validate_constant,
 )
 
-DEPENDENCIES = {"polars": "2.1.0", "polars-runtime-32": "2.1.0"}
 ROWS = ("select", "rename", "cast", "filter", "fill", "sort")
 
 

@@ -6,3 +6,5 @@ PANDAS_LOCAL = {
     "python-dateutil": "4.0.0",
     "tzdata": "2026.6",
 }
+
+POLARS_LOCAL = {"polars": "2.1.0", "polars-runtime-32": "2.1.0"}
