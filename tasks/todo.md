@@ -1573,7 +1573,7 @@ python3 -m pytest tests/contract/processing/test_fitted_preprocessing.py -q
 
 <a id="t039"></a>
 
-### [ ] T039: Add Polars row operations
+### [x] T039: Add Polars row operations
 
 **Description:** Deliver this processing capability through the provider contracts, keeping previously completed paths working.
 
@@ -1581,9 +1581,9 @@ python3 -m pytest tests/contract/processing/test_fitted_preprocessing.py -q
 
 **Acceptance criteria:**
 
-- [ ] Select/rename/cast/filter/fill/sort pass the shared row-operation cases using real Polars.
-- [ ] Optional import isolation and actionable missing-dependency errors hold.
-- [ ] No conversion to pandas is used to conceal unsupported behavior.
+- [x] Select/rename/cast/filter/fill/sort pass the shared row-operation cases using real Polars.
+- [x] Optional import isolation and actionable missing-dependency errors hold.
+- [x] No conversion to pandas is used to conceal unsupported behavior.
 
 **Verification:**
 
@@ -1591,7 +1591,7 @@ python3 -m pytest tests/contract/processing/test_fitted_preprocessing.py -q
 python3 -m pytest tests/contract/processing/test_polars_rows.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T035
 
@@ -1602,6 +1602,8 @@ python3 -m pytest tests/contract/processing/test_polars_rows.py -q
 - `pyproject.toml`
 
 **Estimated scope:** Medium (3 files).
+
+**Evidence (2026-11-19):** Native Polars2.1.0/runtime32 row provider passes19 shared/isolation cases;122processing checks pass. Portable parameter models extracted without behavioral change (86existing pandas/causal cases pass). Fresh standard-pip base install yields useful missing-Polars extra hint; adding the constrained polars extra passes pip check/imports with no pandas/NumPy/Arrow installed. No conversion through pandas. Build/lint/format/diff pass. T040 relational and native I/O/public-factory composition remain separate unfinished slices; other hosts unverified. Separate review deferred.
 
 ### Checkpoint C14: After T037, T038, T039
 

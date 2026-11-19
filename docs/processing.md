@@ -167,3 +167,20 @@ Implementation follows the official [ColumnTransformer](https://scikit-learn.org
 and [VarianceThreshold](https://scikit-learn.org/stable/modules/generated/sklearn.feature_selection.VarianceThreshold.html)
 contracts. The exercised profile is scikit-learn1.9.1 on CPython3.11.18/macOS arm64;
 its dependency constraints are in `requirements/sklearn.txt`.
+
+## Native Polars row provider
+
+Install `.[polars]` (Polars2.1.0/runtime32 2.1.0 in the exercised profile).
+`PolarsEngine` implements select/rename/cast/filter/fill/sort using native Polars
+expressions and the shared parameter/semantic cases. It imports no pandas, NumPy
+or Arrow backend and performs no conversion through them. Missing Polars yields
+an explicit dependency hint before handle access. Date/time formats and UTC
+conversion remain explicit; lossy int casts, nonfinite values and output collisions
+reject. The portable parameter models are shared independently of any backend.
+
+This provider checkpoint verifies native row processing and independent package
+installation. Relational operations are T040; normal Python/CLI provider selection
+and native source/output binding are subsequent composition slices. Until those
+bindings are recorded, the local invocation factory rejects `engine: polars`
+rather than silently reading/processing with pandas. Other hosts/architectures
+remain unverified. Actual APIs follow the official [Polars row operation docs](https://docs.pola.rs/api/python/stable/reference/dataframe/modify_select.html).
