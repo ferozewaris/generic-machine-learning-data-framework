@@ -8,8 +8,10 @@ from pydantic import ValidationError
 
 from gmldf.automl.candidates.arima import ArimaParams
 from gmldf.automl.candidates.sklearn_classification import LogisticParams
+from gmldf.automl.candidates.sklearn_clustering import KMeansParams
 from gmldf.automl.candidates.sklearn_regression import RidgeParams
 from gmldf.automl.classification import validate_classification_spec
+from gmldf.automl.clustering import validate_clustering_spec
 from gmldf.automl.regression import validate_regression_spec
 from gmldf.core.config import ConfigError, MLSpec, Spec, validate_ml_intent
 from gmldf.core.errors import FrameworkError
@@ -17,6 +19,12 @@ from gmldf.core.types import SearchDomain
 
 _DEFAULTS = {
     "naive.last": {},
+    "sklearn.kmeans": {
+        "n_clusters": [2, 3, 4, 5],
+        "n_init": [10],
+        "max_iter": [300],
+        "tol": [0.0001],
+    },
     "sklearn.dummy_classifier": {},
     "sklearn.dummy_regressor": {},
     "sklearn.ridge": {"alpha": [0.1, 1.0, 10.0], "max_iter": [1000], "tol": [0.0001]},
@@ -31,6 +39,7 @@ _DEFAULTS = {
 }
 _PARAMETER_MODELS = {
     "naive.last": Spec,
+    "sklearn.kmeans": KMeansParams,
     "statsmodels.arima": ArimaParams,
     "sklearn.dummy_classifier": Spec,
     "sklearn.dummy_regressor": Spec,
@@ -47,6 +56,8 @@ def resolve_search(spec: MLSpec) -> list[SearchDomain]:
     validate_ml_intent(spec)
     if spec.task == "classification":
         validate_classification_spec(spec)
+    elif spec.task == "clustering":
+        validate_clustering_spec(spec)
     elif spec.task == "regression":
         validate_regression_spec(spec)
     else:

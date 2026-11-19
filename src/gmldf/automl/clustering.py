@@ -77,13 +77,10 @@ def clustering_features(spec: MLSpec) -> FeatureSpec:
         raise ConfigError("ml.preprocessing", "explicit_complete_feature_roles_required") from cause
 
 
-def split_clustering_data(dataset: DatasetRef, spec: MLSpec) -> ClusteringData:
-    split = validate_clustering_spec(spec)
+def row_identity(dataset: DatasetRef, name: str):
     if dataset.engine != "pandas":
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
-    import numpy as np
     import pandas as pd
-    from sklearn.model_selection import train_test_split
 
     try:
         frame = dataset.handle
@@ -94,24 +91,40 @@ def split_clustering_data(dataset: DatasetRef, spec: MLSpec) -> ClusteringData:
             or frame.columns.to_list() != list(columns)
             or dataset.row_count is not None
             and dataset.row_count != len(frame)
-            or not set(spec.features) <= set(columns)
         ):
             raise ValueError("matching_nonempty_frame_required")
-        identity = frame[split.row_id_column]
-        dtype = columns[split.row_id_column].dtype
+        values = frame[name]
+        dtype = columns[name].dtype
         if (
-            identity.isna().any()
-            or not identity.is_unique
+            values.isna().any()
+            or not values.is_unique
             or dtype not in {"string", "int64"}
             or dtype == "string"
-            and not identity.map(lambda value: type(value) is str).all()
+            and not values.map(lambda value: type(value) is str).all()
             or dtype == "int64"
             and (
-                not pd.api.types.is_integer_dtype(identity.dtype)
-                or not identity.map(lambda value: -(2**63) <= int(value) < 2**63).all()
+                not pd.api.types.is_integer_dtype(values.dtype)
+                or not values.map(lambda value: -(2**63) <= int(value) < 2**63).all()
             )
         ):
             raise ValueError("unique_nonnull_supported_row_identity_required")
+        return columns[name].model_copy(update={"nullable": False})
+    except Exception as cause:
+        raise FrameworkError("DATA_INVALID", path="dataset.row_id") from cause
+
+
+def split_clustering_data(dataset: DatasetRef, spec: MLSpec) -> ClusteringData:
+    split = validate_clustering_spec(spec)
+    if dataset.engine != "pandas":
+        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
+    row_identity(dataset, split.row_id_column)
+    import numpy as np
+    from sklearn.model_selection import train_test_split
+
+    try:
+        frame = dataset.handle
+        if not set(spec.features) <= set(frame.columns):
+            raise ValueError("existing_features_required")
         if split.method == "holdout_external":
             labels = frame[spec.target]
             values = labels.to_list()

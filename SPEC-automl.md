@@ -210,3 +210,12 @@ Selection reuses that cohort, so its metric is selection evidence, not an unbias
 final test estimate. An optional later full-data refit must retain that report and
 the original evaluated pipeline separately. Definitions follow
 [sklearn clustering evaluation](https://scikit-learn.org/stable/modules/clustering.html#clustering-performance-evaluation).
+
+KMeans uses the pinned sklearn native `lloyd` variant with configured tuning seed,
+`n_clusters` in 2..1024, `n_init` in 1..128, `max_iter` in 1..10000 and positive
+tolerance. Versioned defaults search cluster counts [2,3,4,5] with n_init10,
+max_iter300 and tol0.0001. Invalid parameters/seeds reject before fitting;
+collapsed fits fail explicitly. Row identity is validated before fitting or
+prediction and is never a learned feature. Assignments retain original input row
+order/IDs. Labels are local to a fitted artifact and need not align across a
+separate full-data-refitted artifact.
