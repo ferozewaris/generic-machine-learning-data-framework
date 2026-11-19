@@ -11,6 +11,7 @@ from gmldf.automl.candidates.prophet import ProphetParams
 from gmldf.automl.candidates.sklearn_classification import LogisticParams
 from gmldf.automl.candidates.sklearn_clustering import KMeansParams
 from gmldf.automl.candidates.sklearn_regression import RidgeParams
+from gmldf.automl.candidates.spark_ml import LinearParams
 from gmldf.automl.candidates.xgboost import XGBoostParams
 from gmldf.automl.classification import validate_classification_spec
 from gmldf.automl.clustering import validate_clustering_spec
@@ -72,6 +73,15 @@ for _variant in ("classifier", "regressor"):
         "reg_lambda": [1.0],
     }
     _PARAMETER_MODELS[f"xgboost.{_variant}"] = XGBoostParams
+
+for _variant in ("logistic_regression", "linear_regression"):
+    _DEFAULTS[f"pyspark.{_variant}"] = {
+        "regParam": [0.01, 0.1, 1.0],
+        "elasticNetParam": [0.0],
+        "maxIter": [100],
+        "tol": [1e-6],
+    }
+    _PARAMETER_MODELS[f"pyspark.{_variant}"] = LinearParams
 
 
 def resolve_search(spec: MLSpec) -> list[SearchDomain]:

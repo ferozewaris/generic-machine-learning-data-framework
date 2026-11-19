@@ -1,0 +1,144 @@
+from dataclasses import replace
+
+import pytest
+
+from gmldf.core.errors import FrameworkError
+from gmldf.core.types import ColumnSpec, DatasetRef, RunContext, RunIdentity
+from gmldf.processing.preprocessing import FeatureSpec
+
+pytestmark = pytest.mark.integration
+
+
+def context(spark=None):
+    from gmldf.automl.candidates.spark_ml import CAPABILITIES
+
+    return RunContext(
+        identity=RunIdentity(
+            run_id="run",
+            attempt_id="attempt",
+            config_digest="sha256:" + "a" * 64,
+            code_version="test",
+            environment={"python": "3.11"},
+        ),
+        artifact_root="file:///tmp/spark-ml",
+        engine_session=spark,
+        allowed_capabilities=[c.id for c in CAPABILITIES],
+    )
+
+
+@pytest.mark.parametrize(
+    "task,algorithm",
+    [
+        ("classification", "pyspark.logistic_regression"),
+        ("regression", "pyspark.linear_regression"),
+    ],
+)
+def test_spark_native_pipeline_fits_only_training_rows_without_driver_collection(
+    spark, tmp_path, task, algorithm
+):
+    from pyspark.ml import PipelineModel
+    from pyspark.ml.feature import ImputerModel, StringIndexerModel
+    from pyspark.sql import functions as F
+
+    from gmldf.automl.candidates.spark_ml import fit_spark
+
+    frame = spark.range(80).withColumn("x", (F.col("id") - 40).cast("double") / 20)
+    frame = frame.withColumn(
+        "category",
+        F.when((F.col("id") >= 60) & F.lit(task == "classification"), "unseen").otherwise(
+            (F.col("id") % 2).cast("string")
+        ),
+    )
+    frame = frame.withColumn(
+        "target",
+        F.when(F.col("x") < 0, "no").otherwise("yes")
+        if task == "classification"
+        else 3 * F.col("x") - 2,
+    )
+    frame = frame.withColumn(
+        "x", F.when(F.col("id") == 0, F.lit(None).cast("double")).otherwise(F.col("x"))
+    )
+    columns = [
+        ColumnSpec(name="id", dtype="int64"),
+        ColumnSpec(name="x", dtype="float64"),
+        ColumnSpec(name="category", dtype="string"),
+        ColumnSpec(name="target", dtype="string" if task == "classification" else "float64"),
+    ]
+    training = DatasetRef(
+        id="train", engine="spark", materialization="table", columns=columns, row_count=60
+    ).with_handle(frame.filter("id < 60"))
+    features = FeatureSpec(
+        features=["x", "category"],
+        numeric=["x"],
+        categorical=["category"],
+        numeric_imputation="mean",
+        unknown_categories="ignore",
+        scaler="standard",
+    )
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("driver_dataframe_collection")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(type(training.handle), "collect", forbidden)
+        patch.setattr(type(training.handle), "toPandas", forbidden)
+        model = fit_spark(
+            training,
+            task=task,
+            algorithm=algorithm,
+            target="target",
+            features=features,
+            parameters={"regParam": 0.0, "maxIter": 100},
+            context=context(spark),
+        )
+        inputs = DatasetRef(
+            id="features",
+            engine="spark",
+            materialization="table",
+            columns=columns[1:3],
+            row_count=20,
+        ).with_handle(frame.filter("id >= 60").select("x", "category"))
+        predicted = model.predict(inputs)
+    assert model.fit_rows == 60 and isinstance(model._pipeline, PipelineModel)
+    indexer = next(s for s in model._pipeline.stages if isinstance(s, StringIndexerModel))
+    assert indexer.labelsArray == [["0", "1"]]
+    imputer = next(s for s in model._pipeline.stages if isinstance(s, ImputerModel))
+    assert imputer.surrogateDF.first()[0] == pytest.approx(
+        training.handle.agg(F.avg("x")).first()[0]
+    )
+    assert predicted.engine == "spark" and predicted.handle.count() == 20
+    if task == "classification":
+        assert (
+            model.classes == ("no", "yes")
+            and predicted.handle.filter("prediction != 'yes'").count() == 0
+        )
+    else:
+        assert predicted.handle.agg(F.min("prediction")).first()[0] > 0.5
+    with pytest.raises(FrameworkError, match="DATA_INVALID"):
+        model.predict(inputs.model_copy(update={"row_count": 21}))
+    path = str(tmp_path / "native-pipeline")
+    model._pipeline.write().save(path)
+    restored = replace(model, _pipeline=PipelineModel.load(path))
+    with pytest.MonkeyPatch.context() as patch:
+        from pyspark.ml import Pipeline
+
+        patch.setattr(Pipeline, "fit", forbidden)
+        assert restored.predict(inputs).handle.exceptAll(predicted.handle).count() == 0
+    assert spark.range(2).count() == 2
+
+
+def test_spark_adapter_rejects_unverified_cancellation_before_frame_access():
+    from gmldf.automl.candidates.spark_ml import fit_spark
+
+    data = DatasetRef(id="raw", engine="spark", materialization="table", columns=[])
+    with pytest.raises(FrameworkError, match="CAPABILITY_UNSUPPORTED") as caught:
+        fit_spark(
+            data,
+            task="regression",
+            algorithm="pyspark.linear_regression",
+            target="y",
+            features=FeatureSpec(features=["x"], numeric=["x"]),
+            parameters={},
+            context=context().model_copy(update={"cancelled": lambda: False}),
+        )
+    assert caught.value.error.path == "execution.spark_cancellation"

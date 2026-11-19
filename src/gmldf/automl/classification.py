@@ -14,7 +14,12 @@ from gmldf.core.errors import FrameworkError
 from gmldf.core.types import DatasetRef, RunContext
 from gmldf.processing.preprocessing import FeatureSpec, fit_preprocessor
 
-ALGORITHMS = {"xgboost.classifier", "sklearn.dummy_classifier", "sklearn.logistic_regression"}
+ALGORITHMS = {
+    "pyspark.logistic_regression",
+    "xgboost.classifier",
+    "sklearn.dummy_classifier",
+    "sklearn.logistic_regression",
+}
 BINARY_METRICS = {"f1", "precision", "recall", "roc_auc"}
 
 

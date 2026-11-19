@@ -13,7 +13,12 @@ from gmldf.core.errors import FrameworkError
 from gmldf.core.types import DatasetRef
 from gmldf.processing.preprocessing import FeatureSpec
 
-ALGORITHMS = {"xgboost.regressor", "sklearn.dummy_regressor", "sklearn.ridge"}
+ALGORITHMS = {
+    "pyspark.linear_regression",
+    "xgboost.regressor",
+    "sklearn.dummy_regressor",
+    "sklearn.ridge",
+}
 
 
 class RandomSplitSpec(Spec):

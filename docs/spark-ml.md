@@ -1,0 +1,45 @@
+# Native Spark ML candidates
+
+T055 is in progress. The leaf adapters fit native PySpark4.3.0 pipelines for
+`pyspark.logistic_regression` (explicit multinomial classification) and
+`pyspark.linear_regression` (normal solver/squared-error regression). The
+`spark_ml` extra adds only NumPy2.4.6 to the tested Spark/Py4J profile; pandas,
+Arrow and sklearn are not required. Native ML needs the caller's classic Spark
+session and compatible Java runtime; Connect/remote-platform evidence is pending.
+
+Explicit numeric/categorical roles reuse the feature configuration contract.
+Mean/median numeric imputation, numeric standard scaling, categorical indexing
+and one-hot encoding fit only the supplied training frame. Unknown categories
+can error or encode as zeros. Numeric scaling uses native Spark sample standard
+deviation; pipelines are not claimed to match sklearn's fitted coefficients.
+Categorical imputation and variance selection reject until supported. Targets
+are finite numeric values for regression, or nonnull string/integer classes for
+classification. Exact integer-to-double conversion is checked when needed.
+
+Predictions remain native distributed Spark frames. The adapters do not collect
+business data or convert it to pandas. Native model parameters/class metadata
+are available on the driver, as required by Spark's fitted model API. The caller
+session stays usable, and native PipelineModel persistence/reload preserves
+predictions without fitting.
+
+The current leaf fit rejects deadline/cancellation callbacks before accessing a
+frame. It does not claim enforceable Spark budgets. Versioned configurable domains are registered (regParam0.01/0.1/1.0, elasticNetParam0, maxIter100, tol1e-6). Executing configured search, split
+protocols, supported cancellation/resource semantics, and core immutable artifact
+integration remain the next T055 slices; this is not a completed public workflow.
+
+Verified initial host: CPython3.11.18/macOS arm64, PySpark4.3.0,
+Py4J0.10.9.9, NumPy2.4.6, Temurin21.0.13.1+2. Run explicit native checks:
+
+```sh
+JAVA_HOME=/absolute/path/to/jdk/Contents/Home SPARK_LOCAL_IP=127.0.0.1 \
+  .venv/bin/python -m pytest tests/integration/automl/test_spark_ml.py -m integration -q
+```
+
+Source APIs: [Spark native pipelines](https://spark.apache.org/docs/4.3.0/ml-pipeline.html)
+and [classification/regression](https://spark.apache.org/docs/4.3.0/ml-classification-regression.html).
+
+Evidence for this adapter slice:3 real local JVM checks plus9 parameter/lazy-import
+checks and package isolation (13 checks in a clean standard-pip Spark-ML-only
+environment). The later default-domain checks also pass in that profile. All396
+current unit tests pass. T055 remains incomplete until its remaining workflow,
+artifact, split/evaluation and supported resource semantics meet acceptance.
