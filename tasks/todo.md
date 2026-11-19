@@ -2027,7 +2027,7 @@ python3 -m pytest tests/contract/automl/test_sklearn_regression.py tests/e2e/tes
 
 <a id="t051"></a>
 
-### [ ] T051: Implement explicit clustering assessment
+### [x] T051: Implement explicit clustering assessment
 
 **Description:** Provide task-appropriate first-release clustering evaluation without a supervised-metric assumption.
 
@@ -2035,9 +2035,9 @@ python3 -m pytest tests/contract/automl/test_sklearn_regression.py tests/e2e/tes
 
 **Acceptance criteria:**
 
-- [ ] Require explicit clustering task/candidates/metric and a valid internal or external-label assessment protocol.
-- [ ] Reject degenerate cluster counts, insufficient data, invalid/non-finite scores, and supervised-only metrics without labels.
-- [ ] Clustering evidence describes its assessment limits without pretending it has forecasting/classification accuracy.
+- [x] Require explicit clustering task/candidates/metric and a valid internal or external-label assessment protocol.
+- [x] Reject degenerate cluster counts, insufficient data, invalid/non-finite scores, and supervised-only metrics without labels.
+- [x] Clustering evidence describes its assessment limits without pretending it has forecasting/classification accuracy.
 
 **Verification:**
 
@@ -2045,7 +2045,7 @@ python3 -m pytest tests/contract/automl/test_sklearn_regression.py tests/e2e/tes
 python3 -m pytest tests/unit/automl/test_clustering_protocol.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Gate:** Record supported candidate/assessment limitations; users explicitly configure the task, algorithm list, and valid metric.
 
@@ -2058,6 +2058,8 @@ python3 -m pytest tests/unit/automl/test_clustering_protocol.py -q
 - `SPEC-automl.md`
 
 **Estimated scope:** Medium (3 files).
+
+**Evidence (2026-11-19):** 22missing-protocolRED cases preceded explicit bounded internal/external clustering holdouts and real sklearn metrics.24protocol checks plus63connected clustering/classification/regression protocol cases pass. Unique nonnull row identity, disjoint cohorts/assessment bounds, no row-ID/ground-truth feature leakage, all4supported metrics, invalid/degenerate/nonfinite rejection and sparse unsupported-pair rejection without densification verified. Limits/score-population semantics and concrete candidate choice recorded in SPEC-automl.md. Build/lint/format/diff pass. This protocol does not advertise public KMeans fitting/inference yet; that is T052. Last integrated1256snapshot predates this new unconnected protocol. No review.
 
 ### Checkpoint C18: After T049, T050, T051
 

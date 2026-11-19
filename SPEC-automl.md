@@ -186,3 +186,27 @@ positive `tol` and `max_iter` in 1..10000. Versioned defaults search
 The solver is fixed for the verified sparse/dense preprocessing profile.
 Raw feature signatures and fitted preprocessing are stored with each estimator;
 owned serialization roundtrips predict without refitting.
+
+## Clustering protocol compatibility choices (T051)
+
+The first concrete candidate is explicitly listed `sklearn.kmeans` with supported
+predict semantics; fitting/budgets/lifecycle/recipe integration is T052. Clustering
+uses an explicitly configured `holdout_internal` or `holdout_external` protocol,
+validation fraction/seed, a unique nonnull string/int64 `row_id_column` and
+`max_assessment_rows >= 3`. Train/assessment cohorts are disjoint positional
+partitions. Identity and external labels cannot be learned features. Assessment
+size rejects before model fitting; no silent sampling or distributed collection.
+
+Internal metrics are Euclidean silhouette, Calinski-Harabasz or Davies-Bouldin.
+External adjusted Rand requires a declared nonnull discrete `ml.target` label
+column and `holdout_external`; labels never train the estimator/preprocessor.
+Every assessed batch needs 2..(rows-1) nonnegative integer clusters, finite features
+and a finite metric. Sparse silhouette/adjusted Rand are supported; sparse
+Calinski-Harabasz/Davies-Bouldin reject without dense conversion.
+
+These metrics describe the named held-out assessment cohort's geometry or label
+agreement; they are not supervised accuracy or a separate untouched test score.
+Selection reuses that cohort, so its metric is selection evidence, not an unbiased
+final test estimate. An optional later full-data refit must retain that report and
+the original evaluated pipeline separately. Definitions follow
+[sklearn clustering evaluation](https://scikit-learn.org/stable/modules/clustering.html#clustering-performance-evaluation).
