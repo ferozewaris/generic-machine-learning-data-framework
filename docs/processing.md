@@ -234,3 +234,21 @@ results and settings stay untouched; session-local settings/temp objects are not
 inherited by a duplicate cursor. The actual execution timezone is recorded in
 runtime identity. Aware CSV timestamps serialize as UTC instants. No driver
 connection or native result rows are serialized into run metadata.
+
+Native Spark row processing uses `gmldf.processing.spark.SparkEngine` with a
+caller-supplied batch Spark DataFrame in a `DatasetRef`. Install `gmldf[spark]`
+with `requirements/spark.txt`; the tested profile is Python 3.11.18, PySpark
+4.3.0 / Py4J 0.10.9.9 and Temurin JDK 21.0.13.1+2 on macOS arm64. Java is a
+host prerequisite, not installed by the library. Set `PYSPARK_PYTHON` to the
+same supported interpreter before starting your session. No pandas API on Spark,
+Spark Connect, automatic session creation or Spark CSV workflow binding is claimed
+by this processing-provider slice.
+
+Spark retains distributed native frames. Row counts are unknown unless computed
+by a consumer. Temporal casts require an existing UTC SQL session, explicit
+strftime formats (verified tokens `%Y %m %d %H %M %S %z`) and `utc: true` for
+an offset conversion. Unsupported formats/timezones reject; the library never
+changes the caller's ANSI, timezone, session, cache or Spark lifecycle. Invalid
+casts reject under either ANSI setting rather than silently creating nulls.
+Distributed row order is unspecified until explicitly sorted. Tied sort keys do
+not define a total order; supply a deterministic tie-breaking key when required.

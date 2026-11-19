@@ -1729,7 +1729,7 @@ python3 -m pytest tests/contract/processing/test_duckdb_relational.py -q
 
 <a id="t043"></a>
 
-### [ ] T043: Add Spark row operations
+### [x] T043: Add Spark row operations
 
 **Description:** Deliver this processing capability through the provider contracts, keeping previously completed paths working.
 
@@ -1737,9 +1737,9 @@ python3 -m pytest tests/contract/processing/test_duckdb_relational.py -q
 
 **Acceptance criteria:**
 
-- [ ] Common row operations pass real Spark tests using a pinned supported Python/Java/Spark profile.
-- [ ] No Spark/Databricks import is required by base or pandas installs.
-- [ ] ANSI casts/time-zone differences are normalized where promised or recorded as unsupported.
+- [x] Common row operations pass real Spark tests using a pinned supported Python/Java/Spark profile.
+- [x] No Spark/Databricks import is required by base or pandas installs.
+- [x] ANSI casts/time-zone differences are normalized where promised or recorded as unsupported.
 
 **Verification:**
 
@@ -1747,7 +1747,7 @@ python3 -m pytest tests/contract/processing/test_duckdb_relational.py -q
 python3 -m pytest tests/integration/processing/test_spark_rows.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T035, T002
 
@@ -1759,6 +1759,8 @@ python3 -m pytest tests/integration/processing/test_spark_rows.py -m integration
 - `requirements/spark.txt`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence (2026-11-19):** 22 expected missing-engine RED checks preceded native Spark row operations.24 real JVM cases pass both in the development environment and an isolated standard-pip wheel profile without pandas/NumPy/Arrow/Polars/DuckDB. Pinned PySpark4.3.0/Py4J0.10.9.9, CPython3.11.18 and Temurin21.0.13.1+2 (official archive SHA25648067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14 verified). Invalid cast behavior tested with ANSI true/false; explicit UTC temporal boundary and unchanged caller settings verified. No lifecycle creation/stop or row collection in the provider; distribution ordering documented. Build/lint/format/diff pass. Spark SQL/Connect/pandas API and public CSV factory composition are not claimed by this slice.
 
 <a id="t044"></a>
 
