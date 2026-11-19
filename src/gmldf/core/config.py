@@ -218,6 +218,7 @@ class MLSpec(Spec):
     tuning: TuningSpec
     target: Text | None = None
     features: list[Text] = Field(default_factory=list)
+    preprocessing: dict[str, JsonValue] = Field(default_factory=dict)
     time_column: Text | None = None
     group_columns: list[Text] = Field(default_factory=list)
     frequency: Text | None = None

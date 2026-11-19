@@ -81,6 +81,8 @@ def _validated_candidate_spec(dataset, spec, context, capability) -> MLSpec:
 
 
 def _require_univariate_mae(spec: MLSpec) -> None:
+    if spec.preprocessing:
+        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.preprocessing")
     if spec.features:
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.features")
     if spec.evaluation.metric != "mae":

@@ -193,3 +193,12 @@ def classification_score(actual, predicted, *, metric, classes, positive_label=N
         return score
     except Exception as cause:
         raise FrameworkError("DATA_INVALID", path="ml.evaluation.metric") from cause
+
+
+def classification_features(spec: MLSpec) -> FeatureSpec:
+    try:
+        if "features" in spec.preprocessing:
+            raise ValueError("features_are_declared_by_ml_intent")
+        return FeatureSpec.model_validate({"features": spec.features, **spec.preprocessing})
+    except (ValueError, TypeError) as cause:
+        raise ConfigError("ml.preprocessing", "explicit_complete_feature_roles_required") from cause

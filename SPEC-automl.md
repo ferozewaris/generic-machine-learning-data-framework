@@ -130,3 +130,12 @@ stored classes, contain finite values in [0,1] and normalized rows. This follows
 never fits feature transformers. Fold preprocessing takes explicit `FeatureSpec`
 roles, fits only training rows, and only transforms validation; test preprocessing
 is deferred until selected-model assessment. Temporal/group/CV variants are T056.
+
+
+Classification config carries fitted-transform intent in `ml.preprocessing`:
+`numeric` and `categorical` lists must form the explicit disjoint complete roles
+for `ml.features`. Imputation/scaling/unknown-category/selection policies use
+`FeatureSpec` fields. Preprocessing cannot override `ml.features` or add arbitrary
+classes/callables. Current native naive/ARIMA forecasting rejects nonempty
+`ml.preprocessing`; accepting the shared config field never silently applies or
+ignores unsupported learned transforms.
