@@ -1955,7 +1955,7 @@ python3 -m pytest tests/e2e/test_classification.py -q
 
 <a id="t049"></a>
 
-### [ ] T049: Implement explicit regression evaluation
+### [x] T049: Implement explicit regression evaluation
 
 **Description:** Provide regression assessment for the first release; example choices do not become implicit metric or algorithm defaults.
 
@@ -1963,9 +1963,9 @@ python3 -m pytest tests/e2e/test_classification.py -q
 
 **Acceptance criteria:**
 
-- [ ] Require an explicit regression task, compatible metric, and nonempty configured algorithm list.
-- [ ] Numeric-target validation, holdout separation, metric direction, and test isolation use shared contracts.
-- [ ] Non-finite labels/scores and mismatched candidate tasks fail explicitly.
+- [x] Require an explicit regression task, compatible metric, and nonempty configured algorithm list.
+- [x] Numeric-target validation, holdout separation, metric direction, and test isolation use shared contracts.
+- [x] Non-finite labels/scores and mismatched candidate tasks fail explicitly.
 
 **Verification:**
 
@@ -1973,7 +1973,7 @@ python3 -m pytest tests/e2e/test_classification.py -q
 python3 -m pytest tests/unit/automl/test_regression_protocol.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Gate:** Record small supported candidate variants and assessment details; do not infer user metric/task/algorithm choices.
 
@@ -1987,9 +1987,11 @@ python3 -m pytest tests/unit/automl/test_regression_protocol.py -q
 
 **Estimated scope:** Medium (3 files).
 
+**Evidence (2026-11-19):** Explicit finite numeric random-holdout protocol, mean/Ridge variants and only-listed versioned domains integrated through the shared supervised owned-worker budget, validation-only search, untouched target-mutation oracle, MAE/minimize and R2/maximize checks, assessed/default and separate optional full-data artifacts.23protocol/9nativecandidate/5training/8trustedlifecycle and4public pandas/Polars-transfer recipe checks verify the path. No-fit reload/inference and root/pickle permission verified.1256native integrated checks pass in264.47s (1external portability case deselected); independent standard-pip sklearn-only profile passes19related checks (2Polars cases deselected for that profile). Build/lint/format/diff pass. New unconnected clustering protocol checks prepared after that integrated snapshot are not part of its count; public clustering is still pending. No separate review.
+
 <a id="t050"></a>
 
-### [ ] T050: Fit scikit-learn regression candidates
+### [x] T050: Fit scikit-learn regression candidates
 
 **Description:** Deliver this automl capability through the provider contracts, keeping previously completed paths working.
 
@@ -1997,9 +1999,9 @@ python3 -m pytest tests/unit/automl/test_regression_protocol.py -q
 
 **Acceptance criteria:**
 
-- [ ] Explicitly listed baseline/estimator tune through the shared trial budget and validation ranking. Its default search domains are registered and overridable.
-- [ ] A synthetic oracle verifies selection remains unchanged when test targets change.
-- [ ] Complete generic regression train/save/load/infer passes a synthetic end-to-end example within declared tolerance.
+- [x] Explicitly listed baseline/estimator tune through the shared trial budget and validation ranking. Its default search domains are registered and overridable.
+- [x] A synthetic oracle verifies selection remains unchanged when test targets change.
+- [x] Complete generic regression train/save/load/infer passes a synthetic end-to-end example within declared tolerance.
 
 **Verification:**
 
@@ -2007,7 +2009,7 @@ python3 -m pytest tests/unit/automl/test_regression_protocol.py -q
 python3 -m pytest tests/contract/automl/test_sklearn_regression.py tests/e2e/test_regression.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T049, T047, T086
 
@@ -2020,6 +2022,8 @@ python3 -m pytest tests/contract/automl/test_sklearn_regression.py tests/e2e/tes
 - `src/gmldf/automl/default_spaces.py`
 
 **Estimated scope:** Medium (5 files).
+
+**Evidence (2026-11-19):** Explicit finite numeric random-holdout protocol, mean/Ridge variants and only-listed versioned domains integrated through the shared supervised owned-worker budget, validation-only search, untouched target-mutation oracle, MAE/minimize and R2/maximize checks, assessed/default and separate optional full-data artifacts.23protocol/9nativecandidate/5training/8trustedlifecycle and4public pandas/Polars-transfer recipe checks verify the path. No-fit reload/inference and root/pickle permission verified.1256native integrated checks pass in264.47s (1external portability case deselected); independent standard-pip sklearn-only profile passes19related checks (2Polars cases deselected for that profile). Build/lint/format/diff pass. New unconnected clustering protocol checks prepared after that integrated snapshot are not part of its count; public clustering is still pending. No separate review.
 
 <a id="t051"></a>
 

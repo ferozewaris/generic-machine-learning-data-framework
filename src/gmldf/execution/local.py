@@ -103,6 +103,10 @@ def _trainer(spec):
         from gmldf.automl.classification_training import ClassificationTrainer
 
         return ClassificationTrainer()
+    if spec.task == "regression":
+        from gmldf.automl.regression_training import RegressionTrainer
+
+        return RegressionTrainer()
     if spec.task == "forecasting":
         from gmldf.automl.local import LocalForecastTrainer
 
