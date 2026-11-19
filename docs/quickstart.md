@@ -20,8 +20,27 @@ b,2.5
 c,NULL
 ```
 
-The exact run result appears on stdout and in `examples/data-only/runs/data_demo/result.json`; progress goes to stderr. `identity.json` records the runtime versions/config digest. Every output is mandatory and independently committed. Existing run IDs and existing CSV outputs are protected; a new invocation needs a new run ID and a fresh configured destination (or explicit output overwrite mode). Do not delete or overwrite completed business outputs just to rerun a demo.
+The exact run result appears on stdout and in `examples/data-only/runs/data_demo/result.json`; structured events go to stderr and `events.jsonl`. `identity.json` records the runtime versions/config digest. Every output is mandatory and independently committed. Existing run IDs and existing CSV outputs are protected; a new invocation needs a new run ID and a fresh configured destination (or explicit output overwrite mode). Do not delete or overwrite completed business outputs just to rerun a demo.
 
 Change source/output locations and supported operation parameters in YAML; no library source edits are required. Preserve explicit framing/null settings and quote the YAML string `'NULL'`. Parent directories for other configured destinations must already exist. An invalid configuration or unsupported capability rejects before business reads/writes.
 
-Verified profile: CPython3.11.18/macOS arm64 with the pinned pandas extra. Other engines/connectors, model training/inference, cancellation/recovery and external hosts remain backlog work. This synthetic example does not reduce the generic first-release scope. See [compatibility evidence](compatibility.md) and [local execution semantics](local-execution.md).
+Verified profile: CPython3.11.18/macOS arm64 with the pinned pandas extra. Native naive/ARIMA training and trusted inference are also implemented; see [forecasting](forecasting.md). Other engines/connectors and external-host verification remain backlog work. This synthetic example does not reduce the generic first-release scope. See [compatibility evidence](compatibility.md) and [local execution semantics](local-execution.md).
+
+## Full local installation
+
+For the exercised CSV/Parquet and naive/ARIMA profile on CPython 3.11.18/macOS arm64:
+
+```sh
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -c requirements/local.txt ".[parquet,arima]"
+.venv/bin/python -m pip check
+```
+
+These constraints record the tested resolution; they do not promise compatibility
+with every Python version, platform or host. The clean-install acceptance test
+builds a wheel, creates isolated base/local environments, installs with standard
+pip from a prepared offline wheelhouse, and runs data/train/infer plus safe
+missing-backend and trust rejection checks. Prepare the wheelhouse with all three
+local extras using [development instructions](development.md). No cloud credentials
+or package publication are involved. Synthetic accuracy is evidence of execution,
+not a business-quality guarantee.

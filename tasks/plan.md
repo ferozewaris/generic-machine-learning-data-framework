@@ -1,6 +1,6 @@
 # Implementation Plan: Generic Data and Machine Learning Library
 
-Updated: 2026-11-11
+Updated: 2026-11-18
 Status: implementation in progress; completed tasks and evidence are recorded in the backlog.
 Task status source: [todo.md](todo.md).
 
@@ -426,3 +426,15 @@ Further implementation follows the remaining dependencies. External package publ
 - T025 completed:914 full tests in162.12s, Ruff/format/build/diff pass. Publication, direct APIs, commit identity, cancellation and retry findings reproduced/fixed and independently re-reviewed; no unresolved actionable findings or useful simplification.28 required tasks complete,58 remain plus optional T080. Next T026 safe structured events, then T027 clean full local profile install. No broader-profile/external-host/release completion claim.
 - T026 provenance privacy slice WIP:2 sentinel RED cases preceded typed-after RunIdentity provenance redaction and instance revalidation, preserving strict unknown-object rejection. Review exposed a pre-existing canonical redactor bypass: masking query/fragment keys erased their sensitive meaning and leaked values.6 new RED regressions fixed classification using original keys and masking values when keys are opaque.355 core/lifecycle cases pass; masked-key guard mutation caught3 failures, restored/rechecked. Independent final review clean; no useful simplification. Ruff/format/build/diff pass; full suite running before checkpoint. Event emission/progress/CLI ledger and full T026 acceptance remain pending.
 - T026 privacy prerequisite completed:923 full tests in154.00s,355 core/lifecycle cases and Ruff/format/build/diff pass. Final independent review clean; no further simplification justified. Provenance and canonical key-mask leakage fixed without weakening typed input rejection. Three operational questions recorded in docs/observability.md before event instrumentation. T026 remains unchecked; structured event model/emitter, orchestration/search hooks and CLI persistence are next.
+
+
+## Implementation-first direction (2026-11-18)
+
+User resumed coding and deferred separate review, review-driven fixes, and simplification until after implementation. Use Ponytail full and TDD with focused verification; repair failures needed for working implementations. Preserve acceptance criteria and distinguish implementation from verification. Review-only T033/T084 and final inventory audit T081 are deferred, not completed. Existing task evidence remains historical. No push, publishing, deployment, or remote provisioning authorized.
+
+- [x] Reconcile current changes: T026 event primitive and diagnostic validation retained; 54 targeted tests pass.
+- [ ] Finish T026 workflow/trial/output hooks, CLI persistence and redaction.
+- [ ] Continue T027 onward in dependency order; continue independent coding when live evidence is unavailable.
+- [ ] Full integrated verification after coding; separate review deferred by user.
+
+- T026/T027 implemented and acceptance checks pass: 386 core/lifecycle, 83 workflow,16 search,44 event/training-CLI/clean-profile tests. Full pre-fix run had947passed/8failed/6errors from one alias-schema mismatch; regression fixed and all affected paths rechecked. Separate review deferred.30 required complete,56 remain; T029/T030 next, T028 container evidence independent after local install.

@@ -1093,7 +1093,7 @@ python3 -m pytest tests/unit/workflow/test_failure_matrix.py tests/contract/work
 
 <a id="t026"></a>
 
-### [ ] T026: Record safe, useful run events
+### [x] T026: Record safe, useful run events
 
 **Description:** Deliver this core-contracts capability through the provider contracts, keeping previously completed paths working.
 
@@ -1101,9 +1101,9 @@ python3 -m pytest tests/unit/workflow/test_failure_matrix.py tests/contract/work
 
 **Acceptance criteria:**
 
-- [ ] Stage/trial/output events carry timestamps, durations, identities, progress, safe reasons, and completion states.
-- [ ] Sentinel secrets in URLs, provider exceptions, manifests, and CLI output are redacted; raw records are excluded by default.
-- [ ] Events retain enough provenance to distinguish config, code, environment, dataset version, and runtime.
+- [x] Stage/trial/output events carry timestamps, durations, identities, progress, safe reasons, and completion states.
+- [x] Sentinel secrets in URLs, provider exceptions, manifests, and CLI output are redacted; raw records are excluded by default.
+- [x] Events retain enough provenance to distinguish config, code, environment, dataset version, and runtime.
 
 **Verification:**
 
@@ -1111,7 +1111,7 @@ python3 -m pytest tests/unit/workflow/test_failure_matrix.py tests/contract/work
 python3 -m pytest tests/contract/core/test_events.py tests/e2e/test_redaction.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T025
 
@@ -1126,7 +1126,9 @@ python3 -m pytest tests/contract/core/test_events.py tests/e2e/test_redaction.py
 
 <a id="t027"></a>
 
-### [ ] T027: Verify a clean local installation milestone
+**Evidence (2026-11-18):** 386 core/lifecycle checks and 44 event/training-CLI/clean-install checks pass; workflow suite 83 and search suite 16 pass. Run/stage/trial/output events, fingerprints, safe bounded sink failures, JSONL and CLI privacy implemented. Integrated run exposed generated prediction aliases rejected by the event schema; regression reproduced and corrected, affected paths rechecked. Full integrated recheck follows API work. Separate review deferred at user request.
+
+### [x] T027: Verify a clean local installation milestone
 
 **Description:** Pin one tested local environment and exercise the implemented paths; this milestone alone does not complete first-release scope.
 
@@ -1134,9 +1136,9 @@ python3 -m pytest tests/contract/core/test_events.py tests/e2e/test_redaction.py
 
 **Acceptance criteria:**
 
-- [ ] A clean environment builds/installs the pinned example profile and runs data/train/infer from documented commands.
-- [ ] Base-install import isolation and full negative acceptance scenarios pass without cloud credentials.
-- [ ] Evidence marks only exercised combinations verified; business accuracy is not inferred from synthetic data.
+- [x] A clean environment builds/installs the pinned example profile and runs data/train/infer from documented commands.
+- [x] Base-install import isolation and full negative acceptance scenarios pass without cloud credentials.
+- [x] Evidence marks only exercised combinations verified; business accuracy is not inferred from synthetic data.
 
 **Verification:**
 
@@ -1144,7 +1146,7 @@ python3 -m pytest tests/contract/core/test_events.py tests/e2e/test_redaction.py
 python3 -m pytest tests/e2e/test_clean_install.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T026
 
@@ -1156,6 +1158,8 @@ python3 -m pytest tests/e2e/test_clean_install.py -q
 - `requirements/local.txt`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence (2026-11-18):** Fresh standard-pip base and constrained local environments pass pip check, isolated wheel imports, offline validate, missing pandas rejection, real CSV data and Parquet naive/ARIMA training/trusted inference with default-denied model reads. Requirements resolution and wheelhouse preparation documented. CPython3.11.18/macOS arm64 only; synthetic execution does not establish business accuracy. Review deferred.
 
 ### Checkpoint C10: After T025, T026, T027
 

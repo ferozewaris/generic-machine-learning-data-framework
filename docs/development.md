@@ -25,8 +25,12 @@ The data-recipe e2e test builds the current wheel and installs it with standard 
 
 ```sh
 .venv/bin/python -m build --no-isolation
-python -m pip download --only-binary=:all: --dest build/wheelhouse 'dist/gmldf-0.1.0a1-py3-none-any.whl[dev,pandas]'
+python -m pip download --only-binary=:all: --dest build/wheelhouse 'dist/gmldf-0.1.0a1-py3-none-any.whl[dev,pandas,parquet,arima]'
 .venv/bin/python -m pytest tests/e2e/test_data_only.py -q
 ```
 
 Use `GMLDF_WHEELHOUSE=/absolute/path` for another prepared wheel directory. Missing dependency wheels fail the test with an installation error; they are never skipped or fetched by the test. Downloaded wheels stay under ignored `build/`. The test always rebuilds the package under test, so a previously downloaded package wheel cannot hide source changes. `venv`/`ensurepip` must be available in the selected Python installation.
+
+The complete local milestone additionally runs `tests/e2e/test_clean_install.py`.
+Its base and full local environments use `requirements/local.txt` constraints and
+`pip check`; no optional dependency is borrowed from the development environment.
