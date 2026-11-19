@@ -152,3 +152,21 @@ then measures test performance once. Optional full-data refit creates a distinct
 pipeline/artifact while retaining the evaluated model's original report. Fitted
 classification payloads use `gmldf.sklearn.classifier.pickle.v1`; public trusted
 loading and workflow composition are tracked in T048.
+
+## Regression protocol compatibility choices (T049 implementation)
+
+The local regression protocol validates explicitly listed
+`sklearn.dummy_regressor` (mean baseline) and `sklearn.ridge`; concrete candidates
+and workflow/lifecycle integration are T050. `random_holdout` requires explicit
+validation/test fractions and seed. It splits positional indices without using
+target values, then keeps independent copies of each partition.
+
+Targets must be finite numeric values; boolean/string targets and integer values
+that lose precision when represented as real numbers reject. MAE, MSE, RMSE, R2
+and MAPE have their declared core metric direction. MAPE rejects zero actual
+values; R2 rejects fewer than two or constant actual values instead of replacing
+undefined results with finite defaults. Other nonfinite scores/predictions reject.
+These choices follow the
+[sklearn regression metric definitions](https://scikit-learn.org/stable/modules/model_evaluation.html#regression-metrics)
+and explicitly avoid the default finite replacement described for
+[R2](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.r2_score.html).
