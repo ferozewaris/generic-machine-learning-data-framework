@@ -27,7 +27,11 @@ LOCAL_SAVE = Capability(
     status="verified",
 )
 
-capabilities = (LOCAL_SAVE, LOCAL_LOAD, LOCAL_PREDICT)
+SPARK_SAVE = LOCAL_SAVE.model_copy(
+    update={"id": "local_spark_model_bundle_save", "engine": "spark"}
+)
+
+capabilities = (LOCAL_SAVE, SPARK_SAVE, LOCAL_LOAD, LOCAL_PREDICT)
 
 
 def validate_load(model: ModelSpec, context: RunContext) -> None:
@@ -49,7 +53,7 @@ def validate_load(model: ModelSpec, context: RunContext) -> None:
 
 
 def _prepare_save(context: RunContext, engine: str):
-    CapabilityRegistry([LOCAL_SAVE]).require(
+    CapabilityRegistry([LOCAL_SAVE, SPARK_SAVE]).require(
         CapabilityRequest(operation="save", engine=engine, profile="local"),
         allowed=context.allowed_capabilities,
         path="model.bundle",
@@ -59,8 +63,8 @@ def _prepare_save(context: RunContext, engine: str):
     return local_path(context.artifact_root, "artifact_root")
 
 
-def validate_save(context: RunContext) -> None:
-    _prepare_save(context, "pandas")
+def validate_save(context: RunContext, *, engine: str = "pandas") -> None:
+    _prepare_save(context, engine)
 
 
 def save(result: TrainingResult, context: RunContext) -> ArtifactRef:

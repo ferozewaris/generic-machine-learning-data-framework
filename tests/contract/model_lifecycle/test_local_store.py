@@ -497,7 +497,12 @@ def test_local_store_exposes_pure_save_preflight_without_payload_or_files(traini
     from gmldf.model_lifecycle import local
 
     _, context = training
-    assert local.capabilities == (local.LOCAL_SAVE, local.LOCAL_LOAD, local.LOCAL_PREDICT)
+    assert local.capabilities == (
+        local.LOCAL_SAVE,
+        local.SPARK_SAVE,
+        local.LOCAL_LOAD,
+        local.LOCAL_PREDICT,
+    )
     local.validate_save(context)
     assert list(Path(unquote(urlsplit(context.artifact_root).path)).iterdir()) == []
     with pytest.raises(FrameworkError) as caught:
@@ -792,3 +797,26 @@ def test_local_store_keeps_hash_integrity_checks_local_to_its_publication_receip
     assert caught.value.receipt.commit_status == "committed"
     assert caught.value.reference is None
     assert len(list(Path(context.artifact_root.removeprefix("file://")).glob("*.gmldf.zip"))) == 1
+
+
+def test_local_store_saves_spark_metadata_only_with_its_explicit_capability(training):
+    from gmldf.model_lifecycle import local
+    from gmldf.model_lifecycle.bundles import decode_bundle
+
+    result, context = training
+    result = result.model_copy(
+        update={
+            "predictions": result.predictions.model_copy(
+                update={"engine": "spark", "materialization": "table"}
+            )
+        }
+    )
+    allowed = context.model_copy(update={"allowed_capabilities": [local.SPARK_SAVE.id]})
+    with pytest.raises(FrameworkError, match="POLICY_DENIED"):
+        local.save(result, context)
+    local.validate_save(allowed, engine="spark")
+    reference = local.save(result, allowed)
+    loaded = decode_bundle(artifact_path(reference).read_bytes())
+    assert loaded.training_result.predictions.engine == "spark"
+    assert loaded.training_result.pipeline.content == result.pipeline.content
+    assert loaded.identity == context.identity
