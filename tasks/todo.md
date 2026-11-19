@@ -2108,7 +2108,7 @@ python3 -m pytest tests/contract/automl/test_clustering.py tests/e2e/test_cluste
 
 <a id="t053"></a>
 
-### [ ] T053: Add XGBoost candidates
+### [x] T053: Add XGBoost candidates
 
 **Description:** Deliver this automl capability through the provider contracts, keeping previously completed paths working.
 
@@ -2116,9 +2116,9 @@ python3 -m pytest tests/contract/automl/test_clustering.py tests/e2e/test_cluste
 
 **Acceptance criteria:**
 
-- [ ] Explicitly supported classification/regression variants validate parameters and reuse task-specific evaluation. Its default search domains are registered and overridable.
-- [ ] CPU example fits obey budgets/cancellation and serialize/reload without preprocessing drift.
-- [ ] Spark-distributed/GPU variants remain unsupported until separately verified; optional dependency isolation holds.
+- [x] Explicitly supported classification/regression variants validate parameters and reuse task-specific evaluation. Its default search domains are registered and overridable.
+- [x] CPU example fits obey budgets/cancellation and serialize/reload without preprocessing drift.
+- [x] Spark-distributed/GPU variants remain unsupported until separately verified; optional dependency isolation holds.
 
 **Verification:**
 
@@ -2126,7 +2126,7 @@ python3 -m pytest tests/contract/automl/test_clustering.py tests/e2e/test_cluste
 python3 -m pytest tests/contract/automl/test_xgboost.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T050, T047, T086
 
@@ -2138,6 +2138,8 @@ python3 -m pytest tests/contract/automl/test_xgboost.py -q
 - `src/gmldf/automl/default_spaces.py`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence (2026-11-19):** Native CPU XGBoost3.2.0 classification/regression uses explicit v1 domains and the shared bounded supervised runner. Twenty-one candidate/search checks,14 trusted lifecycle checks,4 public Python/CLI recipe checks and package isolation pass (40 in the independent standard-pip xgboost profile; `pip check` clean). Integrated native suite:1359 passed,1 external portability test deselected,1 upstream loky warning. Ruff/format/build pass. Only listed algorithms run; cancellation retains known evidence without artifacts; evaluated/refit artifacts remain distinct. Native loading checks dependency/CPU/seed/parameter/preprocessing/class identity and never fits. The tested macOS profile needs its own command-scoped OpenMP path; Linux CPU-only dependency selection is implemented but Linux runtime evidence is not claimed. GPU/Spark-distributed/active multi-rank modes reject.
 
 <a id="t054"></a>
 

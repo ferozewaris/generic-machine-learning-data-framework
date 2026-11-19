@@ -26,5 +26,32 @@ and returns the original class order. Native float32 softmax rounding residuals
 are normalized only after finite/range/sum checks. Regression returns finite
 float64 predictions. Both models retain their fold-fitted preprocessing.
 
-Native adapters are implemented; configuration-driven search, trusted lifecycle
-loading and complete public workflow acceptance are the next T053 slice.
+List `xgboost.classifier` or `xgboost.regressor` in `ml.algorithms` in the existing
+classification/regression recipes. Default v1 choices are 100 rounds, depth3/6,
+learning rate0.05/0.1, and fixed full sampling/default regularization. Override
+these with `parameters` and finite `search_space` lists, just like sklearn models.
+Only listed algorithms run. The shared runner enforces trial/time/cancellation
+limits, fits preprocessing on each training population, selects by validation,
+and assesses the selected model once on untouched test rows. Optional full-data
+refit returns a distinct artifact and preserves the evaluated report.
+
+For example, replace the recipe's algorithms with:
+
+```yaml
+algorithms:
+  - name: xgboost.classifier
+    parameters:
+      n_estimators: 30
+      max_depth: 3
+    search_space:
+      learning_rate: [0.1, 0.2]
+```
+
+Trusted inference requires an approved artifact root and explicit pickle-loading
+permission. Native CPU Booster state, dependency versions, class mapping, selected
+parameters, seed, fit population and fitted preprocessing are validated before
+returning the loaded pipeline. Inference never calls a fit method.
+
+Acceptance: `tests/contract/automl/test_xgboost.py`,
+`tests/contract/model_lifecycle/test_xgboost_roundtrip.py`, and
+`tests/e2e/test_xgboost_recipe.py`.

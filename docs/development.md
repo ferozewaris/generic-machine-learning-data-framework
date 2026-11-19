@@ -4,8 +4,9 @@ Initial tested interpreter: CPython 3.11.18 on macOS arm64. Use an isolated virt
 
 ```sh
 uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python -e '.[dev,pandas,parquet,arima,sklearn,polars,duckdb]'
-.venv/bin/python -m pytest tests/unit tests/contract tests/e2e -m 'not integration' -q
+uv pip install --python .venv/bin/python -e '.[dev,pandas,parquet,arima,sklearn,polars,duckdb,xgboost]'
+DYLD_LIBRARY_PATH="$PWD/.venv/lib/python3.11/site-packages/sklearn/.dylibs" \
+  .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -m 'not integration' -q
 .venv/bin/python -m ruff check src tests examples
 .venv/bin/python -m ruff format --check src tests examples
 .venv/bin/python -m build
@@ -15,7 +16,7 @@ An equivalent Python 3.11+ virtual environment and pip installation also work; u
 
 The base currently depends on Pydantic and PyYAML only. `dev` adds pytest, Ruff, build tooling and the pinned Hatchling backend for offline no-isolation builds. The `pandas` extra pins the tested local CSV backend profile. The `parquet` extra adds pinned PyArrow26.0.1; local Parquet providers are verified for this pinned profile. The `arima` extra pins the tested statsmodels0.15.0 profile and its runtime dependencies. Other engine/connector/ML extras will be introduced with real implementations; unimplemented extras are not advertised.
 
-For base-only core checks, install `.[dev]` and run `.venv/bin/python -m pytest tests/unit/core tests/contract/core tests/unit/test_install.py -q`. The full current suite additionally requires `.[pandas,parquet,arima,sklearn,polars,duckdb]` for native data paths and actual forecasting candidate fits; unavailable optional profiles are not treated as skipped passes.
+For base-only core checks, install `.[dev]` and run `.venv/bin/python -m pytest tests/unit/core tests/contract/core tests/unit/test_install.py -q`. The full current suite additionally requires `.[pandas,parquet,arima,sklearn,polars,duckdb,xgboost]` for native data paths and actual forecasting candidate fits; unavailable optional profiles are not treated as skipped passes.
 
 For the initial package check, run `.venv/bin/python -m pytest tests/unit/test_install.py -q`. It imports the installed package in an isolated subprocess and checks metadata and optional-backend isolation.
 
@@ -25,7 +26,7 @@ The data-recipe e2e test builds the current wheel and installs it with standard 
 
 ```sh
 .venv/bin/python -m build --no-isolation
-python -m pip download --only-binary=:all: --dest build/wheelhouse 'dist/gmldf-0.1.0a1-py3-none-any.whl[dev,pandas,parquet,arima,sklearn,polars,duckdb]'
+python -m pip download --only-binary=:all: --dest build/wheelhouse 'dist/gmldf-0.1.0a1-py3-none-any.whl[dev,pandas,parquet,arima,sklearn,polars,duckdb,xgboost]'
 .venv/bin/python -m pytest tests/e2e/test_data_only.py -q
 ```
 
@@ -68,3 +69,9 @@ local Polars → pandas Arrow-buffer transfer. Its acceptance checks are
 `tests/contract/processing/test_transfers.py` and `tests/e2e/test_transfer.py`.
 A clean standard-pip wheel environment runs these without borrowing development
 dependencies. Native pandas workflows do not require this extra.
+
+The `xgboost` extra pins native CPU XGBoost3.2.0 plus the sklearn preprocessing
+profile (`requirements/xgboost.txt`). On the tested macOS host it requires the
+command-scoped OpenMP path shown above; see [XGBoost](xgboost.md) for the runtime
+requirement and configured algorithms. Linux selects the CPU-only distribution;
+its native runtime has not yet been verified on a Linux host.
