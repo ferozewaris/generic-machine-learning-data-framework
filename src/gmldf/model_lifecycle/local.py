@@ -161,6 +161,10 @@ def load(reference: ArtifactRef, context: RunContext) -> "Predictor":
         from gmldf.model_lifecycle.classifiers import ClassifierPredictor
 
         predictor_type = ClassifierPredictor
+    elif result.pipeline.task == "regression":
+        from gmldf.model_lifecycle.regressors import RegressorPredictor
+
+        predictor_type = RegressorPredictor
     return predictor_type(
         model=result.model,
         feature_signature=tuple(result.feature_signature),

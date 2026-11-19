@@ -18,6 +18,10 @@ def load_native(reference: ArtifactRef, context: RunContext) -> tuple[object, Tr
         from gmldf.model_lifecycle.classifiers import load_classifier
 
         return load_classifier(result, reference, context)
+    if pipeline.task == "regression" and pipeline.format == "gmldf.sklearn.regressor.pickle.v1":
+        from gmldf.model_lifecycle.regressors import load_regressor
+
+        return load_regressor(result, reference, context)
     profiles = {
         "gmldf.naive.last.json.v1": NAIVE_LAST,
         "gmldf.statsmodels.arima.pickle.v1": ARIMA,

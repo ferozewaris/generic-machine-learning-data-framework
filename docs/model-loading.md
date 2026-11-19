@@ -119,3 +119,9 @@ and local-file trust boundary as forecasting.
 The JSON `training.pipeline.class_labels` list maps `probability_0`, etc. to their
 actual labels; a loaded classifier also exposes this order through `.classes`.
 The loader verifies that mapping against native fitted classes before prediction.
+
+The local regression format `gmldf.sklearn.regressor.pickle.v1` uses the same
+approved-root, separate pickle permission and exact sklearn dependency checks.
+It validates the concrete mean/Ridge model, parameters, fitted rows, preprocessing
+and feature signatures, and returns one finite float64 `prediction` column.
+Public loading and inference never fit. Regression has no class/probability map.
