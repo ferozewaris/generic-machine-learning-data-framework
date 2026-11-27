@@ -2360,7 +2360,7 @@ recorded in docs/model-registry.md; separate review is deferred.
 
 <a id="t059"></a>
 
-### [ ] T059: Define object-store transfer semantics
+### [x] T059: Define object-store transfer semantics
 
 **Description:** Deliver this data-io capability through the provider contracts, keeping previously completed paths working.
 
@@ -2368,9 +2368,9 @@ recorded in docs/model-registry.md; separate review is deferred.
 
 **Acceptance criteria:**
 
-- [ ] Object sources/sinks separate format from storage provider and preserve schema/content identity/version where available.
-- [ ] Limits, staging/publish semantics, credential resolution, partial failures, and retry safety are explicit.
-- [ ] Shared contract cases cover stale versions, missing objects, denied access, interrupted uploads, and changed-content retries.
+- [x] Object sources/sinks separate format from storage provider and preserve schema/content identity/version where available.
+- [x] Limits, staging/publish semantics, credential resolution, partial failures, and retry safety are explicit.
+- [x] Shared contract cases cover stale versions, missing objects, denied access, interrupted uploads, and changed-content retries.
 
 **Verification:**
 
@@ -2378,7 +2378,7 @@ recorded in docs/model-registry.md; separate review is deferred.
 python3 -m pytest tests/contract/data_io/test_object_store.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T013, T006
 
@@ -2389,6 +2389,15 @@ python3 -m pytest tests/contract/data_io/test_object_store.py -q
 - `docs/connectors/object-storage.md`
 
 **Estimated scope:** Medium (3 files).
+
+**Evidence (2026-11-26):** 37 storage-contract cases pass for explicit format and
+native identity, version/ETag pinning, missing/denied access, byte bounds, corrupt
+and interrupted reads, atomic creates, conditional overwrite, changed-content
+retries, known/unknown/invalid commit evidence, private credential resolution and
+cooperative cleanup. All136 existing/new data-I/O checks pass; build/Ruff/format
+and diff checks pass. These are storage primitives with codec/backend obligations,
+not verified cloud providers. Concrete format adapters and real SDK/service gates
+remain T060–T062. Separate review remains deferred.
 
 <a id="t060"></a>
 

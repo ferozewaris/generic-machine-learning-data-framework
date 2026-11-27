@@ -7,10 +7,10 @@ Task status source: [todo.md](todo.md).
 
 ## Current coding checkpoint
 
-- Completed:58 of86 required tasks;28 required tasks remain, plus optionalT080.
-- Active:T059 shared object-store transfer semantics, then S3/ADLS/GCS and transactional database contracts. T058 is complete:8 real registry checks including Python/CLI and alias races;7 tracking regressions;392 connected checks,96 native loader/base checks and23 SDK-absent checks. Current integrated native verification is next; last full suite through T056 remains1454 passed. Separate client/server MLflow profiles are dependency-clean.
+- Completed:59 of86 required tasks;27 required tasks remain, plus optionalT080.
+- Active:T060 S3 SDK/format adapter, then ADLS/GCS and transactional database contracts. T059 is complete with37 storage-contract checks and136 data-I/O checks; it certifies no cloud service. Full integrated native verification through T058 passed1499 tests,1 external portability check deselected,26 upstream warnings. S3/Azure/GCP real-service verification still needs approved isolated environments.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
-- Latest integrated evidence:1454 native tests (through T056);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
+- Latest integrated evidence:1499 native tests (through T058);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.
 - Nothing pushed, published, deployed or provisioned.
 
