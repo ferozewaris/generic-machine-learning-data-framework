@@ -67,13 +67,17 @@ class MLflowTracker:
             return TrackingReport(status="degraded", error=error)
 
 
-def _track(spec, result, metric):
+def worker_client(spec):
     # Only the owned worker changes SDK retry/timeout settings.
     os.environ["MLFLOW_HTTP_REQUEST_MAX_RETRIES"] = "0"
     os.environ["MLFLOW_HTTP_REQUEST_TIMEOUT"] = str(math.ceil(spec.timeout_seconds))
     from mlflow import MlflowClient
 
-    client = MlflowClient(tracking_uri=spec.uri)
+    return MlflowClient(tracking_uri=spec.uri)
+
+
+def _track(spec, result, metric):
+    client = worker_client(spec)
     experiment = client.get_experiment_by_name(spec.experiment)
     experiment_id = (
         experiment.experiment_id if experiment else client.create_experiment(spec.experiment)
