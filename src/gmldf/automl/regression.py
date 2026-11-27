@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError, model_validator
 
+from gmldf.automl.splits import CVData, CVSpec, is_cv, split_cv_data, validate_cv_spec
 from gmldf.core.config import ConfigError, MLSpec, Spec, validate_ml_intent
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import DatasetRef
@@ -43,7 +44,7 @@ class RegressionData:
     split_id: str
 
 
-def validate_regression_spec(spec: MLSpec) -> RandomSplitSpec:
+def validate_regression_spec(spec: MLSpec) -> RandomSplitSpec | CVSpec:
     try:
         spec = MLSpec.model_validate(spec.model_dump())
     except (ValueError, AttributeError) as cause:
@@ -58,13 +59,15 @@ def validate_regression_spec(spec: MLSpec) -> RandomSplitSpec:
         or spec.target in spec.features
     ):
         raise ConfigError("ml.features", "explicit_distinct_features_and_target_required")
-    if spec.group_columns or spec.time_column or spec.frequency or spec.horizon:
+    if not is_cv(spec) and (
+        spec.group_columns or spec.time_column or spec.frequency or spec.horizon
+    ):
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.split")
     for index, algorithm in enumerate(spec.algorithms):
         if algorithm.name not in ALGORITHMS:
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path=f"ml.algorithms.{index}.name")
     try:
-        return RandomSplitSpec.model_validate(spec.split)
+        return validate_cv_spec(spec) if is_cv(spec) else RandomSplitSpec.model_validate(spec.split)
     except ValidationError as cause:
         raise ConfigError("ml.split", "explicit_random_holdout_required") from cause
 
@@ -115,8 +118,10 @@ def numeric_target(dataset: DatasetRef, target: str):
         raise FrameworkError("DATA_INVALID", path="ml.target") from cause
 
 
-def split_regression_data(dataset: DatasetRef, spec: MLSpec) -> RegressionData:
+def split_regression_data(dataset: DatasetRef, spec: MLSpec) -> RegressionData | CVData:
     split = validate_regression_spec(spec)
+    if is_cv(spec):
+        return split_cv_data(dataset, spec)
     values = numeric_target(dataset, spec.target)
     import numpy as np
     from sklearn.model_selection import train_test_split

@@ -5,7 +5,7 @@ from gmldf.automl.candidates.sklearn_classification import CAPABILITIES, PARAMET
 from gmldf.core.capabilities import CapabilityRegistry, CapabilityRequest
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import ColumnSpec, DatasetRef, PredictionResult
-from gmldf.model_lifecycle.predictor import Predictor
+from gmldf.model_lifecycle.predictor import Predictor, validate_fit_cutoff
 from gmldf.processing.preprocessing import SKLEARN_DEPENDENCIES, FeatureSpec, FittedPreprocessor
 
 
@@ -45,7 +45,6 @@ def load_classifier(result, reference, context):
 
         if (
             fit.row_count <= 0
-            or fit.cutoff is not None
             or not result.feature_signature
             or result.predictions.engine != "pandas"
             or len(pipeline.preprocessing) != 1
@@ -68,6 +67,7 @@ def load_classifier(result, reference, context):
             or type(native.preprocessing) is not FittedPreprocessor
         ):
             raise ValueError("native_fitted_classifier_required")
+        validate_fit_cutoff(native, fit)
         preprocessing = native.preprocessing
         features = FeatureSpec.model_validate_json(preprocessing._configuration)
         if (

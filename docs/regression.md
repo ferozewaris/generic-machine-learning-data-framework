@@ -48,4 +48,4 @@ float64 `prediction` column.
 The same native models support explicitly enabled, size-limited local Polars →
 pandas training input with the `transfer` extra. Configured processing remains in
 Polars. Unsupported/distributed routes reject before collecting their input.
-Group/time/CV and other model families remain separately tracked capabilities.
+Group-aware and temporal CV use the explicit protocols in [evaluation](evaluation.md).

@@ -17,8 +17,8 @@ trials run; installing another estimator never adds it. The dummy is eligible
 because it is listed. `ml.preprocessing` gives numeric/categorical feature roles,
 scaling and the unseen-category policy. Learned transforms fit within each trial's
 training partition. The stratified split declares validation/test fractions and a
-seed; every partition must contain every class. Group/time/CV protocols remain
-separate capabilities.
+seed; every partition must contain every class. Group-aware and temporal CV use explicit protocols described in
+[evaluation](evaluation.md).
 
 Validation chooses the winner. Its configuration and a newly fitted feature
 pipeline train on train+validation, then assess the untouched test partition once.

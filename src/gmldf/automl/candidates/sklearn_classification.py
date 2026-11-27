@@ -2,6 +2,7 @@
 
 import warnings
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import Field, ValidationError
@@ -49,6 +50,8 @@ class ClassifierModel:
     classes: tuple[str | int, ...]
     fit_rows: int
     _estimator: object = field(repr=False)
+    fit_cutoff: datetime | None = None
+    fit_time_column: str | None = None
 
     def predict(self, dataset: DatasetRef):
         try:

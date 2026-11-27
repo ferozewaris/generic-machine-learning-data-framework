@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError, model_validator
 
+from gmldf.automl.splits import CVData, CVSpec, is_cv, split_cv_data, validate_cv_spec
 from gmldf.core.config import ConfigError, MLSpec, Spec, validate_ml_intent
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import DatasetRef, RunContext
@@ -48,7 +49,7 @@ class ClassificationData:
     split_id: str
 
 
-def validate_classification_spec(spec: MLSpec) -> StratifiedSplitSpec:
+def validate_classification_spec(spec: MLSpec) -> StratifiedSplitSpec | CVSpec:
     try:
         spec = MLSpec.model_validate(spec.model_dump())
     except (AttributeError, ValueError) as cause:
@@ -60,13 +61,19 @@ def validate_classification_spec(spec: MLSpec) -> StratifiedSplitSpec:
         raise ConfigError("ml.features", "explicit_unique_features_and_target_required")
     if spec.target in spec.features:
         raise ConfigError("ml.features", "target_cannot_be_feature")
-    if spec.group_columns or spec.time_column or spec.frequency or spec.horizon:
+    if not is_cv(spec) and (
+        spec.group_columns or spec.time_column or spec.frequency or spec.horizon
+    ):
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="ml.split")
     for index, algorithm in enumerate(spec.algorithms):
         if algorithm.name not in ALGORITHMS:
             raise FrameworkError("CAPABILITY_UNSUPPORTED", path=f"ml.algorithms.{index}.name")
     try:
-        split = StratifiedSplitSpec.model_validate(spec.split)
+        split = (
+            validate_cv_spec(spec)
+            if is_cv(spec)
+            else StratifiedSplitSpec.model_validate(spec.split)
+        )
     except ValidationError as cause:
         raise ConfigError("ml.split", "explicit_stratified_holdout_required") from cause
     if spec.evaluation.metric in BINARY_METRICS and split.positive_label is None:
@@ -74,8 +81,10 @@ def validate_classification_spec(spec: MLSpec) -> StratifiedSplitSpec:
     return split
 
 
-def split_classification_data(dataset: DatasetRef, spec: MLSpec) -> ClassificationData:
+def split_classification_data(dataset: DatasetRef, spec: MLSpec) -> ClassificationData | CVData:
     split = validate_classification_spec(spec)
+    if is_cv(spec):
+        return split_cv_data(dataset, spec)
     if dataset.engine != "pandas":
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
     import numpy as np

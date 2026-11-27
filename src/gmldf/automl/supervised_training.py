@@ -2,6 +2,7 @@
 
 import hashlib
 import pickle
+from dataclasses import replace
 from itertools import product
 from math import prod
 from time import monotonic
@@ -36,10 +37,18 @@ from gmldf.core.types import (
     ColumnSpec,
     DatasetRef,
     FitData,
+    FoldScore,
     PipelinePayload,
     TrainingResult,
 )
 from gmldf.processing.preprocessing import SKLEARN_DEPENDENCIES
+
+
+class _CVTrialError(FrameworkError):
+    def __init__(self, error, folds, fit_count):
+        super().__init__(**error.model_dump(exclude={"message"}))
+        self.fold_scores = folds
+        self.fit_count = fit_count
 
 
 class SupervisedTrainer:
@@ -125,22 +134,43 @@ class SupervisedTrainer:
                     }
                     events.emit("training", "started", progress_completed=len(records), **details)
                     try:
-                        score = run_in_worker(
-                            _trial_score,
-                            self.task,
-                            split.train,
-                            split.validation,
-                            split.target,
-                            features,
-                            domain.algorithm,
-                            parameters,
-                            spec.evaluation.metric,
-                            getattr(split, "classes", ()),
-                            getattr(split, "positive_label", None),
-                            worker_context,
-                            spec.tuning.seed,
-                            budget=budget,
-                        )
+                        fold_scores, fit_count = [], 1
+                        if getattr(split, "folds", ()):
+                            score, fold_scores, fit_count, error = run_in_worker(
+                                _cv_trial_score,
+                                self.task,
+                                split.folds,
+                                split.target,
+                                features,
+                                domain.algorithm,
+                                parameters,
+                                spec.evaluation.metric,
+                                getattr(split, "classes", ()),
+                                getattr(split, "positive_label", None),
+                                worker_context,
+                                spec.tuning.seed,
+                                getattr(split, "time_column", None),
+                                budget=budget,
+                            )
+                            if error is not None:
+                                raise _CVTrialError(error, fold_scores, fit_count)
+                        else:
+                            score = run_in_worker(
+                                _trial_score,
+                                self.task,
+                                split.train,
+                                split.validation,
+                                split.target,
+                                features,
+                                domain.algorithm,
+                                parameters,
+                                spec.evaluation.metric,
+                                getattr(split, "classes", ()),
+                                getattr(split, "positive_label", None),
+                                worker_context,
+                                spec.tuning.seed,
+                                budget=budget,
+                            )
                     except FrameworkError as cause:
                         record = CandidateRecord(
                             trial_id=trial_id,
@@ -150,7 +180,10 @@ class SupervisedTrainer:
                             status="failed",
                             error=cause.error,
                             seed=spec.tuning.seed,
-                            fit_count=1 if cause.error.path == "ml.fit" else None,
+                            fit_count=getattr(
+                                cause, "fit_count", 1 if cause.error.path == "ml.fit" else None
+                            ),
+                            fold_scores=getattr(cause, "fold_scores", []),
                             split_id=split.split_id,
                             duration_seconds=monotonic() - started,
                         )
@@ -174,7 +207,8 @@ class SupervisedTrainer:
                             status="succeeded",
                             validation_score=score,
                             seed=spec.tuning.seed,
-                            fit_count=1,
+                            fit_count=fit_count,
+                            fold_scores=fold_scores,
                             split_id=split.split_id,
                             duration_seconds=monotonic() - started,
                         )
@@ -215,6 +249,7 @@ class SupervisedTrainer:
                 getattr(split, "classes", ()),
                 getattr(split, "positive_label", None),
                 worker_context,
+                getattr(split, "time_column", None),
                 budget=budget,
             )
             reference = _reference(pipeline, context.identity.run_id, "evaluated")
@@ -227,11 +262,20 @@ class SupervisedTrainer:
                     greater_is_better=METRIC_DIRECTIONS[spec.evaluation.metric],
                     validation_score=selected.validation_score,
                     test_score=test_score,
+                    **(
+                        {
+                            "protocol": split.protocol,
+                            "row_count": split.test.row_count,
+                            "split_id": split.split_id,
+                        }
+                        if getattr(split, "folds", ())
+                        else {}
+                    ),
                 ),
                 candidates=records,
                 resolved_search=domains,
                 feature_signature=list(signature),
-                evaluated_fit=_fit_data(training),
+                evaluated_fit=_fit_data(training, getattr(split, "time_column", None)),
                 predictions=predictions,
                 pipeline=pipeline,
                 assessment_fit_count=1,
@@ -249,6 +293,7 @@ class SupervisedTrainer:
                     features,
                     selected,
                     worker_context,
+                    getattr(split, "time_column", None),
                     budget=budget,
                 )
                 if tuple(completed.feature_signature) != signature:
@@ -261,7 +306,7 @@ class SupervisedTrainer:
                         "pipeline": payload,
                         "refit_model": reference,
                         "model": reference,
-                        "refit_fit": _fit_data(dataset),
+                        "refit_fit": _fit_data(dataset, getattr(split, "time_column", None)),
                         "refit_fit_count": 1,
                         "refit_duration_seconds": monotonic() - started,
                     }
@@ -280,10 +325,19 @@ class SupervisedTrainer:
             ) from cause
 
 
-def _fit_data(dataset):
+def _cutoff(dataset, time_column):
+    return (
+        dataset.handle[time_column].dt.tz_convert("UTC").max().to_pydatetime()
+        if time_column
+        else None
+    )
+
+
+def _fit_data(dataset, time_column=None):
     return FitData(
         dataset_ids=[dataset.id],
         row_count=len(dataset.handle),
+        cutoff=_cutoff(dataset, time_column),
         source_versions={dataset.id: dataset.source_version}
         if dataset.source_version is not None
         else {},
@@ -318,9 +372,11 @@ def _serialize(task, model, selected):
     ).with_content(content)
 
 
-def _fit(task, training, target, features, algorithm, parameters, context, seed=None):
+def _fit(
+    task, training, target, features, algorithm, parameters, context, seed=None, time_column=None
+):
     if algorithm.startswith("xgboost."):
-        return fit_xgboost(
+        model = fit_xgboost(
             training,
             task=task,
             target=target,
@@ -330,15 +386,21 @@ def _fit(task, training, target, features, algorithm, parameters, context, seed=
             seed=seed,
             context=context,
         )
-    fitter = fit_classifier if task == "classification" else fit_regressor
-    return fitter(
-        training,
-        target=target,
-        features=features,
-        algorithm=algorithm,
-        parameters=parameters,
-        context=context,
-    )
+    else:
+        fitter = fit_classifier if task == "classification" else fit_regressor
+        model = fitter(
+            training,
+            target=target,
+            features=features,
+            algorithm=algorithm,
+            parameters=parameters,
+            context=context,
+        )
+    if time_column is not None:
+        model = replace(
+            model, fit_cutoff=_cutoff(training, time_column), fit_time_column=time_column
+        )
+    return model
 
 
 def _score(task, actual, predicted, metric, classes, positive_label):
@@ -373,7 +435,17 @@ def _trial_score(
 
 
 def _assess(
-    task, training, test, target, features, selected, metric, classes, positive_label, context
+    task,
+    training,
+    test,
+    target,
+    features,
+    selected,
+    metric,
+    classes,
+    positive_label,
+    context,
+    time_column=None,
 ):
     import pandas as pd
 
@@ -386,6 +458,7 @@ def _assess(
         selected.parameters,
         context,
         selected.seed,
+        time_column,
     )
     labels = model.predict(test)
     columns = []
@@ -424,7 +497,7 @@ def _assess(
     )
 
 
-def _refit(task, dataset, target, features, selected, context):
+def _refit(task, dataset, target, features, selected, context, time_column=None):
     model = _fit(
         task,
         dataset,
@@ -434,5 +507,58 @@ def _refit(task, dataset, target, features, selected, context):
         selected.parameters,
         context,
         selected.seed,
+        time_column,
     )
     return _serialize(task, model, selected), model.preprocessing.input_signature
+
+
+def _cv_trial_score(
+    task,
+    folds,
+    target,
+    features,
+    algorithm,
+    parameters,
+    metric,
+    classes,
+    positive_label,
+    context,
+    seed,
+    time_column,
+):
+    import math
+
+    completed, fits = [], 0
+    for fold in folds:
+        train, validation = fold.train, fold.validation
+        try:
+            model = _fit(
+                task, train, target, features, algorithm, parameters, context, seed, time_column
+            )
+            fits += 1
+            predicted = (
+                model.predict_proba(validation)
+                if task == "classification" and metric in {"roc_auc", "log_loss"}
+                else model.predict(validation)
+            )
+            score = _score(
+                task, validation.handle[target], predicted, metric, classes, positive_label
+            )
+        except FrameworkError as cause:
+            if cause.error.path == "ml.fit":
+                fits += 1
+            return None, completed, fits, cause.error
+        completed.append(
+            FoldScore(
+                fold_id=fold.id,
+                split_id=fold.split_id,
+                score=score,
+                train_rows=train.row_count,
+                validation_rows=validation.row_count,
+                train_cutoff=fold.train_cutoff,
+                validation_start=fold.validation_start,
+                validation_end=fold.validation_end,
+            )
+        )
+    score = math.fsum(f.score for f in completed) / len(completed)
+    return score, completed, fits, None

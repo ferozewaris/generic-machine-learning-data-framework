@@ -14,6 +14,7 @@ from gmldf.automl.candidates.xgboost import (
 from gmldf.core.capabilities import CapabilityRegistry, CapabilityRequest
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import ColumnSpec
+from gmldf.model_lifecycle.predictor import validate_fit_cutoff
 from gmldf.processing.preprocessing import FeatureSpec, FittedPreprocessor
 
 
@@ -51,7 +52,6 @@ def load_xgboost(result, reference, context):
         parameters = XGBoostParams.model_validate(selected.parameters).model_dump(mode="json")
         if (
             fit.row_count <= 0
-            or fit.cutoff is not None
             or not result.feature_signature
             or len(pipeline.preprocessing) != 1
             or result.predictions.engine != "pandas"
@@ -65,6 +65,7 @@ def load_xgboost(result, reference, context):
             or type(native.preprocessing) is not FittedPreprocessor
         ):
             raise ValueError("native_fitted_booster_required")
+        validate_fit_cutoff(native, fit)
         preprocessing = native.preprocessing
         features = FeatureSpec.model_validate_json(preprocessing._configuration)
         if (

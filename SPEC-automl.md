@@ -16,7 +16,7 @@ preprocessing, validation-only selection, untouched assessment, immutable bundle
 trusted no-fit inference and separate optional full-data refit. See
 [forecasting](docs/forecasting.md), [classification](docs/classification.md),
 [regression](docs/regression.md) and the task backlog for profile-specific evidence.
-Further model families, group/time/CV and external tracking remain
+Further integrations and external tracking remain
 in progress or pending; examples are equal-status acceptance fixtures, not
 smaller first-release scopes.
 
@@ -137,7 +137,8 @@ stored classes, contain finite values in [0,1] and normalized rows. This follows
 [Stratified splitting](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.train_test_split.html)
 never fits feature transformers. Fold preprocessing takes explicit `FeatureSpec`
 roles, fits only training rows, and only transforms validation; test preprocessing
-is deferred until selected-model assessment. Temporal/group/CV variants are T056.
+is deferred until selected-model assessment. Temporal/group/CV variants and their fit accounting are documented in
+[evaluation](docs/evaluation.md) (T056).
 
 
 Classification config carries fitted-transform intent in `ml.preprocessing`:

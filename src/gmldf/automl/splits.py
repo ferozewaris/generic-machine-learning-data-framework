@@ -270,8 +270,7 @@ def split_cv_data(dataset, spec):
             raise ValueError("nonempty_development_and_test_required")
         development, test = _part(dataset, dev_indices), _part(dataset, test_indices)
 
-        def check(indices):
-            actual = development.handle[spec.target].iloc[indices]
+        def check(actual):
             if not len(actual) or classes and set(actual) != set(classes):
                 raise ValueError("complete_partition_class_support_required")
             if spec.task == "regression" and (
@@ -280,12 +279,11 @@ def split_cv_data(dataset, spec):
             ):
                 raise ValueError("metric_compatible_partition_required")
 
-        if classes and set(test.handle[spec.target]) != set(classes):
-            raise ValueError("complete_test_class_support_required")
+        check(test.handle[spec.target])
         folds = []
         for index, (train, validation) in enumerate(fold_indices):
-            check(train)
-            check(validation)
+            check(development.handle[spec.target].iloc[train])
+            check(development.handle[spec.target].iloc[validation])
             bounds = (
                 (None, None, None)
                 if time_values is None

@@ -1,10 +1,27 @@
 """Batch forecasts from an already loaded pipeline and its exact input signature."""
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import ArtifactRef, ColumnSpec, DatasetRef, FitData, PredictionResult
 from gmldf.model_lifecycle.profiles import LOCAL_PREDICT as LOCAL_PREDICT
+
+
+def validate_fit_cutoff(native, fit):
+    cutoff = getattr(native, "fit_cutoff", None)
+    time_column = getattr(native, "fit_time_column", None)
+    if cutoff != fit.cutoff or (cutoff is None) != (time_column is None):
+        raise ValueError("matching_fitted_cutoff_required")
+    if cutoff is not None and (
+        not isinstance(cutoff, datetime)
+        or cutoff.tzinfo is None
+        or cutoff.utcoffset().total_seconds() != 0
+        or type(time_column) is not str
+        or not time_column
+        or time_column in [c.name for c in native.preprocessing.input_signature]
+    ):
+        raise ValueError("explicit_utc_auxiliary_fit_time_required")
 
 
 @dataclass(frozen=True)

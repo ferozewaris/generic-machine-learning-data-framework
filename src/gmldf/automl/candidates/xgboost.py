@@ -2,6 +2,7 @@
 
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime
 from importlib import import_module
 from typing import Annotated
 
@@ -73,6 +74,8 @@ class XGBoostModel:
     fit_rows: int
     seed: int | None
     _booster: object = field(repr=False)
+    fit_cutoff: datetime | None = None
+    fit_time_column: str | None = None
 
     def _raw(self, dataset):
         import numpy as np
