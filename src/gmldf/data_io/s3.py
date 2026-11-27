@@ -5,7 +5,7 @@ from urllib.parse import unquote, urlsplit
 
 from pydantic import TypeAdapter, ValidationError
 
-from gmldf.core.config import ConfigError
+from gmldf.core.config import ConfigError, Spec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import SafeURI
 from gmldf.data_io.object_store import ObjectBody, ObjectInfo, ObjectSemantics, ObjectStoreError
@@ -163,3 +163,122 @@ class S3Store:
             code, status = _failure(cause)
             raise ObjectStoreError(code, commit_status=status) from cause
         return _metadata(uri, response, size=size)
+
+
+class S3ConnectionOptions(Spec):
+    region_name: str | None = None
+
+
+def validate_connection(connection):
+    try:
+        options = S3ConnectionOptions.model_validate(connection.options)
+        names = set(connection.credential_refs)
+        if (
+            options.region_name is not None
+            and re.fullmatch(r"[a-z0-9-]+", options.region_name) is None
+        ):
+            raise ValueError("region_name_required")
+        if names not in (
+            set(),
+            {"access_key_id", "secret_access_key"},
+            {"access_key_id", "secret_access_key", "session_token"},
+        ):
+            raise ValueError("identity_or_complete_key_pair_required")
+    except (TypeError, ValueError) as cause:
+        raise ConfigError("connections.s3", "native_s3_identity_and_options_required") from cause
+
+
+def make_store(options, secrets, *, timeout_seconds):
+    import boto3
+    from botocore.config import Config
+
+    from gmldf.core.config import ConnectionSpec
+
+    validate_connection(
+        ConnectionSpec(options=options, credential_refs={name: "resolved" for name in secrets})
+    )
+    client = boto3.session.Session().client(
+        "s3",
+        region_name=options.get("region_name"),
+        config=Config(
+            connect_timeout=timeout_seconds,
+            read_timeout=timeout_seconds,
+            retries={"total_max_attempts": 1},
+            signature_version="s3v4",
+        ),
+        **{f"aws_{name}": secret.reveal() for name, secret in secrets.items()},
+    )
+    return S3Store(client, owned=True)
+
+
+class S3Reader:
+    from gmldf.data_io.object_formats import object_capabilities
+
+    capabilities = object_capabilities(S3_SEMANTICS, "read", SDK_DEPENDENCIES, install_extra="s3")
+
+    def __init__(self, connections):
+        self._connections = connections
+
+    def validate(self, source, context):
+        from gmldf.core.capabilities import CapabilityRegistry, CapabilityRequest
+        from gmldf.data_io.object_formats import validate_read_format
+
+        CapabilityRegistry(self.capabilities).require(
+            CapabilityRequest(
+                operation="read",
+                engine="pandas",
+                profile="local",
+                connector=source.connector,
+                format=source.format,
+            ),
+            allowed=context.allowed_capabilities,
+            path=f"sources.{source.id}.connector",
+        )
+        parse_s3_uri(source.location)
+        validate_connection(self._connections[source.connection])
+        validate_read_format(source, context, S3_SEMANTICS)
+
+    def read(self, source, context):
+        from gmldf.data_io.object_formats import read_object_frame
+
+        self.validate(source, context)
+        return read_object_frame(
+            make_store, self._connections[source.connection], source, context, S3_SEMANTICS
+        )
+
+
+class S3Writer:
+    from gmldf.data_io.object_formats import object_capabilities
+
+    capabilities = object_capabilities(S3_SEMANTICS, "write", SDK_DEPENDENCIES, install_extra="s3")
+
+    def __init__(self, connections):
+        self._connections = connections
+
+    def validate(self, sink, context):
+        from gmldf.core.capabilities import CapabilityRegistry, CapabilityRequest
+        from gmldf.data_io.object_formats import validate_write_format
+
+        CapabilityRegistry(self.capabilities).require(
+            CapabilityRequest(
+                operation="write",
+                engine="pandas",
+                profile="local",
+                connector=sink.connector,
+                format=sink.format,
+                mode=sink.mode,
+            ),
+            allowed=context.allowed_capabilities,
+            path=f"outputs.{sink.id}.connector",
+        )
+        parse_s3_uri(sink.location)
+        validate_connection(self._connections[sink.connection])
+        validate_write_format(sink, context, S3_SEMANTICS)
+
+    def write(self, dataset, sink, context):
+        from gmldf.data_io.object_formats import write_object_frame
+
+        self.validate(sink, context)
+        return write_object_frame(
+            make_store, self._connections[sink.connection], dataset, sink, context, S3_SEMANTICS
+        )

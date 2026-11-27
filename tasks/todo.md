@@ -2437,6 +2437,8 @@ python3 -m pytest tests/integration/data_io/test_s3.py -m integration -q
 
 **Estimated scope:** Medium (4 files).
 
+**Coding evidence (2026-11-26):** Native Boto3/HTTP request contracts, bounded CSV/Parquet codec composition, offline identity/connection validation, pandas provider selection, pinned `s3` extra and opt-in live harness implemented. All177 local I/O contracts pass; two live cases collect but were not executed because no approved AWS test prefix/identity exists. Public capability status remains planned; real round-trip and denied-identity evidence is still required. See docs/connectors/s3.md. No cloud resource access or provisioning performed.
+
 ### Checkpoint C21: After T058, T059, T060
 
 - [ ] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.

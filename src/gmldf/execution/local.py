@@ -108,6 +108,13 @@ def _data_providers(config, *, session=None) -> ProviderSet:
             readers["parquet"] = PandasParquetReader()
         if any(output.connector == "parquet" for output in config.outputs):
             writers["parquet"] = PandasParquetWriter()
+    if any(spec.connector == "s3" for spec in (*config.sources, *config.outputs)):
+        from gmldf.data_io.s3 import S3Reader, S3Writer
+
+        if any(source.connector == "s3" for source in config.sources):
+            readers["s3"] = S3Reader(config.connections)
+        if any(output.connector == "s3" for output in config.outputs):
+            writers["s3"] = S3Writer(config.connections)
     trainer, lifecycle = None, None
     if config.kind in {"train", "infer"}:
         from gmldf.model_lifecycle import local
