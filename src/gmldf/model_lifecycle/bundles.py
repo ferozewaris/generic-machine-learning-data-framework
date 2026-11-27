@@ -7,12 +7,10 @@ from zipfile import ZIP_STORED, ZipFile
 
 from pydantic import ValidationError
 
+from gmldf.core.artifact_limits import MAX_METADATA_BYTES, MAX_PIPELINE_BYTES
 from gmldf.core.config import Text
 from gmldf.core.errors import FrameworkError
 from gmldf.core.types import Checksum, Manifest, RunIdentity, SchemaVersion, TrainingResult
-
-MAX_PIPELINE_BYTES = 256 * 1024 * 1024
-MAX_METADATA_BYTES = 16 * 1024 * 1024
 
 
 class BundleManifest(Manifest):

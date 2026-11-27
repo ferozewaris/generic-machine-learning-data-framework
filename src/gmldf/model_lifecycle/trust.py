@@ -8,13 +8,13 @@ from urllib.parse import urlsplit
 
 from pydantic import TypeAdapter, ValidationError
 
+from gmldf.core.artifact_limits import MAX_ARTIFACT_BYTES
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
 from gmldf.core.errors import FrameworkError
 from gmldf.core.local_files import local_path
 from gmldf.core.types import ArtifactRef, RunContext, SafeURI
-from gmldf.model_lifecycle.bundles import MAX_METADATA_BYTES, MAX_PIPELINE_BYTES, checksum
+from gmldf.model_lifecycle.bundles import checksum
 
-MAX_ARTIFACT_BYTES = MAX_PIPELINE_BYTES + 3 * MAX_METADATA_BYTES + 4096
 LOCAL_LOAD = Capability(
     id="local_model_bundle_load",
     operation="load",
