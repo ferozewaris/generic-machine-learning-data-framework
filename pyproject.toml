@@ -15,16 +15,16 @@ gmldf = "gmldf.__main__:main"
 
 [project.optional-dependencies]
 mlflow = ["mlflow-skinny==3.18.0"]
-pandas = ["pandas==3.1.1", "numpy==2.4.6", "python-dateutil==4.0.0", "tzdata==2026.6"]
-parquet = ["pandas==3.1.1", "numpy==2.4.6", "python-dateutil==4.0.0", "tzdata==2026.6", "pyarrow==26.0.1"]
+pandas = ["pandas==3.1.1", "numpy==2.4.6", "python-dateutil==2.9.0.post0", "six==1.17.0", "tzdata==2026.6"]
+parquet = ["pandas==3.1.1", "numpy==2.4.6", "python-dateutil==2.9.0.post0", "six==1.17.0", "tzdata==2026.6", "pyarrow==26.0.1"]
 arima = [
-    "pandas==3.1.1", "numpy==2.4.6", "python-dateutil==4.0.0", "tzdata==2026.6",
+    "pandas==3.1.1", "numpy==2.4.6", "python-dateutil==2.9.0.post0", "six==1.17.0", "tzdata==2026.6",
     "statsmodels==0.15.0", "scipy==1.17.1", "patsy==1.0.3", "packaging==26.3",
     "formulaic==1.2.2", "interface-meta==2.0.1", "narwhals==2.28.0", "wrapt==2.5.2",
     "typing-extensions==4.16.0",
 ]
 prophet = [
-    "pandas==3.1.1", "numpy==2.4.6", "python-dateutil==4.0.0", "tzdata==2026.6",
+    "pandas==3.1.1", "numpy==2.4.6", "python-dateutil==2.9.0.post0", "six==1.17.0", "tzdata==2026.6",
     "prophet==1.5.0",
     "cmdstanpy==1.3.2",
     "holidays==0.86",
@@ -39,7 +39,7 @@ prophet = [
     "tqdm==4.70.1",
     "packaging==26.3",
 ]
-transfer = ["pandas==3.1.1", "numpy==2.4.6", "python-dateutil==4.0.0", "tzdata==2026.6", "polars==2.1.0", "polars-runtime-32==2.1.0", "pyarrow==26.0.1"]
+transfer = ["pandas==3.1.1", "numpy==2.4.6", "python-dateutil==2.9.0.post0", "six==1.17.0", "tzdata==2026.6", "polars==2.1.0", "polars-runtime-32==2.1.0", "pyarrow==26.0.1"]
 spark = ["pyspark==4.3.0", "py4j==0.10.9.9"]
 spark_ml = ["pyspark==4.3.0", "py4j==0.10.9.9", "numpy==2.4.6"]
 duckdb = ["duckdb==2.0.0", "pytz==2026.6"]
@@ -47,7 +47,7 @@ polars = ["polars==2.1.0", "polars-runtime-32==2.1.0"]
 sklearn = [
     "pandas==3.1.1",
     "numpy==2.4.6",
-    "python-dateutil==4.0.0",
+    "python-dateutil==2.9.0.post0", "six==1.17.0",
     "tzdata==2026.6",
     "scikit-learn==1.9.1",
     "scipy==1.17.1",
@@ -59,7 +59,7 @@ sklearn = [
 xgboost = [
     "pandas==3.1.1",
     "numpy==2.4.6",
-    "python-dateutil==4.0.0",
+    "python-dateutil==2.9.0.post0", "six==1.17.0",
     "tzdata==2026.6",
     "scikit-learn==1.9.1",
     "scipy==1.17.1",

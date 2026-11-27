@@ -2299,8 +2299,10 @@ python3 -m pytest tests/integration/model_lifecycle/test_mlflow_tracking.py -m i
 server pass7 integration checks: parent/trial records, parameters/metric direction,
 metadata artifacts, redaction, required/best-effort public workflow outages and an
 actual stalled HTTP deadline. Independent standard-pip client/server dependency
-checks are clean. The full server cannot share the current sklearn dateutil4
-profile (Graphene requires<3); the supported setup explicitly separates them.
+checks are clean. At this checkpoint the full server could not share the then-dateutil4 sklearn
+profile (Graphene requires<3). The later T060 compatibility correction pins
+2.9.0.post0/six1.17.0 and removes that co-install conflict; separate server/client
+environments remain the integration setup.
 384 connected core/workflow/offline checks and22 unselected-tracking public/base
 checks pass. Build/Ruff/format/diff checks pass. Native bundles remain local;
 explicit registry operations are T058. Review remains deferred.

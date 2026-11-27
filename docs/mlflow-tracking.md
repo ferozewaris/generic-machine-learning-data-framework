@@ -48,10 +48,10 @@ For caller-supplied `ProviderSet`, provide `MLflowTracker` with matching engine 
 profile, and authorize its `mlflow_tracking` capability and `track` policy operation.
 
 The verified profile uses MLflow client/server 3.18.0 in separate environments on
-CPython 3.11/macOS arm64. Both environments pass dependency checks. The full server's
-Graphene dependency requires `python-dateutil<3`, whereas the library's current
-sklearn profile pins version 4; do not combine those profiles. A separate server
-and the skinny-client extra avoid that conflict. Other hosts/versions need their
+CPython 3.11/macOS arm64. Both environments pass dependency checks. The shared pandas profile now pins `python-dateutil==2.9.0.post0` and
+`six==1.17.0`, compatible with both Botocore and the full server's Graphene
+dependency. Full-server/library co-installation also passes dependency checks;
+the integration tests retain separate server/client environments. Other hosts/versions need their
 own compatibility evidence.
 
 Integration verification starts and stops an isolated localhost server:

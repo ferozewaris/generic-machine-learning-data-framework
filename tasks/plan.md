@@ -8,9 +8,9 @@ Task status source: [todo.md](todo.md).
 ## Current coding checkpoint
 
 - Completed:59 of86 required tasks;27 required tasks remain, plus optionalT080.
-- Active:T060 S3 SDK/format adapter, then ADLS/GCS and transactional database contracts. T059 is complete with37 storage-contract checks and136 data-I/O checks; it certifies no cloud service. Full integrated native verification through T058 passed1499 tests,1 external portability check deselected,26 upstream warnings. S3/Azure/GCP real-service verification still needs approved isolated environments.
+- Active:T060 S3 codec/Reader/Writer integration. Native SDK store passes22 request/error contracts; approved live AWS storage remains unavailable, so T060 stays incomplete. Shared dateutil4 pin conflicted with Botocore; updated all pandas-family profiles to2.9.0.post0 plus six1.17.0. A clean Boto3/pandas/Parquet install and115 applicable profile checks pass; all1536 native tests and15 real MLflow checks pass. Full-server/library co-install is now dependency-clean. SDK/codec adapter work continues, then ADLS/GCS and database contracts.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
-- Latest integrated evidence:1499 native tests (through T058);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
+- Latest integrated evidence:1536 native tests (through T059 and the SDK-compatible dateutil correction);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.
 - Nothing pushed, published, deployed or provisioned.
 

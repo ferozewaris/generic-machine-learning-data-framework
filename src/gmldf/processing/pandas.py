@@ -22,7 +22,13 @@ from gmldf.processing.params import SortParams as SortParams
 from gmldf.processing.params import prepare_step
 from gmldf.processing.params import validate_constant as _check_constant
 
-DEPENDENCIES = {"pandas": "3.1.1", "numpy": "2.4.6", "python-dateutil": "4.0.0", "tzdata": "2026.6"}
+DEPENDENCIES = {
+    "pandas": "3.1.1",
+    "numpy": "2.4.6",
+    "python-dateutil": "2.9.0.post0",
+    "six": "1.17.0",
+    "tzdata": "2026.6",
+}
 
 
 def _select(frame, params):
