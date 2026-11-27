@@ -2222,7 +2222,7 @@ python3 -m pytest tests/integration/automl/test_spark_ml.py -m integration -q
 
 <a id="t056"></a>
 
-### [ ] T056: Support group-aware and temporal CV
+### [x] T056: Support group-aware and temporal CV
 
 **Description:** Deliver this automl capability through the provider contracts, keeping previously completed paths working.
 
@@ -2230,9 +2230,9 @@ python3 -m pytest tests/integration/automl/test_spark_ml.py -m integration -q
 
 **Acceptance criteria:**
 
-- [ ] Group-aware and temporal protocols prevent entity/time leakage with explicit gap/cutoff semantics.
-- [ ] Preprocessing is fitted per fold; fold scores, total candidate trials, fold fits, and final refits are accounted separately.
-- [ ] Test data never enters folds or tuning; invalid groups/time/fold cardinalities fail early.
+- [x] Group-aware and temporal protocols prevent entity/time leakage with explicit gap/cutoff semantics.
+- [x] Preprocessing is fitted per fold; fold scores, total candidate trials, fold fits, and final refits are accounted separately.
+- [x] Test data never enters folds or tuning; invalid groups/time/fold cardinalities fail early.
 
 **Verification:**
 
@@ -2240,7 +2240,7 @@ python3 -m pytest tests/integration/automl/test_spark_ml.py -m integration -q
 python3 -m pytest tests/contract/automl/test_group_time_cv.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T048, T050
 
@@ -2252,6 +2252,16 @@ python3 -m pytest tests/contract/automl/test_group_time_cv.py -q
 - `docs/evaluation.md`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence (2026-11-26):** 30 CV contract cases cover group/timestamp isolation,
+explicit gaps, early invalid cohorts, fold-local imputation/scaling, test-target
+mutation, distinct evaluated/refit trusted reload, cancellation and failed folds,
+and CPU XGBoost temporal artifacts. Two public Python/CLI CV cases pass. Seven
+core fold-evidence checks pass. Integrated native suite:1454 passed,1 external
+portability check deselected,26 existing upstream warnings (866.27s).
+Isolated sklearn wheel profile:28 passed,2 XGBoost cases excluded by explicit
+profile selection; dependency check clean, no unrelated backend packages.
+Ruff/format/build/diff checks pass. Separate review remains deferred.
 
 <a id="t057"></a>
 

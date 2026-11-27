@@ -35,7 +35,7 @@ This table distinguishes profiles to test from verified behavior. Only an execut
 | Local CPU XGBoost3.2.0 / pinned xgboost profile / CPython3.11.18 macOS arm64 | Verified local profile | T053: classifier/regressor, configured bounded search/assessment/refit, trusted no-fit loading, Python/CLI and independent pip profile; compatible OpenMP runtime required; GPU/distributed and Linux runtime evidence unverified |
 | Local Prophet1.5.0 / CmdStanPy1.3.2 / CPython3.11.18 macOS arm64 | Verified local profile | T054: native Stan and JSON, shared search/assessment/refit, UTC microsecond origin and no-fit public inference; independent profile checks recorded in backlog |
 | Native Spark ML / pinned spark_ml profile / classic Spark4.3.0 local session | Verified provider-contract profile | T055: logistic/linear pipelines, stable-id holdouts, bounded configured search, immutable native bundles and trusted no-fit prediction; remote/Connect and public CSV host binding remain separate |
-| Group/time/CV protocols | Planned | T056 |
+| Group/time/CV / pandas sklearn and CPU XGBoost | Verified | T056:30 protocol/training/lifecycle cases,2 Python/CLI paths;28 applicable cases in isolated sklearn profile; explicit timestamp gaps and untouched test cohorts |
 | Cloud/database/catalog connectors and Delta outputs | Planned | T059–T072 |
 | MLflow lifecycle | Planned | T057–T058 |
 | User-launched container/Kubernetes invocation | Examples implemented; live evidence unavailable | T028/T032; Docker daemon, cluster/PVCs and caller-launched result evidence unavailable |
