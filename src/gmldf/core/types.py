@@ -114,6 +114,28 @@ class SearchDomain(Manifest):
     domain: dict[str, JsonValue]
 
 
+class FoldScore(Manifest):
+    fold_id: Name
+    split_id: Checksum
+    score: float
+    train_rows: Annotated[int, Field(ge=1)]
+    validation_rows: Annotated[int, Field(ge=1)]
+    train_cutoff: UTCTime | None = Field(default=None, exclude_if=lambda value: value is None)
+    validation_start: UTCTime | None = Field(default=None, exclude_if=lambda value: value is None)
+    validation_end: UTCTime | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode="after")
+    def complete_time_bounds(self):
+        present = [
+            v is not None for v in (self.train_cutoff, self.validation_start, self.validation_end)
+        ]
+        if any(present) and not all(present):
+            raise ValueError("complete_fold_time_bounds_required")
+        if all(present) and not self.train_cutoff < self.validation_start <= self.validation_end:
+            raise ValueError("disjoint_ordered_fold_time_bounds_required")
+        return self
+
+
 class CandidateRecord(Manifest):
     defaults_version: Text | None = None
     trial_id: Name
@@ -126,6 +148,21 @@ class CandidateRecord(Manifest):
     fit_count: Annotated[int, Field(ge=0)] | None = None
     duration_seconds: Annotated[float, Field(ge=0)] | None = None
     split_id: Checksum | None = None
+    fold_scores: list[FoldScore] = Field(default_factory=list, exclude_if=lambda value: not value)
+
+    @model_validator(mode="after")
+    def fold_accounting(self):
+        if self.fold_scores:
+            ids = [fold.fold_id for fold in self.fold_scores]
+            if len(set(ids)) != len(ids):
+                raise ValueError("unique_fold_ids_required")
+            if self.fit_count is None or self.fit_count < len(ids):
+                raise ValueError("known_fold_fit_count_required")
+            if self.status == "succeeded" and (
+                self.fit_count != len(ids) or self.validation_score is None
+            ):
+                raise ValueError("complete_successful_cv_accounting_required")
+        return self
 
 
 class Assessment(Manifest):
