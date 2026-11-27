@@ -8,7 +8,7 @@ Task status source: [todo.md](todo.md).
 ## Current coding checkpoint
 
 - Completed:55 of86 required tasks;31 required tasks remain, plus optionalT080.
-- Active:T056 group-aware/temporal CV now trains, records per-fold evidence, assesses/refits and reloads trusted sklearn/XGBoost artifacts. Focused partition/lifecycle, fold-local preprocessing, target-isolation, cancellation, failed-fold, and Python/CLI checks pass. Full integrated and isolated sklearn-profile verification running; task remains unchecked until those finish. T057 MLflow dependency/server preparation is next.
+- Active:T056 group-aware/temporal CV now trains, records per-fold evidence, assesses/refits and reloads trusted sklearn/XGBoost artifacts. Focused partition/lifecycle, fold-local preprocessing, target-isolation, cancellation, failed-fold, and Python/CLI checks pass. Full integrated and isolated sklearn-profile verification running; task remains unchecked until those finish. T057 standalone bounded tracking adapter passes 3 real-server/outage integration checks and 11 offline/import checks; config/workflow integration and final evidence remain pending.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
 - Latest integrated evidence:1415 native tests (through T055);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.
