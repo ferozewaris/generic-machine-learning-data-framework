@@ -8,7 +8,7 @@ Task status source: [todo.md](todo.md).
 ## Current coding checkpoint
 
 - Completed:57 of86 required tasks;29 required tasks remain, plus optionalT080.
-- Active:T058 immutable MLflow registry aliases. T057 is complete:7 real client/server integration checks,384 connected core/workflow checks and22 unselected-tracking public/base checks. Independent skinny-client and server installs pass dependency checks; full-server/sklearn co-install is explicitly unsupported due dateutil constraints. Remaining connector/platform tasks follow.
+- Active:T058 immutable MLflow registry aliases. Standalone registration/resolve/load passes6 real registry checks (alias changes, permissions/trust, corrupt stored bytes and size limits),17 URI/settings checks and a real kernel file-limit check. Shared tracking regressions pass7 checks. Public config/provenance integration remains pending; T058 stays incomplete. T057 is complete with dependency-clean separate skinny-client/server installs. Remaining connector/platform tasks follow.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
 - Latest integrated evidence:1454 native tests (through T056);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.
