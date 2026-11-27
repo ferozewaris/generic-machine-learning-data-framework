@@ -2522,7 +2522,7 @@ python3 -m pytest tests/integration/data_io/test_gcs.py -m integration -q
 
 <a id="t063"></a>
 
-### [ ] T063: Define transactional database I/O contracts
+### [x] T063: Define transactional database I/O contracts
 
 **Description:** Deliver this data-io capability through the provider contracts, keeping previously completed paths working.
 
@@ -2530,9 +2530,9 @@ python3 -m pytest tests/integration/data_io/test_gcs.py -m integration -q
 
 **Acceptance criteria:**
 
-- [ ] SQL value parameters and driver-specific validated/quoted identifiers are distinct from arbitrary executable config.
-- [ ] Transactions, snapshot limits, append/overwrite/upsert capabilities, and commit/retry receipts are explicit.
-- [ ] Unknown commit results or reused write keys with changed payload cannot cause a blind repeated append.
+- [x] SQL value parameters and driver-specific validated/quoted identifiers are distinct from arbitrary executable config.
+- [x] Transactions, snapshot limits, append/overwrite/upsert capabilities, and commit/retry receipts are explicit.
+- [x] Unknown commit results or reused write keys with changed payload cannot cause a blind repeated append.
 
 **Verification:**
 
@@ -2540,7 +2540,7 @@ python3 -m pytest tests/integration/data_io/test_gcs.py -m integration -q
 python3 -m pytest tests/contract/data_io/test_sql_contract.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T013, T006
 
@@ -2551,6 +2551,8 @@ python3 -m pytest tests/contract/data_io/test_sql_contract.py -q
 - `docs/connectors/sql.md`
 
 **Estimated scope:** Medium (3 files).
+
+**Evidence (2026-11-26):** Shared strict identifier/value binding, explicit bounded snapshot contracts and durable transactional write identity implemented. Fifteen focused contracts pass, including real SQLite commit/rollback and ledger reconciliation after a lost acknowledgement;332 I/O/core/install regressions pass. Ruff/format/build pass. No enterprise driver, live database profile or automatic retry is certified. See docs/connectors/sql.md.
 
 ### Checkpoint C22: After T061, T062, T063
 

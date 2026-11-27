@@ -7,8 +7,8 @@ Task status source: [todo.md](todo.md).
 
 ## Current coding checkpoint
 
-- Completed:59 of86 required tasks;27 required tasks remain, plus optionalT080.
-- Active:T060 S3 coding slices implemented: native SDK store, bounded CSV/Parquet bridge, identity validation, Reader/Writer dispatch, pinned extra and opt-in live harness. All177 I/O contracts pass; approved live AWS storage/denied-identity evidence remains unavailable, so T060 stays incomplete and public capabilities remain planned. Continue independent cloud/database coding without treating service fakes as live support.
+- Completed:60 of86 required tasks;26 required tasks remain, plus optionalT080.
+- Active:T061/T062 cloud coding; T063 shared SQL contracts complete (15 focused checks,332 I/O/core/install regressions). T060 S3 coding slices implemented: native SDK store, bounded CSV/Parquet bridge, identity validation, Reader/Writer dispatch, pinned extra and opt-in live harness. All177 I/O contracts pass; approved live AWS storage/denied-identity evidence remains unavailable, so T060 stays incomplete and public capabilities remain planned. Continue independent cloud/database coding without treating service fakes as live support.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
 - Latest integrated evidence:1536 native tests (through T059 and the SDK-compatible dateutil correction);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.
