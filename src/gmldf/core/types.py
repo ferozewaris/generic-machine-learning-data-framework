@@ -379,6 +379,20 @@ class StageRecord(Manifest):
         return self
 
 
+class TrackingReport(Manifest):
+    status: Literal["succeeded", "degraded", "failed"]
+    parent_run_id: Text | None = None
+    error: ErrorInfo | None = None
+
+    @model_validator(mode="after")
+    def outcome(self):
+        if (self.status != "succeeded") != (self.error is not None):
+            raise ValueError("tracking_outcome_required")
+        if self.status == "succeeded" and not self.parent_run_id:
+            raise ValueError("tracking_parent_required")
+        return self
+
+
 class RunResult(Manifest):
     schema_version: SchemaVersion = 1
     identity: RunIdentity
@@ -390,6 +404,7 @@ class RunResult(Manifest):
     trials: list[CandidateRecord] = Field(default_factory=list)
     artifacts: list[ArtifactRef] = Field(default_factory=list)
     training: TrainingResult | None = Field(default=None, exclude_if=lambda value: value is None)
+    tracking: TrackingReport | None = Field(default=None, exclude_if=lambda value: value is None)
     writes: list[WriteReceipt] = Field(default_factory=list)
     artifact_writes: list[WriteReceipt] = Field(
         default_factory=list, exclude_if=lambda value: not value

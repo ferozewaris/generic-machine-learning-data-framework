@@ -79,9 +79,9 @@ interrupt/resource ownership remains T031. CLI trust options are documented in
 A confirmed training-preflight cancellation returns a terminal cancelled result
 with a `preflight` stage, after the trainer has stopped any owned probe work.
 No business reads, trials or artifacts are claimed. Configuration/capability
-rejections still raise before execution. Unsupported required tracking settings
-are rejected; they are never silently treated as best-effort tracking. Actual
-MLflow tracking integration remains a separate backlog capability.
+rejections still raise before execution. Explicit required/best-effort MLflow
+tracking uses the optional tracker provider;
+see [tracking configuration and outcomes](mlflow-tracking.md).
 
 Failed local attempts reserve their run IDs as well as successful attempts.
 Repairing input data does not resume an earlier run. Unsupported append requests

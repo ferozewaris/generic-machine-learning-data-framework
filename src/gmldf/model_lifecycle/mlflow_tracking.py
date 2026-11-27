@@ -3,56 +3,41 @@
 import json
 import math
 import os
-from importlib.metadata import PackageNotFoundError, version
-from typing import Annotated, Literal
-from urllib.parse import urlsplit
-
-from pydantic import Field, model_validator
 
 from gmldf.automl.workers import TrainingBudget, run_in_worker
-from gmldf.core.config import METRIC_DIRECTIONS, ConfigError, Spec, Text
-from gmldf.core.errors import ErrorInfo, FrameworkError
-from gmldf.core.secrets import redact
-from gmldf.core.types import Manifest, RunContext, RunResult, SafeURI
-
-
-class TrackingSpec(Spec):
-    uri: SafeURI
-    experiment: Text
-    mode: Literal["required", "best_effort"]
-    timeout_seconds: Annotated[float, Field(gt=0, le=300)] = 30.0
-
-    @model_validator(mode="after")
-    def http_server(self):
-        if urlsplit(self.uri).scheme not in {"http", "https"}:
-            raise ValueError("explicit_http_tracking_server_required")
-        return self
-
-
-class TrackingReport(Manifest):
-    status: Literal["succeeded", "degraded"]
-    parent_run_id: Text | None = None
-    error: ErrorInfo | None = None
-
-    @model_validator(mode="after")
-    def outcome(self):
-        if (self.status == "degraded") != (self.error is not None):
-            raise ValueError("tracking_outcome_required")
-        if self.status == "succeeded" and not self.parent_run_id:
-            raise ValueError("tracking_parent_required")
-        return self
+from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
+from gmldf.core.config import METRIC_DIRECTIONS, ConfigError
+from gmldf.core.config import TrackingSpec as TrackingSpec
+from gmldf.core.errors import FrameworkError
+from gmldf.core.secrets import public_error, redact
+from gmldf.core.types import RunContext, RunResult
+from gmldf.core.types import TrackingReport as TrackingReport
 
 
 class MLflowTracker:
-    def __init__(self, spec: TrackingSpec):
+    def __init__(self, spec: TrackingSpec, *, engine="pandas", profile="local"):
         self.spec = TrackingSpec.model_validate(spec.model_dump())
+        self.capabilities = (
+            Capability(
+                id="mlflow_tracking",
+                operation="track",
+                engine=engine,
+                profile=profile,
+                status="verified",
+                dependencies={"mlflow-skinny": "3.18.0"},
+                install_extra="mlflow",
+            ),
+        )
 
-    def validate(self):
-        try:
-            if version("mlflow-skinny") != "3.18.0":
-                raise ValueError("verified_mlflow_profile_required")
-        except (PackageNotFoundError, ValueError) as cause:
-            raise FrameworkError("CAPABILITY_UNSUPPORTED", path="tracking.dependencies") from cause
+    def validate(self, context=None):
+        declaration = self.capabilities[0]
+        CapabilityRegistry(self.capabilities).require(
+            CapabilityRequest(
+                operation="track", engine=declaration.engine, profile=declaration.profile
+            ),
+            allowed=context.allowed_capabilities if context else [declaration.id],
+            path="tracking",
+        )
 
     def track(self, result: RunResult, *, metric: str, context: RunContext | None = None):
         if metric not in METRIC_DIRECTIONS:
@@ -60,9 +45,13 @@ class MLflowTracker:
         result = RunResult.model_validate_json(result.model_dump_json())
         if result.status not in {"succeeded", "failed", "cancelled"}:
             raise ConfigError("tracking", "terminal_result_required")
-        context = context or RunContext(identity=result.identity, artifact_root="file:///tmp")
+        context = context or RunContext(
+            identity=result.identity,
+            artifact_root="file:///tmp",
+            allowed_capabilities=[self.capabilities[0].id],
+        )
         try:
-            self.validate()
+            self.validate(context)
             parent = run_in_worker(
                 _track,
                 self.spec,
@@ -72,7 +61,7 @@ class MLflowTracker:
             )
             return TrackingReport(status="succeeded", parent_run_id=parent)
         except Exception as cause:
-            error = ErrorInfo(code="EXECUTION_FAILED", path="tracking")
+            error = public_error(cause).model_copy(update={"path": "tracking"})
             if self.spec.mode == "required":
                 raise FrameworkError(**error.model_dump(exclude={"message"})) from cause
             return TrackingReport(status="degraded", error=error)

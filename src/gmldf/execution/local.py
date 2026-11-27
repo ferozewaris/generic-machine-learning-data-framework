@@ -31,6 +31,20 @@ from gmldf.workflow.runner import run
 
 
 def _providers(config, *, session=None) -> ProviderSet:
+    providers = _data_providers(config, session=session)
+    if config.tracking is not None:
+        from gmldf.model_lifecycle.mlflow_tracking import MLflowTracker
+
+        providers = replace(
+            providers,
+            tracker=MLflowTracker(
+                config.tracking, engine=config.engine, profile=config.execution.profile
+            ),
+        )
+    return providers
+
+
+def _data_providers(config, *, session=None) -> ProviderSet:
     if config.engine == "duckdb":
         from gmldf.data_io.duckdb_csv import DuckDBCSVReader, DuckDBCSVWriter
         from gmldf.processing.duckdb import DuckDBEngine
@@ -210,7 +224,12 @@ def invoke(config_input, host: HostContext, *, entry_point: str = "python") -> R
     )
     selected += tuple(
         provider
-        for provider in (providers.trainer, providers.lifecycle, providers.transfer)
+        for provider in (
+            providers.trainer,
+            providers.lifecycle,
+            providers.transfer,
+            providers.tracker,
+        )
         if provider is not None
     )
     root = (base_dir / output_dir).absolute()

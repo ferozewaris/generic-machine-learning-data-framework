@@ -11,7 +11,7 @@ from gmldf.core.errors import FrameworkError
 from gmldf.core.policy import Policy
 from gmldf.core.types import RunContext
 from gmldf.data_io.base import Reader, Writer
-from gmldf.model_lifecycle.base import ModelLifecycle
+from gmldf.model_lifecycle.base import ExperimentTracker, ModelLifecycle
 from gmldf.processing.base import DatasetTransfer, ProcessingEngine
 
 
@@ -25,6 +25,7 @@ class ProviderSet:
     lifecycle: ModelLifecycle | None = None
     transfer: DatasetTransfer | None = None
     output_writers: Mapping[str, Writer] = field(default_factory=dict)
+    tracker: ExperimentTracker | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "readers", MappingProxyType(dict(self.readers)))
@@ -70,6 +71,10 @@ class ProviderSet:
             active.append(self.lifecycle)
             if config.kind == "train":
                 active.append(self.trainer)
+        if config.tracking is not None:
+            if self.tracker is None:
+                raise FrameworkError("CAPABILITY_UNSUPPORTED", path="providers.tracker")
+            active.append(self.tracker)
         providers = {id(provider): provider for provider in active}
         try:
             registry = CapabilityRegistry(
@@ -80,6 +85,8 @@ class ProviderSet:
         except ValueError as cause:
             raise FrameworkError("CONFIG_INVALID", path="providers") from cause
         selected = preflight(config, context, registry, self.policy)
+        if config.tracking is not None:
+            self.tracker.validate(context)
         if transfer is not None:
             self.transfer.validate(transfer, context)
         if config.kind == "train":

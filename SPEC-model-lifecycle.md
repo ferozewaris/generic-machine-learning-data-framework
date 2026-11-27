@@ -1,7 +1,7 @@
 # Spec: Model Artifacts, Tracking, and Prediction Loading
 
 Module id: `model-lifecycle`
-Status: Partially implemented — T021 local save and T022 trusted native loading/Predictor verified; local workflow integration implemented; tracking pending
+Status: Partially implemented — T021 local save and T022 trusted native loading/Predictor verified; local workflow integration implemented; optional MLflow tracking integrated; registry pending
 Depends on: core-contracts
 
 ## Objective
@@ -81,3 +81,5 @@ Use fake stores for failure injection plus real serializer round trips and an op
 - Which serializers and artifact stores are approved for enterprise use?
 - Which MLflow server/registry variants are required first?
 - Are signatures or artifact approval records required beyond trusted storage and checksums?
+
+Implemented tracking configuration, outcome semantics and exact verified profile: [MLflow tracking](docs/mlflow-tracking.md).

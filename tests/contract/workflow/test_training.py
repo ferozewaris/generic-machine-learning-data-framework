@@ -783,3 +783,49 @@ def test_confirmed_cancellation_during_training_preflight_returns_terminal_state
     assert result.training is None and result.trials == []
     assert result.stages[0].stage_id == "preflight"
     assert result.stages[0].status == "cancelled"
+
+
+@pytest.mark.parametrize("invalid", ["malformed", "required_degraded"])
+def test_tracking_provider_cannot_report_required_failure_as_workflow_success(executing, invalid):
+    from gmldf.core.config import TrackingSpec
+    from gmldf.core.types import TrackingReport
+    from gmldf.workflow.runner import run
+
+    workflow, context, *_ = executing
+    workflow.tracking = TrackingSpec(
+        uri="http://127.0.0.1:5000", experiment="contract", mode="required"
+    )
+    context = context.model_copy(
+        update={"allowed_capabilities": context.allowed_capabilities + ["track"]}
+    )
+    value = (
+        object()
+        if invalid == "malformed"
+        else TrackingReport(
+            status="degraded", error={"code": "EXECUTION_FAILED", "path": "tracking"}
+        )
+    )
+    tracker = SimpleNamespace(
+        capabilities=(capability("track", "track"),),
+        validate=lambda context: None,
+        track=lambda *args, **kwargs: value,
+    )
+    observed = run(workflow, context, provider_set(executing, tracker=tracker))
+    assert observed.status == "failed" and observed.tracking.status == "failed"
+    assert observed.errors[-1].path == "tracking"
+    assert observed.writes[0].commit_status == "committed"
+
+
+def test_tracking_capability_denial_happens_before_source_access(supplied):
+    from gmldf.core.config import TrackingSpec
+
+    workflow, context, *_ = supplied
+    workflow.tracking = TrackingSpec(
+        uri="http://127.0.0.1:5000", experiment="contract", mode="required"
+    )
+    tracker = SimpleNamespace(
+        capabilities=(capability("track", "track"),),
+        validate=lambda context: None,
+    )
+    with pytest.raises(FrameworkError, match="POLICY_DENIED"):
+        provider_set(supplied, tracker=tracker).validate(workflow, context)

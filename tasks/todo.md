@@ -2265,7 +2265,7 @@ Ruff/format/build/diff checks pass. Separate review remains deferred.
 
 <a id="t057"></a>
 
-### [ ] T057: Track model comparisons in MLflow
+### [x] T057: Track model comparisons in MLflow
 
 **Description:** Deliver this model-lifecycle capability through the provider contracts, keeping previously completed paths working.
 
@@ -2273,9 +2273,9 @@ Ruff/format/build/diff checks pass. Separate review remains deferred.
 
 **Acceptance criteria:**
 
-- [ ] A real isolated tracking server receives parent/trial runs, parameters, metric direction, outcomes, and artifacts.
-- [ ] Required tracking outage fails the run; explicitly best-effort tracking records degraded status.
-- [ ] The example/base install still needs no MLflow server or import; credentials stay redacted.
+- [x] A real isolated tracking server receives parent/trial runs, parameters, metric direction, outcomes, and artifacts.
+- [x] Required tracking outage fails the run; explicitly best-effort tracking records degraded status.
+- [x] The example/base install still needs no MLflow server or import; credentials stay redacted.
 
 **Verification:**
 
@@ -2283,7 +2283,7 @@ Ruff/format/build/diff checks pass. Separate review remains deferred.
 python3 -m pytest tests/integration/model_lifecycle/test_mlflow_tracking.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T026, T024
 
@@ -2294,6 +2294,16 @@ python3 -m pytest tests/integration/model_lifecycle/test_mlflow_tracking.py -m i
 - `pyproject.toml`
 
 **Estimated scope:** Medium (3 files).
+
+**Evidence (2026-11-26):** MLflow3.18.0 skinny client and separate real localhost
+server pass7 integration checks: parent/trial records, parameters/metric direction,
+metadata artifacts, redaction, required/best-effort public workflow outages and an
+actual stalled HTTP deadline. Independent standard-pip client/server dependency
+checks are clean. The full server cannot share the current sklearn dateutil4
+profile (Graphene requires<3); the supported setup explicitly separates them.
+384 connected core/workflow/offline checks and22 unselected-tracking public/base
+checks pass. Build/Ruff/format/diff checks pass. Native bundles remain local;
+explicit registry operations are T058. Review remains deferred.
 
 ### Checkpoint C20: After T055, T056, T057
 

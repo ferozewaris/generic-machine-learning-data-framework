@@ -160,6 +160,8 @@ def preflight(
                 "model.bundle",
             )
         )
+    if workflow.tracking is not None:
+        requests.append((CapabilityRequest(**shared, operation="track"), "tracking"))
     if workflow.model is not None:
         requests.append((CapabilityRequest(**shared, operation="load"), "model.uri"))
         requests.append((CapabilityRequest(**shared, operation="predict"), "model.uri"))

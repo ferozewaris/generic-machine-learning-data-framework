@@ -1,0 +1,2 @@
+# Optional tracking client; the caller provides the server.
+mlflow-skinny==3.18.0

@@ -10,6 +10,8 @@ from gmldf.core.types import (
     DatasetRef,
     PredictionResult,
     RunContext,
+    RunResult,
+    TrackingReport,
     TrainingResult,
 )
 
@@ -34,3 +36,11 @@ class ModelLifecycle(Protocol):
     def resolve(self, uri: str, context: RunContext) -> ArtifactRef: ...
 
     def load(self, reference: ArtifactRef, context: RunContext) -> LoadedModel: ...
+
+
+class ExperimentTracker(Protocol):
+    capabilities: tuple[Capability, ...]
+
+    def validate(self, context: RunContext) -> None: ...
+
+    def track(self, result: RunResult, *, metric: str, context: RunContext) -> TrackingReport: ...

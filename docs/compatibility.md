@@ -37,7 +37,8 @@ This table distinguishes profiles to test from verified behavior. Only an execut
 | Native Spark ML / pinned spark_ml profile / classic Spark4.3.0 local session | Verified provider-contract profile | T055: logistic/linear pipelines, stable-id holdouts, bounded configured search, immutable native bundles and trusted no-fit prediction; remote/Connect and public CSV host binding remain separate |
 | Group/time/CV / pandas sklearn and CPU XGBoost | Verified | T056:30 protocol/training/lifecycle cases,2 Python/CLI paths;28 applicable cases in isolated sklearn profile; explicit timestamp gaps and untouched test cohorts |
 | Cloud/database/catalog connectors and Delta outputs | Planned | T059–T072 |
-| MLflow lifecycle | Planned | T057–T058 |
+| MLflow3.18.0 tracking / skinny client + separate server / CPython3.11 macOS arm64 | Verified local profile | T057:7 real-server/workflow/outage/redaction/deadline checks; clean independent client/server dependency checks; full-server co-install with sklearn profile unsupported due dateutil constraints |
+| MLflow model registry | Planned | T058 |
 | User-launched container/Kubernetes invocation | Examples implemented; live evidence unavailable | T028/T032; Docker daemon, cluster/PVCs and caller-launched result evidence unavailable |
 | Existing Databricks/Snowflake/AWS hosts | Planned | T073–T077 |
 

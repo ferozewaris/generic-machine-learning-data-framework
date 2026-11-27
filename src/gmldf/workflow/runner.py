@@ -21,6 +21,7 @@ from gmldf.core.types import (
     RunContext,
     RunResult,
     StageRecord,
+    TrackingReport,
     TrainingResult,
     WriteReceipt,
 )
@@ -74,7 +75,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         context = context.model_copy(update={"event_recorder": events})
     run_clock = monotonic()
     total = len(config.sources) + len(config.steps) + len(config.outputs)
-    total += int(transfer is not None)
+    total += int(transfer is not None) + int(config.tracking is not None)
     total += 3 if config.kind == "infer" else 1 if config.kind == "train" else 0
 
     def emit(stage_id, event, **details):
@@ -394,6 +395,45 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         )
     if events.failure is not None and events.failure not in errors:
         errors.append(events.failure)
+
+    def finish(tracking=None):
+        return RunResult(
+            identity=context.identity,
+            status="failed" if errors else "cancelled" if cancelled else "succeeded",
+            reason="failed" if errors else "cancelled" if cancelled else "completed",
+            started_at=started,
+            finished_at=datetime.now(timezone.utc),
+            stages=stages,
+            writes=writes,
+            errors=errors,
+            artifact_writes=artifact_writes,
+            training=training,
+            trials=trials,
+            artifacts=artifacts,
+            tracking=tracking,
+        )
+
+    tracking = None
+    if config.tracking is not None:
+
+        def track():
+            nonlocal tracking
+            try:
+                value = providers.tracker.track(
+                    finish(), metric=config.ml.evaluation.metric, context=context
+                )
+                if not isinstance(value, TrackingReport):
+                    raise FrameworkError("DATA_INVALID", path="tracking")
+                tracking = TrackingReport.model_validate_json(value.model_dump_json())
+                if tracking.status == "failed" or (
+                    config.tracking.mode == "required" and tracking.status != "succeeded"
+                ):
+                    raise FrameworkError("EXECUTION_FAILED", path="tracking")
+            except Exception as cause:
+                tracking = TrackingReport(status="failed", error=public_error(cause))
+                raise
+
+        execute("tracking", [], track, lambda value: None)
     status = "failed" if errors else "cancelled" if cancelled else "succeeded"
     emit(
         "run",
@@ -404,17 +444,4 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         progress_completed=len(stages),
         progress_total=max(total, 1),
     )
-    return RunResult(
-        identity=context.identity,
-        status="failed" if errors else "cancelled" if cancelled else "succeeded",
-        reason="failed" if errors else "cancelled" if cancelled else "completed",
-        started_at=started,
-        finished_at=datetime.now(timezone.utc),
-        stages=stages,
-        writes=writes,
-        errors=errors,
-        artifact_writes=artifact_writes,
-        training=training,
-        trials=trials,
-        artifacts=artifacts,
-    )
+    return finish(tracking)

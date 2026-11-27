@@ -6,9 +6,12 @@ from collections.abc import Mapping
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, model_validator
+
+from gmldf.core.uris import SafeURI
 
 MAX_CONFIG_BYTES = 1024 * 1024
 MAX_DEPTH = 50
@@ -150,6 +153,20 @@ class ExecutionSpec(Spec):
     memory_bytes: Annotated[int, Field(gt=0)] | None = None
 
 
+class TrackingSpec(Spec):
+    provider: Literal["mlflow"] = "mlflow"
+    uri: SafeURI
+    experiment: Text
+    mode: Literal["required", "best_effort"]
+    timeout_seconds: Annotated[float, Field(gt=0, le=300)] = 30.0
+
+    @model_validator(mode="after")
+    def http_server(self):
+        if urlsplit(self.uri).scheme not in {"http", "https"}:
+            raise ValueError("explicit_http_tracking_server_required")
+        return self
+
+
 class ConnectionSpec(Spec):
     options: dict[str, JsonValue] = Field(default_factory=dict)
     credential_refs: dict[str, Name] = Field(default_factory=dict)
@@ -244,6 +261,7 @@ class WorkflowSpec(Spec):
     connections: dict[Name, ConnectionSpec] = Field(default_factory=dict)
     ml: MLSpec | None = None
     model: ModelSpec | None = None
+    tracking: TrackingSpec | None = Field(default=None, exclude_if=lambda value: value is None)
     input_dataset: Name | None = None
 
 
@@ -356,6 +374,8 @@ def validate_config(config: Mapping[str, object]) -> WorkflowSpec:
             raise ConfigError(field, "required_for_kind")
         if workflow.kind != kind and getattr(workflow, field) is not None:
             raise ConfigError(field, "not_allowed_for_kind")
+    if workflow.tracking is not None and workflow.kind != "train":
+        raise ConfigError("tracking", "training_workflow_required")
     _validate_references(workflow)
     if workflow.ml is not None:
         validate_ml_intent(workflow.ml)

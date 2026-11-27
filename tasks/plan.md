@@ -7,8 +7,8 @@ Task status source: [todo.md](todo.md).
 
 ## Current coding checkpoint
 
-- Completed:56 of86 required tasks;30 required tasks remain, plus optionalT080.
-- Active:T057 MLflow tracking. Standalone bounded adapter passes3 real-server/outage checks and11 offline/import checks. Typed offline config now passes16 combined checks; provider/workflow/result integration is in progress. T056 is complete with30 CV contracts,2 public paths and an isolated sklearn profile.
+- Completed:57 of86 required tasks;29 required tasks remain, plus optionalT080.
+- Active:T058 immutable MLflow registry aliases. T057 is complete:7 real client/server integration checks,384 connected core/workflow checks and22 unselected-tracking public/base checks. Independent skinny-client and server installs pass dependency checks; full-server/sklearn co-install is explicitly unsupported due dateutil constraints. Remaining connector/platform tasks follow.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
 - Latest integrated evidence:1454 native tests (through T056);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.
