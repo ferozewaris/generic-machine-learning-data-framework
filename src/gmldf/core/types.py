@@ -19,28 +19,8 @@ from pydantic import (
 from gmldf.core.config import Engine, Name, Spec, Text
 from gmldf.core.errors import ErrorInfo, RetrySafety
 from gmldf.core.secrets import redact
+from gmldf.core.uris import SafeURI as SafeURI
 
-
-def _safe_uri(value: str) -> str:
-    parsed = urlsplit(value)
-    if (
-        parsed.username is not None
-        or parsed.password is not None
-        or parsed.query
-        or parsed.fragment
-    ):
-        raise ValueError("credential_free_uri_required")
-    if parsed.scheme in {"file", "models"}:
-        valid = parsed.path.startswith("/") and not parsed.path.startswith("//")
-        valid = valid and parsed.netloc in {"", "localhost"}
-    else:
-        valid = bool(parsed.scheme and parsed.hostname)
-    if not valid or any(character.isspace() for character in value):
-        raise ValueError("absolute_uri_required")
-    return value
-
-
-SafeURI = Annotated[Text, AfterValidator(_safe_uri)]
 SchemaVersion = Annotated[int, Field(ge=1, le=1)]
 Checksum = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
 DiagnosticLabel = Annotated[Text, Field(pattern=r"^[A-Za-z][A-Za-z0-9_.-]*$")]
