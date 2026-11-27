@@ -173,3 +173,118 @@ def test_registration_requires_separate_explicit_capability(registered_models):
             parent_run_id=results[0].tracking.parent_run_id,
             context=denied,
         )
+
+
+def test_public_inference_resolves_alias_once_before_inputs_and_records_provenance(
+    registered_models, tmp_path, monkeypatch
+):
+    import json
+    import shutil
+
+    import pandas as pd
+    import yaml
+    from sklearn.pipeline import Pipeline
+
+    from gmldf import HostContext, run
+    from gmldf.core.types import DatasetRef
+    from gmldf.model_lifecycle import local
+
+    root, registry, client, results, versions, contexts = registered_models
+    recipe = Path(__file__).parents[3] / "examples/regression"
+    for name in ("inference.yaml", "features.csv"):
+        shutil.copy2(recipe / name, tmp_path / name)
+    path = tmp_path / "inference.yaml"
+    values = yaml.safe_load(path.read_text())
+    requested = "models:/generic-model@candidate"
+    values["model"]["uri"] = requested
+    values["registry"] = registry.spec.model_dump(mode="json")
+    path.write_text(yaml.safe_dump(values))
+    client.set_registered_model_alias("generic-model", "candidate", versions[0].version)
+    changed = False
+
+    def event(record):
+        nonlocal changed
+        if record.stage_id == "model_resolve" and record.event == "succeeded":
+            client.set_registered_model_alias("generic-model", "candidate", versions[1].version)
+            changed = True
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("registry inference must never fit")
+
+    monkeypatch.setattr(Pipeline, "fit", forbidden)
+    observed = run(
+        path,
+        context=HostContext(
+            run_id="registry-inference",
+            output_dir=tmp_path / "runs",
+            trusted_artifact_roots=(root / "cache",),
+            allow_pickle=True,
+            event_recorder=event,
+        ),
+    )
+    assert observed.status == "succeeded", observed.errors
+    assert changed and observed.artifacts == [versions[0]]
+    assert observed.model_resolution.requested_uri == requested
+    assert observed.model_resolution.model == versions[0]
+    stored = json.loads((tmp_path / "runs/registry-inference/result.json").read_text())
+    assert stored["model_resolution"]["model"]["version"] == versions[0].version
+    expected = local.load(results[0].training.model, contexts[0])
+    features = pd.read_csv(tmp_path / "features.csv")
+    inputs = DatasetRef(
+        id="features",
+        engine="pandas",
+        materialization="memory",
+        row_count=len(features),
+        columns=list(expected.feature_signature),
+    ).with_handle(features)
+    assert pd.read_csv(tmp_path / "predictions.csv").prediction.to_numpy() == pytest.approx(
+        expected.predict(inputs).predictions.handle.prediction.to_numpy()
+    )
+
+
+def test_registry_cli_uses_explicit_trust_and_returns_immutable_provenance(
+    registered_models, tmp_path
+):
+    import shutil
+    import subprocess
+    import sys
+
+    import yaml
+
+    from gmldf.core.types import RunResult
+
+    root, registry, client, _, versions, _ = registered_models
+    recipe = Path(__file__).parents[3] / "examples/regression"
+    for name in ("inference.yaml", "features.csv"):
+        shutil.copy2(recipe / name, tmp_path / name)
+    path = tmp_path / "inference.yaml"
+    values = yaml.safe_load(path.read_text())
+    values["model"]["uri"] = "models:/generic-model@candidate"
+    values["registry"] = registry.spec.model_dump(mode="json")
+    path.write_text(yaml.safe_dump(values))
+    client.set_registered_model_alias("generic-model", "candidate", versions[0].version)
+    response = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "gmldf",
+            "run",
+            "--config",
+            str(path),
+            "--run-id",
+            "registry-cli",
+            "--output-dir",
+            str(tmp_path / "runs"),
+            "--trusted-artifact-root",
+            str(root / "cache"),
+            "--allow-pickle",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert response.returncode == 0, response.stderr
+    observed = RunResult.model_validate_json(response.stdout)
+    assert observed.status == "succeeded" and observed.artifacts == [versions[0]]
+    assert observed.model_resolution.model == versions[0]
+    assert observed.writes[0].row_count == 3

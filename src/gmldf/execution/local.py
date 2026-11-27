@@ -41,6 +41,12 @@ def _providers(config, *, session=None) -> ProviderSet:
                 config.tracking, engine=config.engine, profile=config.execution.profile
             ),
         )
+    if config.registry is not None:
+        if config.engine != "pandas":
+            raise FrameworkError("CAPABILITY_UNSUPPORTED", path="registry.engine")
+        from gmldf.model_lifecycle.mlflow_registry import MLflowRegistry
+
+        providers = replace(providers, lifecycle=MLflowRegistry(config.registry))
     return providers
 
 

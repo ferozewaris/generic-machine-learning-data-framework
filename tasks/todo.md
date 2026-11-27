@@ -2316,7 +2316,7 @@ explicit registry operations are T058. Review remains deferred.
 
 <a id="t058"></a>
 
-### [ ] T058: Pin registry aliases to immutable models
+### [x] T058: Pin registry aliases to immutable models
 
 **Description:** Deliver this model-lifecycle capability through the provider contracts, keeping previously completed paths working.
 
@@ -2324,9 +2324,9 @@ explicit registry operations are T058. Review remains deferred.
 
 **Acceptance criteria:**
 
-- [ ] Configured aliases resolve once at run start to immutable versions recorded in provenance.
-- [ ] Concurrent alias changes do not change an in-progress inference model; corrupt/missing/untrusted versions fail safely.
-- [ ] Registration is explicit and cannot automatically promote a champion or deploy a service.
+- [x] Configured aliases resolve once at run start to immutable versions recorded in provenance.
+- [x] Concurrent alias changes do not change an in-progress inference model; corrupt/missing/untrusted versions fail safely.
+- [x] Registration is explicit and cannot automatically promote a champion or deploy a service.
 
 **Verification:**
 
@@ -2334,7 +2334,7 @@ explicit registry operations are T058. Review remains deferred.
 python3 -m pytest tests/integration/model_lifecycle/test_mlflow_registry.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T057, T023
 
@@ -2345,6 +2345,18 @@ python3 -m pytest tests/integration/model_lifecycle/test_mlflow_registry.py -m i
 - `docs/model-registry.md`
 
 **Estimated scope:** Medium (3 files).
+
+**Evidence (2026-11-26):** Eight real MLflow3.18.0 registry checks cover explicit
+registration without alias changes, immutable resolve/load across alias changes,
+corrupt remote bytes, missing/untrusted versions/cache, separate registration
+permission, size limits, Python inference with an alias change between resolution
+and loading, and CLI provenance. Seven tracking regressions remain green.
+392 connected core/workflow/config checks,2 resolution-provenance checks,
+96 local loader/base regressions and23 offline/base checks in an environment
+without MLflow pass. A separate real kernel file-limit test proves changed-content
+downloads remain bounded and the worker limit is restored. Build/Ruff/format/diff
+checks pass. The exact verified profile and unsupported engine combinations are
+recorded in docs/model-registry.md; separate review is deferred.
 
 <a id="t059"></a>
 

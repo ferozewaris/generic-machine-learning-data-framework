@@ -1,7 +1,7 @@
 # Spec: Model Artifacts, Tracking, and Prediction Loading
 
 Module id: `model-lifecycle`
-Status: Partially implemented — T021 local save and T022 trusted native loading/Predictor verified; local workflow integration implemented; optional MLflow tracking integrated; registry pending
+Status: Partially implemented — T021 local save and T022 trusted native loading/Predictor verified; local workflow integration implemented; optional MLflow tracking and immutable registry inference integrated
 Depends on: core-contracts
 
 ## Objective
@@ -10,7 +10,7 @@ Preserve a complete evaluated model pipeline and its provenance, track compariso
 
 The [confirmed intent](docs/intent/generic-data-ml-library.md) defines first-release scope; shared conventions are indexed in [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
 This document defines desired behavior. The [local bundle store](docs/model-bundles.md)
-implements T021 and [trusted local loading/prediction](docs/model-loading.md) implements T022. Local training/inference integration is implemented through declared providers. Tracking and other requested backend profiles remain unfinished.
+implements T021 and [trusted local loading/prediction](docs/model-loading.md) implements T022. Local training/inference integration is implemented through declared providers. Optional MLflow tracking/registry integration is implemented for its verified local profile; other requested backend profiles remain unfinished.
 
 ## Tech Stack
 
@@ -83,3 +83,5 @@ Use fake stores for failure injection plus real serializer round trips and an op
 - Are signatures or artifact approval records required beyond trusted storage and checksums?
 
 Implemented tracking configuration, outcome semantics and exact verified profile: [MLflow tracking](docs/mlflow-tracking.md).
+
+Explicit registration, pinned aliases, trust and verified profile: [model registry](docs/model-registry.md).

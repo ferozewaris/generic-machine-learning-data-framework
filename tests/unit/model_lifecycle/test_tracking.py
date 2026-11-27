@@ -33,6 +33,7 @@ def test_tracking_module_and_base_import_do_not_import_mlflow():
             "-c",
             (
                 "import sys; import gmldf; import gmldf.model_lifecycle.mlflow_tracking; "
+                "import gmldf.model_lifecycle.mlflow_registry; "
                 "assert not any(n == 'mlflow' or n.startswith('mlflow.') for n in sys.modules)"
             ),
         ],

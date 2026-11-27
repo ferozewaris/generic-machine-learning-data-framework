@@ -1,6 +1,6 @@
 # Configuration schema version 1
 
-Implemented now: offline structure, bounded safe YAML, references and explicit ML intent validation through Python or CLI. Data reads, processing, model training, and artifact persistence are subsequent tasks. A separate programmatic preflight checks declared capabilities and policy; validation does not invoke it. A successful validation report has `capabilities_checked: false`.
+Offline validation checks structure, bounded safe YAML, references and explicit ML intent through Python or CLI. It does not access data, resolve secrets or run a workflow. A separate programmatic preflight checks declared capabilities and policy; validation does not invoke it. A successful validation report has `capabilities_checked: false`.
 
 ```sh
 .venv/bin/python -m gmldf validate --config examples/validation/workflow.yaml
@@ -9,7 +9,7 @@ Implemented now: offline structure, bounded safe YAML, references and explicit M
 
 Only the requested report is written. Existing report files, including the source config itself, are never overwritten. The report contains workflow identity and validation scope, not connection options or credentials.
 
-Python callers can use `gmldf.core.config.load_config(path)` or `validate_config(mapping)`. Both return a typed `WorkflowSpec` or raise `ConfigError` with `code`, `path`, and `reason`. This does not yet provide the later public workflow-execution API.
+Python callers can use `gmldf.core.config.load_config(path)` or `validate_config(mapping)`. Both return a typed `WorkflowSpec` or raise `ConfigError` with `code`, `path`, and `reason`. Use `gmldf.run` for [workflow execution](local-execution.md).
 
 ## Required root fields
 
@@ -25,6 +25,8 @@ Python callers can use `gmldf.core.config.load_config(path)` or `validate_config
 | `outputs` | Nonempty list of output destinations |
 
 Optional `connections` maps connection ids to `options` and `credential_refs`. Reference values name secrets; validation does not resolve them. Unknown fields at declared schema boundaries are rejected. Provider-specific `options`, step `params`, algorithm parameters/search spaces, and split details are finite JSON values; their backend-specific meaning is not validated until the relevant provider exists.
+
+Optional training-only `tracking` selects explicit required/best-effort [MLflow tracking](mlflow-tracking.md). Optional inference-only `registry` defines the trusted model-name allowlist, service endpoint, materialization cache and limits for [pinned registry inference](model-registry.md). Both settings validate offline without importing MLflow.
 
 ## Sources, steps, and outputs
 

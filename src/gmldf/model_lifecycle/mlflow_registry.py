@@ -6,20 +6,21 @@ from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field
 
 from gmldf.automl.workers import TrainingBudget, run_in_worker
 from gmldf.core.capabilities import Capability, CapabilityRegistry, CapabilityRequest
-from gmldf.core.config import ConfigError, ModelSpec, Spec, Text
+from gmldf.core.config import REGISTRY_NAME_PATTERN as NAME
+from gmldf.core.config import ConfigError, ModelSpec, Text
+from gmldf.core.config import RegistrySpec as RegistrySpec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.local_files import WriteFailure, local_path, publish
-from gmldf.core.types import ArtifactRef, Checksum, Manifest, Name, SafeURI
+from gmldf.core.types import ArtifactRef, Checksum, Manifest, Name
 from gmldf.model_lifecycle import local
 from gmldf.model_lifecycle.bundles import checksum, decode_bundle
 from gmldf.model_lifecycle.mlflow_tracking import worker_client
-from gmldf.model_lifecycle.trust import MAX_ARTIFACT_BYTES, read_artifact
+from gmldf.model_lifecycle.trust import read_artifact
 
-NAME = r"[A-Za-z][A-Za-z0-9_.-]{0,127}"
 MODEL_URI = re.compile(rf"models:/({NAME})(?:@({NAME})|/([1-9][0-9]*))")
 REGISTRY_LOAD = local.LOCAL_LOAD.model_copy(
     update={
@@ -36,26 +37,6 @@ REGISTER = Capability(
     dependencies={"mlflow-skinny": "3.18.0"},
     install_extra="mlflow",
 )
-
-
-class RegistrySpec(Spec):
-    uri: SafeURI
-    cache_root: SafeURI
-    trusted_models: Annotated[list[Text], Field(min_length=1)]
-    timeout_seconds: Annotated[float, Field(gt=0, le=300)] = 30.0
-    max_artifact_bytes: Annotated[int, Field(ge=1, le=MAX_ARTIFACT_BYTES)] = 256 * 1024 * 1024
-
-    @model_validator(mode="after")
-    def explicit_registry(self):
-        if urlsplit(self.uri).scheme not in {"http", "https"}:
-            raise ValueError("http_registry_required")
-        if urlsplit(self.cache_root).scheme != "file":
-            raise ValueError("local_registry_cache_required")
-        if len(set(self.trusted_models)) != len(self.trusted_models) or any(
-            re.fullmatch(NAME, name) is None for name in self.trusted_models
-        ):
-            raise ValueError("unique_explicit_registry_names_required")
-        return self
 
 
 def parse_model_uri(uri):

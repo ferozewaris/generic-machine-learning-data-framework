@@ -7,8 +7,8 @@ Task status source: [todo.md](todo.md).
 
 ## Current coding checkpoint
 
-- Completed:57 of86 required tasks;29 required tasks remain, plus optionalT080.
-- Active:T058 immutable MLflow registry aliases. Standalone registration/resolve/load passes6 real registry checks (alias changes, permissions/trust, corrupt stored bytes and size limits),17 URI/settings checks and a real kernel file-limit check. Shared tracking regressions pass7 checks. Public config/provenance integration remains pending; T058 stays incomplete. T057 is complete with dependency-clean separate skinny-client/server installs. Remaining connector/platform tasks follow.
+- Completed:58 of86 required tasks;28 required tasks remain, plus optionalT080.
+- Active:T059 shared object-store transfer semantics, then S3/ADLS/GCS and transactional database contracts. T058 is complete:8 real registry checks including Python/CLI and alias races;7 tracking regressions;392 connected checks,96 native loader/base checks and23 SDK-absent checks. Current integrated native verification is next; last full suite through T056 remains1454 passed. Separate client/server MLflow profiles are dependency-clean.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
 - Latest integrated evidence:1454 native tests (through T056);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.

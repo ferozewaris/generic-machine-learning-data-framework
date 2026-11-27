@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 from collections.abc import Mapping
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
@@ -11,6 +12,7 @@ from urllib.parse import urlsplit
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, model_validator
 
+from gmldf.core.artifact_limits import MAX_ARTIFACT_BYTES
 from gmldf.core.uris import SafeURI
 
 MAX_CONFIG_BYTES = 1024 * 1024
@@ -167,6 +169,29 @@ class TrackingSpec(Spec):
         return self
 
 
+REGISTRY_NAME_PATTERN = r"[A-Za-z][A-Za-z0-9_.-]{0,127}"
+
+
+class RegistrySpec(Spec):
+    uri: SafeURI
+    cache_root: SafeURI
+    trusted_models: Annotated[list[Text], Field(min_length=1)]
+    timeout_seconds: Annotated[float, Field(gt=0, le=300)] = 30.0
+    max_artifact_bytes: Annotated[int, Field(ge=1, le=MAX_ARTIFACT_BYTES)] = 256 * 1024 * 1024
+
+    @model_validator(mode="after")
+    def explicit_registry(self):
+        if urlsplit(self.uri).scheme not in {"http", "https"}:
+            raise ValueError("http_registry_required")
+        if urlsplit(self.cache_root).scheme != "file":
+            raise ValueError("local_registry_cache_required")
+        if len(set(self.trusted_models)) != len(self.trusted_models) or any(
+            re.fullmatch(REGISTRY_NAME_PATTERN, name) is None for name in self.trusted_models
+        ):
+            raise ValueError("unique_explicit_registry_names_required")
+        return self
+
+
 class ConnectionSpec(Spec):
     options: dict[str, JsonValue] = Field(default_factory=dict)
     credential_refs: dict[str, Name] = Field(default_factory=dict)
@@ -262,6 +287,7 @@ class WorkflowSpec(Spec):
     ml: MLSpec | None = None
     model: ModelSpec | None = None
     tracking: TrackingSpec | None = Field(default=None, exclude_if=lambda value: value is None)
+    registry: RegistrySpec | None = Field(default=None, exclude_if=lambda value: value is None)
     input_dataset: Name | None = None
 
 
@@ -376,6 +402,8 @@ def validate_config(config: Mapping[str, object]) -> WorkflowSpec:
             raise ConfigError(field, "not_allowed_for_kind")
     if workflow.tracking is not None and workflow.kind != "train":
         raise ConfigError("tracking", "training_workflow_required")
+    if workflow.registry is not None and workflow.kind != "infer":
+        raise ConfigError("registry", "inference_workflow_required")
     _validate_references(workflow)
     if workflow.ml is not None:
         validate_ml_intent(workflow.ml)

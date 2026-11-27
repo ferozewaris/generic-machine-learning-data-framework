@@ -393,6 +393,11 @@ class TrackingReport(Manifest):
         return self
 
 
+class ModelResolution(Manifest):
+    requested_uri: SafeURI
+    model: ArtifactRef
+
+
 class RunResult(Manifest):
     schema_version: SchemaVersion = 1
     identity: RunIdentity
@@ -405,6 +410,9 @@ class RunResult(Manifest):
     artifacts: list[ArtifactRef] = Field(default_factory=list)
     training: TrainingResult | None = Field(default=None, exclude_if=lambda value: value is None)
     tracking: TrackingReport | None = Field(default=None, exclude_if=lambda value: value is None)
+    model_resolution: ModelResolution | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     writes: list[WriteReceipt] = Field(default_factory=list)
     artifact_writes: list[WriteReceipt] = Field(
         default_factory=list, exclude_if=lambda value: not value
@@ -433,6 +441,11 @@ class RunResult(Manifest):
                 raise ValueError("training_artifact_required")
             if self.trials != self.training.candidates:
                 raise ValueError("training_trial_evidence_mismatch")
+        if self.model_resolution is not None and (
+            self.model_resolution.model.kind != "model"
+            or self.model_resolution.model not in self.artifacts
+        ):
+            raise ValueError("resolved_model_artifact_required")
         if (self.status == "failed") != bool(self.errors):
             raise ValueError("run_error_mismatch")
         if self.status == "succeeded" and (

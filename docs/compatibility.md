@@ -38,7 +38,7 @@ This table distinguishes profiles to test from verified behavior. Only an execut
 | Group/time/CV / pandas sklearn and CPU XGBoost | Verified | T056:30 protocol/training/lifecycle cases,2 Python/CLI paths;28 applicable cases in isolated sklearn profile; explicit timestamp gaps and untouched test cohorts |
 | Cloud/database/catalog connectors and Delta outputs | Planned | T059–T072 |
 | MLflow3.18.0 tracking / skinny client + separate server / CPython3.11 macOS arm64 | Verified local profile | T057:7 real-server/workflow/outage/redaction/deadline checks; clean independent client/server dependency checks; full-server co-install with sklearn profile unsupported due dateutil constraints |
-| MLflow model registry | Planned | T058 |
+| MLflow3.18.0 immutable model registry / pandas sklearn / CPython3.11 macOS arm64 | Verified local profile | T058:8 real registry checks, including Python/CLI and mid-run alias changes; strict trust, corruption and file-size guards |
 | User-launched container/Kubernetes invocation | Examples implemented; live evidence unavailable | T028/T032; Docker daemon, cluster/PVCs and caller-launched result evidence unavailable |
 | Existing Databricks/Snowflake/AWS hosts | Planned | T073–T077 |
 

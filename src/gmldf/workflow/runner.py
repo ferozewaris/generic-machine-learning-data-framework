@@ -17,6 +17,7 @@ from gmldf.core.types import (
     ArtifactRef,
     CandidateRecord,
     DatasetRef,
+    ModelResolution,
     PredictionResult,
     RunContext,
     RunResult,
@@ -89,7 +90,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
     ready = set()
     training, trials, artifacts, cancelled = None, [], [], False
     artifact_writes = []
-    reference, predictor = None, None
+    reference, predictor, model_resolution = None, None, None
     algorithms = {algorithm.name for algorithm in config.ml.algorithms} if config.ml else set()
 
     def cancellation_requested():
@@ -169,7 +170,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         ready.add(name)
 
     def retain_reference(value):
-        nonlocal reference
+        nonlocal reference, model_resolution
         try:
             value = ArtifactRef.model_validate_json(value.model_dump_json(warnings=False))
         except (AttributeError, TypeError, ValueError) as cause:
@@ -177,6 +178,8 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         if value.kind != "model" or urlsplit(value.uri).scheme == "memory":
             raise FrameworkError("DATA_INVALID", path="model.reference")
         reference = value
+        if config.registry is not None:
+            model_resolution = ModelResolution(requested_uri=config.model.uri, model=value)
         artifacts.append(value)
         ready.add("model.resolved")
 
@@ -411,6 +414,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
             trials=trials,
             artifacts=artifacts,
             tracking=tracking,
+            model_resolution=model_resolution,
         )
 
     tracking = None

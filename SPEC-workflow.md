@@ -31,7 +31,7 @@ ProviderSet supplies declared I/O, processing, AutoML, and lifecycle implementat
 - `infer`: resolve/load immutable pipeline → ingest → configured stateless preparation → validate signature → predict without refitting → outputs.
 - Execute ordered steps in dependency order, preserving named dataset lineage. First-release coordination is sequential within one workflow; backend-internal fitting may use declared parallelism. No remote scheduler is required.
 - Training config must define which prediction artifact outputs reference. Examples export held-out test predictions from TrainingResult; separate inference config selects an immutable evaluated or refitted model and its actual forecast origin.
-- RunResult contains run/attempt id, final status, step/trial outcomes, artifacts, write receipts, and safe errors. Success requires every mandatory stage and output to complete.
+- RunResult contains run/attempt id, final status, step/trial outcomes, artifacts, write receipts, and safe errors. Optional tracking records success/degradation/failure; registry inference records the requested selector and immutable resolved model in `model_resolution` before input reads. Success requires every mandatory stage and output to complete.
 - A failed dependency skips downstream consumers. Preserve completed receipts; do not pretend multiple sinks form one transaction.
 - Default automatic write retries and resume are disabled. A later retry must use provider-declared idempotency and source/artifact identity. Reusing a completed run id or mismatching its config fails.
 - No silent changes to engine, candidate list, source location, split protocol, or tracking policy after preflight.

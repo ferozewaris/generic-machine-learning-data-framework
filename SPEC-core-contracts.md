@@ -79,3 +79,14 @@ Use pytest unit and contract tests with fake resolvers and import-isolation chec
 
 - Package name, Python target, schema dependencies, and input limits are recorded in [the implementation contract](docs/decisions/library-contract.md).
 - Which enterprise policy restrictions are mandatory for the first adopters?
+
+## Optional lifecycle provenance
+
+`WorkflowSpec.tracking` is a typed training-only MLflow policy. Its optional
+`RunResult.tracking` records the parent run on success or a safe degraded/failed
+outcome. `WorkflowSpec.registry` is inference-only and declares the service,
+trusted model names, approved local cache and limits. Optional
+`RunResult.model_resolution` pairs the requested selector with an immutable model
+reference retained in `artifacts`. These fields are omitted when unused, keeping
+existing data-only/local-model metadata paths unchanged. Config validation imports
+no MLflow SDK and grants no storage or executable-deserialization permission.
