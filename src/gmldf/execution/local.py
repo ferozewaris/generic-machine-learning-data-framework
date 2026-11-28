@@ -122,6 +122,13 @@ def _data_providers(config, *, session=None) -> ProviderSet:
             readers["adls"] = ADLSReader(config.connections)
         if any(output.connector == "adls" for output in config.outputs):
             writers["adls"] = ADLSWriter(config.connections)
+    if any(spec.connector == "gcs" for spec in (*config.sources, *config.outputs)):
+        from gmldf.data_io.gcs import GCSReader, GCSWriter
+
+        if any(source.connector == "gcs" for source in config.sources):
+            readers["gcs"] = GCSReader(config.connections)
+        if any(output.connector == "gcs" for output in config.outputs):
+            writers["gcs"] = GCSWriter(config.connections)
     trainer, lifecycle = None, None
     if config.kind in {"train", "infer"}:
         from gmldf.model_lifecycle import local

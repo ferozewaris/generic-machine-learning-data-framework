@@ -2522,6 +2522,8 @@ python3 -m pytest tests/integration/data_io/test_gcs.py -m integration -q
 
 **Estimated scope:** Medium (4 files).
 
+**Coding evidence (2026-11-27):** Generation-pinned GCS store, CRC32C-protected conditional single-request upload, bounded range reads, workload identity validation, public-provider dispatch, pinned extra and opt-in live harness implemented.15 native SDK/HTTP checks and78 clean-profile checks pass;230 I/O contracts pass. Standard-pip `gmldf[gcs]` installs cleanly. This SDK starts background bucket metadata requests; the profile requires the documented operator opt-out and never mutates global settings. Two live cases collect but cannot run without approved GCP project/storage/identity. Capability and task remain planned/incomplete. See docs/connectors/gcs.md.
+
 <a id="t063"></a>
 
 ### [x] T063: Define transactional database I/O contracts

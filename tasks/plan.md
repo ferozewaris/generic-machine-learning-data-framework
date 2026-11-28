@@ -8,7 +8,7 @@ Task status source: [todo.md](todo.md).
 ## Current coding checkpoint
 
 - Completed:60 of86 required tasks;26 required tasks remain, plus optionalT080.
-- Active:T062 GCS SDK coding. T063 shared SQL contracts complete. T060/T061 S3/ADLS coding includes bounded codecs, identity validation, providers, pinned extras and opt-in live harnesses; live service/denied-identity evidence remains unavailable, so those tasks are incomplete and public capabilities planned. ADLS23 SDK checks and86 clean-profile checks pass;215 I/O contracts pass.
+- Active:T079 enterprise policy example (independent of external hosts). T060/T061/T062 S3/ADLS/GCS coding includes storage drivers, bounded codecs, validation, providers, pinned extras and opt-in live harnesses; all three remain incomplete/planned pending approved live service/denied-identity evidence. All230 I/O checks pass; isolated profile checks: S3 41, ADLS86, GCS78. T063 shared SQL contracts complete. Target database/driver profiles are still unspecified; no enterprise database compatibility pin is certified.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
 - Latest integrated evidence:1592 native tests (through S3/SQL; ADLS has separate focused evidence);76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.
