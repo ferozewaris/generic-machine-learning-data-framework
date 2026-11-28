@@ -19,13 +19,13 @@ from gmldf.data_io.sql import (
     ReadBounds,
     WriteIdentity,
     fetch_bounded,
+    native_frame,
     publish_transaction,
     quote_identifier,
 )
 from gmldf.data_io.sqlserver import (
     SQLServerTransaction,
     connect_sqlserver,
-    native_frame,
     validate_connection,
 )
 

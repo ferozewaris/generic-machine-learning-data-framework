@@ -194,3 +194,37 @@ def fetch_bounded(cursor, bounds: ReadBounds, *, version=None, context=None):
     return rows, SQLSnapshot(
         consistency=bounds.consistency, version=version, row_count=len(rows), logical_bytes=size
     )
+
+
+def native_frame(rows, columns):
+    import pandas as pd
+
+    values = {}
+    checks = {
+        "string": lambda v: isinstance(v, str),
+        "int64": lambda v: type(v) is int and -(2**63) <= v < 2**63,
+        "float64": lambda v: type(v) is float and math.isfinite(v),
+        "boolean": lambda v: type(v) is bool,
+        "decimal": lambda v: isinstance(v, Decimal) and v.is_finite(),
+        "date": lambda v: type(v) is date,
+        "timestamp": lambda v: isinstance(v, datetime) and v.tzinfo is None,
+    }
+    pandas_types = {
+        "string": pd.StringDtype(storage="python"),
+        "int64": "Int64",
+        "float64": "Float64",
+        "boolean": "boolean",
+        "decimal": "object",
+        "date": "object",
+        "timestamp": "datetime64[us]",
+    }
+    if any(dtype not in checks for dtype in columns.values()):
+        raise FrameworkError("DATA_INVALID", path="sql.columns")
+    if any(len(row) != len(columns) for row in rows):
+        raise FrameworkError("DATA_INVALID", path="sql.columns")
+    for index, (name, dtype) in enumerate(columns.items()):
+        cells = [row[index] for row in rows]
+        if any(value is not None and not checks[dtype](value) for value in cells):
+            raise FrameworkError("DATA_INVALID", path="sql.columns")
+        values[name] = pd.Series(cells, dtype=pandas_types[dtype])
+    return pd.DataFrame(values)

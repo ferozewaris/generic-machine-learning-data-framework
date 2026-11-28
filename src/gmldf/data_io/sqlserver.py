@@ -2,8 +2,6 @@
 
 import math
 import re
-from datetime import date, datetime
-from decimal import Decimal
 from typing import Annotated, Literal
 from urllib.parse import quote
 
@@ -14,6 +12,7 @@ from gmldf.core.errors import FrameworkError
 from gmldf.core.types import ColumnSpec, DatasetRef
 from gmldf.data_io.object_store import check_context, connect_store
 from gmldf.data_io.sql import ReadBounds, fetch_bounded, select_equal
+from gmldf.data_io.sql import native_frame as native_frame
 
 
 class ConnectionOptions(Spec):
@@ -105,40 +104,6 @@ def validate_source(source, connection):
         source.table, list(source.columns), options.filters, "sqlserver"
     )
     return options, statement, values
-
-
-def native_frame(rows, columns):
-    import pandas as pd
-
-    values = {}
-    checks = {
-        "string": lambda v: isinstance(v, str),
-        "int64": lambda v: type(v) is int and -(2**63) <= v < 2**63,
-        "float64": lambda v: type(v) is float and math.isfinite(v),
-        "boolean": lambda v: type(v) is bool,
-        "decimal": lambda v: isinstance(v, Decimal) and v.is_finite(),
-        "date": lambda v: type(v) is date,
-        "timestamp": lambda v: isinstance(v, datetime) and v.tzinfo is None,
-    }
-    pandas_types = {
-        "string": pd.StringDtype(storage="python"),
-        "int64": "Int64",
-        "float64": "Float64",
-        "boolean": "boolean",
-        "decimal": "object",
-        "date": "object",
-        "timestamp": "datetime64[us]",
-    }
-    if any(dtype not in checks for dtype in columns.values()):
-        raise FrameworkError("DATA_INVALID", path="sql.columns")
-    if any(len(row) != len(columns) for row in rows):
-        raise FrameworkError("DATA_INVALID", path="sql.columns")
-    for index, (name, dtype) in enumerate(columns.items()):
-        cells = [row[index] for row in rows]
-        if any(value is not None and not checks[dtype](value) for value in cells):
-            raise FrameworkError("DATA_INVALID", path="sql.columns")
-        values[name] = pd.Series(cells, dtype=pandas_types[dtype])
-    return pd.DataFrame(values)
 
 
 def read_table(factory, connection, source, context):
