@@ -198,7 +198,7 @@ SDK_DEPENDENCIES = {
     "googleapis-common-protos": "1.76.0",
     "opentelemetry-api": "1.45.2",
     "proto-plus": "1.29.0",
-    "protobuf": "7.36.2",
+    "protobuf": "6.33.6",
     "pyasn1": "0.6.5",
     "pyasn1-modules": "0.4.2",
     "requests": "2.34.2",

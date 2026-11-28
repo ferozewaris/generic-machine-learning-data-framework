@@ -2809,6 +2809,17 @@ python3 -m pytest tests/integration/data_io/test_snowflake_read.py -m integratio
 
 **Estimated scope:** Medium (4 files).
 
+**T069 coding checkpoint (2026-11-27):** External OAuth table reads use native
+qmark bindings, finite SDK 5.2 timeout budgets/no HTTP retry, explicit typed
+metadata, bounded pandas construction and statement query-ID provenance. Ten local
+contracts pass, including actual installed SDK configuration validation. The new
+pip extra passes32 applicable checks in a clean profile. GCS and Snowflake coinstall
+with protobuf6.33.6;47 applicable checks and pip check pass in that isolated profile.
+Two opt-in account tests collect; live Unicode/decimal/time/empty/denied-identity
+evidence is unavailable. Public status remains planned and T069 stays unchecked.
+An initial isolated test used a stale same-version wheel; force reinstalling the
+explicit new wheel resolved the missing provider without changing tests.
+
 ### Checkpoint C24: After T067, T068, T069
 
 - [ ] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.

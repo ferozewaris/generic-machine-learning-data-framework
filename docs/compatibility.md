@@ -53,3 +53,13 @@ Tested local CSV optional profile: pandas3.1.1, NumPy2.4.6, python-dateutil2.9.0
 Earlier experimental bundles recording dateutil4 or a different exact dependency map are not silently migrated. Their files remain untouched; use the matching older code/profile or regenerate them under the current profile. Native loaders retain strict dependency checks.
 
 The optional `.[arima]` runtime profile is pinned in pyproject.toml and checked by the `pandas_arima` fit declaration, including statsmodels, SciPy and transitive runtime versions. This evidence covers local univariate candidates and trusted native loading, with owned search/assessment/refit workers; local training workflows are implemented, local trusted inference and the forecasting recipe are verified; remote execution remains pending.
+
+## Candidate Snowflake/GCS dependency alignment (2026-11-27)
+
+Snowflake connector5.2.0 requires protobuf>=6.32.1,<7. The planned GCS and
+Snowflake profiles now share protobuf6.33.6; a clean GCS+Snowflake standard-pip
+coinstall passes dependency checks and47 relevant SDK/contract/install cases.
+The isolated Snowflake-only profile passes32 applicable cases. These checks
+verify local package/API compatibility, not access to a live account or a
+Snowflake execution host. The earlier protobuf7 GCS-only evidence is superseded
+by this shared candidate profile.
