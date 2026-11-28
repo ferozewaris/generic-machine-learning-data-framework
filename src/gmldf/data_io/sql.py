@@ -117,7 +117,9 @@ def publish_transaction(transaction: WriteTransaction, sink, destination, identi
         if count is not None:
             if type(count) is not int or count < 0:
                 raise ConfigError("sql.ledger", "committed_row_count_required")
-            receipt = receipt.model_copy(update={"commit_status": "committed", "row_count": count})
+            receipt = receipt.model_copy(
+                update={"commit_status": "committed", "row_count": count, "commit_id": fingerprint}
+            )
             transaction.rollback()
             begun = False
             return receipt
@@ -128,7 +130,9 @@ def publish_transaction(transaction: WriteTransaction, sink, destination, identi
         committing = True
         transaction.commit()
         begun = False
-        return receipt.model_copy(update={"commit_status": "committed", "row_count": count})
+        return receipt.model_copy(
+            update={"commit_status": "committed", "row_count": count, "commit_id": fingerprint}
+        )
     except Exception as cause:
         status = receipt.commit_status
         if committing:

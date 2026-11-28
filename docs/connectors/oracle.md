@@ -140,3 +140,6 @@ or triggers. It inserts unique synthetic ids, injects failure after a real commi
 reconciles without duplicate append, rejects changed reuse, and deletes only its
 two ids and exact ledger key. It creates/drops no schema/table. No approved Oracle
 account exists here; T067 and its public capability remain planned/incomplete.
+
+Committed SQL receipts expose the durable ledger fingerprint through the existing
+`commit_id` field; the identifier survives JSON round trips and exact replay.

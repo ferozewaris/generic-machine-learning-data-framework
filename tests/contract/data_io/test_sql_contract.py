@@ -230,3 +230,17 @@ def test_typed_failures_retain_safe_code_after_real_transaction_rollback(databas
     assert failure.value.error.code == code
     assert failure.value.receipt.commit_status == "not_committed"
     assert database.execute("SELECT count(*) FROM items").fetchone()[0] == 0
+
+
+def test_durable_write_identifier_survives_receipt_serialization_and_reconciliation(database):
+    from gmldf.core.types import WriteReceipt
+
+    first = publish_transaction(
+        Transaction(database), sink(), "sqlserver://warehouse/items", identity(), write_rows
+    )
+    restored = WriteReceipt.model_validate_json(first.model_dump_json())
+    assert restored.commit_id is not None and restored.commit_id.startswith("sha256:")
+    again = publish_transaction(
+        Transaction(database), sink(), "sqlserver://warehouse/items", identity(), write_rows
+    )
+    assert restored.commit_id == again.commit_id

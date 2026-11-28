@@ -213,7 +213,7 @@ def write_table(factory, connection, dataset, sink, context):
 
             try:
                 receipt = publish_transaction(tx, sink, uri, identity, write).model_copy(
-                    update={"source_version": dataset.source_version, "checksum": checksum}
+                    update={"source_version": dataset.source_version}
                 )
             except WriteFailure as cause:
                 receipt = cause.receipt.model_copy(

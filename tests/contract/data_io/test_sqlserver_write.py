@@ -328,7 +328,7 @@ def test_failure_receipts_survive_commit_uncertainty_and_cleanup(tmp_path, stage
     assert receipt.source_version == "source-v1"
     assert all(state.values()) and "secret" not in str(error.value)
     if stage == "cleanup":
-        assert receipt.row_count == 1 and receipt.checksum.startswith("sha256:")
+        assert receipt.row_count == 1 and receipt.commit_id.startswith("sha256:")
     else:
         assert database.rolled_back
 

@@ -104,3 +104,6 @@ reconciles the same write, rejects changed reuse and reads back preserved rows.
 Do not run it without explicit authorization for that isolated schema/ledger.
 Real SQL Server transactional DDL/locking/certificate/auth evidence remains
 unavailable; T065 and its public capability are not marked verified.
+
+Committed SQL receipts expose the durable ledger fingerprint through the existing
+`commit_id` field; the identifier survives JSON round trips and exact replay.
