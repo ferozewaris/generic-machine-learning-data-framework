@@ -2724,6 +2724,8 @@ python3 -m pytest tests/integration/data_io/test_oracle_write.py -m integration 
 
 **Estimated scope:** Medium (3 files).
 
+**Coding evidence (2026-11-27):** Planned append-only Oracle writer/dispatch implemented for preexisting approved tables and durable ledgers, with serializable unique-key reservation, exact schema/precision/native-bind validation, empty-string and generated/default-on-null guards, bounded row preparation and truthful receipts.11 local contracts and45 applicable checks in the clean Oracle environment pass;298 combined I/O/enterprise checks pass. Shared SQL rollback now preserves typed safe errors, covered by3 real SQLite regressions. An opt-in DML-only real-commit acknowledgement/reconciliation harness collects but was not executed: no Oracle test database exists. Default creation/overwrite/upsert reject before access; there is no transactional-DDL claim. Task and public capability remain incomplete/planned pending live evidence. See docs/connectors/oracle.md.
+
 <a id="t068"></a>
 
 ### [ ] T068: Read and write Databricks catalog tables

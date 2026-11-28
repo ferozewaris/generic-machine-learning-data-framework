@@ -1,6 +1,6 @@
 # Implementation Plan: Generic Data and Machine Learning Library
 
-Updated: 2026-11-26
+Updated: 2026-11-27
 Status: implementation in progress; completed tasks and evidence are recorded in the backlog.
 Task status source: [todo.md](todo.md).
 
@@ -8,9 +8,9 @@ Task status source: [todo.md](todo.md).
 ## Current coding checkpoint
 
 - Completed:61 of86 required tasks;25 required tasks remain, plus optionalT080.
-- Active:T067 Oracle write coding next. T066 Thin read coding implemented (13 SDK/local checks,31 clean Oracle-only checks); no live Oracle database. T064/T065 SQL Server read and new-table-only write coding implemented (14 read/20 write local contracts); native ODBC runtime and live database evidence unavailable. User confirms no SQL Server/Oracle databases are available. T079 enterprise policy example complete with7 public end-to-end checks. T060/T061/T062 object connector coding and clean pip profiles implemented, with public statuses planned pending approved live service/denied-identity evidence. SDK profiles pass: S3 41, ADLS86, GCS78, Oracle31. Latest combined I/O/enterprise checks:284 pass. Required task counts exclude these unverified live tasks.
+- Active:T068 Databricks connector coding next. T067 Oracle append coding implemented (11 local checks,45 clean Oracle checks), pending native service evidence. T066 Thin read coding implemented (13 SDK/local checks,31 clean Oracle-only checks); no live Oracle database. T064/T065 SQL Server read and new-table-only write coding implemented (14 read/20 write local contracts); native ODBC runtime and live database evidence unavailable. User confirms no SQL Server/Oracle databases are available. T079 enterprise policy example complete with7 public end-to-end checks. T060/T061/T062 object connector coding and clean pip profiles implemented, with public statuses planned pending approved live service/denied-identity evidence. SDK profiles pass: S3 41, ADLS86, GCS78, Oracle45. Latest combined I/O/enterprise checks:298 pass. Required task counts exclude these unverified live tasks.
 - Workflow:implementation/TDD/verification first; separate review/audit milestones T033/T081/T084 deferred by user instruction.
-- Latest integrated evidence:1630 native tests (through S3/ADLS/GCS/SQL contracts), plus7 enterprise,14 SQL Server read,20 SQL Server write and13 Oracle read focused checks after that collection;76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
+- Latest integrated evidence:1630 native tests (through S3/ADLS/GCS/SQL contracts), plus7 enterprise,14 SQL Server read,20 SQL Server write,13 Oracle read,11 Oracle write and3 SQL error-code regression checks after that collection; a fresh integrated run is in progress;76 explicit integration checks including61 real Spark checks. Build/Ruff/format pass; no type checker is configured.
 - Live blockers:T028/T032 examples exist, but Docker daemon/cluster/PVC/caller-launched evidence is unavailable. Other external host/connector evidence still needs an authorized existing environment.
 - Nothing pushed, published, deployed or provisioned.
 
