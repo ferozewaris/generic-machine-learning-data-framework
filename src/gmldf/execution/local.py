@@ -165,6 +165,10 @@ def _data_providers(config, *, session=None) -> ProviderSet:
         from gmldf.data_io.oracle_write import OracleWriter
 
         writers["oracle"] = OracleWriter(config.connections)
+    if any(output.connector == "snowflake" for output in config.outputs):
+        from gmldf.data_io.snowflake_write import SnowflakeWriter
+
+        writers["snowflake"] = SnowflakeWriter(config.connections)
     if any(source.connector == "snowflake" for source in config.sources):
         from gmldf.data_io.snowflake import SnowflakeReader
 

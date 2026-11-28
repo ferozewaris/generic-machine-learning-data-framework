@@ -2864,6 +2864,15 @@ python3 -m pytest tests/integration/data_io/test_snowflake_write.py -m integrati
 
 **Estimated scope:** Medium (3 files).
 
+**T070 coding checkpoint (2026-11-27):** Bounded create-only Snowflake CTAS
+publication uses one native-parameter statement, exact decimal/nullability guards,
+no executemany/staging and truthful query-ID/metrics/ambiguous receipts. Nine
+focused cases and327 I/O contracts pass;42 applicable checks pass against a newly
+built wheel in the isolated Snowflake profile. Build/Ruff/format pass. Opt-in
+real CTAS/lost-ack/existing-table/readback/cleanup harness collects (1) but no
+account is available. Append/overwrite/upsert reject before client access; no
+unsafe append replay is implemented. Public status remains planned; T070 unchecked.
+
 <a id="t071"></a>
 
 ### [ ] T071: Read and publish Delta tables

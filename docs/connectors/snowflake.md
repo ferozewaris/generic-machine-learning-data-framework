@@ -67,3 +67,33 @@ support follows from these connector tests.
 Sources: [Python API and native parameter binding](https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-api),
 [connector 5.x timeouts](https://docs.snowflake.com/en/developer-guide/python-connector/python-connector-upgrade),
 [SDK releases](https://docs.snowflake.com/en/release-notes/clients-drivers/python-connector-2026).
+
+## Candidate table publication
+
+Outputs support only the default `error_if_exists` mode, an explicit three-part
+new table and no format/location. Options require `max_rows` (at most10000),
+`max_bytes` (at most1MiB), optional whole-second finite `timeout_seconds`, and an
+exact `decimals` mapping for every Decimal column, for example
+`{AMOUNT: {precision: 10, scale: 2}}`. Nullability, decimal capacity, timestamp
+microsecond precision and logical values are checked before opening the client.
+At most16384 scalar bindings and1MiB of generated SQL are accepted.
+
+Publication uses one `CREATE TABLE … AS SELECT` statement with native bound
+VALUES and explicit casts. Empty results use a typed zero-row SELECT. There is
+no executemany, automatic stage upload, implicit staging table, destructive
+replacement or fake rollback of DDL. Snowflake executes CTAS in its own
+transaction. The profile assumes no concurrent replacement of the destination.
+Append/overwrite/upsert are unsupported and reject before identity resolution.
+
+An acknowledged CREATE is committed, even if later query-ID/metrics retrieval or
+cleanup fails. The durable query UUID is the receipt `commit_id`; row count is
+recorded only when native CTAS statistics provide the expected count. A lost
+acknowledgement is unknown and never retry-safe. Retrying creation cannot append
+duplicate rows because there is no `IF NOT EXISTS` or `OR REPLACE`; an existing
+name fails, with no claim that it proves who created that table. No reconciliation
+or automatic deletion is attempted. Local mocks do not verify server CTAS/binding
+semantics: the opt-in live write harness must pass before public verification.
+
+Sources: [CTAS](https://docs.snowflake.com/en/sql-reference/sql/create-table),
+[transaction boundaries](https://docs.snowflake.com/en/sql-reference/transactions),
+[bind variable limits](https://docs.snowflake.com/en/sql-reference/bind-variables).
