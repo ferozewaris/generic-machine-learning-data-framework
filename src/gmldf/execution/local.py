@@ -95,6 +95,26 @@ def _data_providers(config, *, session=None) -> ProviderSet:
                 },
             )
         return providers
+    if config.engine == "spark" and session is not None:
+        from gmldf.data_io.databricks import DatabricksSparkReader
+        from gmldf.data_io.databricks_write import DatabricksSparkWriter
+        from gmldf.processing.spark import SparkEngine
+
+        providers = ProviderSet(
+            readers={"databricks": DatabricksSparkReader(config.connections)},
+            writers={"databricks": DatabricksSparkWriter(config.connections)},
+            processing=SparkEngine(),
+        )
+        if config.kind in {"train", "infer"}:
+            from gmldf.automl.spark_training import SparkTrainer
+            from gmldf.model_lifecycle import spark
+
+            providers = replace(
+                providers,
+                lifecycle=spark,
+                trainer=SparkTrainer() if config.kind == "train" else None,
+            )
+        return providers
     if config.engine != "pandas" or session is not None:
         raise FrameworkError("CAPABILITY_UNSUPPORTED", path="engine")
     from gmldf.data_io.csv import PandasCSVReader, PandasCSVWriter
@@ -145,6 +165,10 @@ def _data_providers(config, *, session=None) -> ProviderSet:
         from gmldf.data_io.oracle_write import OracleWriter
 
         writers["oracle"] = OracleWriter(config.connections)
+    if any(source.connector == "databricks" for source in config.sources):
+        from gmldf.data_io.databricks import DatabricksSQLReader
+
+        readers["databricks"] = DatabricksSQLReader(config.connections)
     trainer, lifecycle = None, None
     if config.kind in {"train", "infer"}:
         from gmldf.model_lifecycle import local

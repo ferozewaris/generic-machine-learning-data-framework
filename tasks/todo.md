@@ -2764,6 +2764,17 @@ python3 -m pytest tests/integration/data_io/test_databricks.py -m integration -q
 
 <a id="t069"></a>
 
+**Coding checkpoint (2026-11-27):** T068 external SQL version-pinned reads and
+caller-owned native Spark reads/create-only Delta writes are implemented. Fifteen
+local contracts pass; all 308 I/O/install contracts pass. Public provider selection
+is wired, with planned capability guards retained. The external pip extra builds
+and installs in a clean environment; eight applicable connector cases pass.
+Native commit receipts survive JSON and distinguish lost acknowledgement from
+acknowledged-write metadata failures. External read/denied-identity integration
+tests collect (2) but are not executed without an approved warehouse/table and
+identity. Native workspace/write/permission/runtime evidence remains unavailable;
+T068 stays unchecked. External writes and native append/overwrite/upsert reject.
+
 ### [ ] T069: Read bounded Snowflake datasets
 
 **Description:** Connecting to data externally is not evidence that work executed in a warehouse.

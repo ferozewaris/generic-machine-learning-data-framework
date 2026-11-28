@@ -1,0 +1,19 @@
+# Candidate external SQL profile; workspace compatibility remains unverified.
+pandas==3.1.1
+numpy==2.4.6
+python-dateutil==2.9.0.post0
+six==1.17.0
+tzdata==2026.6
+databricks-sql-connector==4.10.0
+lz4==4.4.5
+oauthlib==4.0.1
+openpyxl==3.1.5
+et-xmlfile==2.0.0
+pybreaker==1.4.1
+pyjwt==2.15.1
+requests==2.34.2
+charset-normalizer==3.5.3
+idna==3.20
+urllib3==2.8.0
+certifi==2026.11.20
+thrift==0.25.0
