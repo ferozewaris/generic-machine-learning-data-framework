@@ -12,7 +12,7 @@ from gmldf.core.types import ColumnSpec, DatasetRef, RunContext, RunIdentity
 from gmldf.data_io.base import WriteFailure
 from gmldf.data_io.sql import quote_identifier
 from gmldf.data_io.sqlserver import connect_sqlserver, read_table
-from gmldf.data_io.sqlserver_write import write_table
+from gmldf.data_io.sqlserver_write import validate_sink, write_table
 
 pytestmark = pytest.mark.integration
 
@@ -72,6 +72,7 @@ def test_real_commit_ack_reconciliation_preserves_existing_table(tmp_path):
         row_count=2,
         columns=[ColumnSpec(name="value", dtype="int64")],
     ).with_handle(pd.DataFrame({"value": pd.Series([1, None], dtype="Int64")}))
+    validate_sink(sink)
     factory = partial(connect_sqlserver, readonly=False)
 
     class LostAck:
