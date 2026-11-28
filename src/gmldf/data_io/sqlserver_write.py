@@ -4,7 +4,7 @@ from decimal import Decimal, localcontext
 from typing import Annotated
 from urllib.parse import quote
 
-from pydantic import Field, model_validator
+from pydantic import Field
 
 from gmldf.core.config import ConfigError, Spec
 from gmldf.core.errors import FrameworkError
@@ -13,6 +13,7 @@ from gmldf.core.types import WriteReceipt
 from gmldf.data_io.base import WriteFailure
 from gmldf.data_io.object_store import check_context, connect_store
 from gmldf.data_io.sql import (
+    DecimalType,
     WriteIdentity,
     prepare_rows,
     publish_transaction,
@@ -24,17 +25,6 @@ from gmldf.data_io.sqlserver import (
     connect_sqlserver,
     validate_connection,
 )
-
-
-class DecimalType(Spec):
-    precision: Annotated[int, Field(ge=1, le=38)]
-    scale: Annotated[int, Field(ge=0, le=38)]
-
-    @model_validator(mode="after")
-    def valid_scale(self):
-        if self.scale > self.precision:
-            raise ValueError("scale_exceeds_precision")
-        return self
 
 
 class WriteOptions(Spec):

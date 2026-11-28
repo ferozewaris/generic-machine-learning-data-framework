@@ -9,13 +9,24 @@ from decimal import Decimal
 from itertools import islice
 from typing import Annotated, Literal, Protocol
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from gmldf.core.config import ConfigError, Spec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.secrets import public_error
 from gmldf.core.types import Checksum, Manifest, Text, WriteReceipt
 from gmldf.data_io.base import WriteFailure
+
+
+class DecimalType(Spec):
+    precision: Annotated[int, Field(ge=1, le=38)]
+    scale: Annotated[int, Field(ge=0, le=38)]
+
+    @model_validator(mode="after")
+    def valid_scale(self):
+        if self.scale > self.precision:
+            raise ValueError("scale_exceeds_precision")
+        return self
 
 
 class WriteIdentity(Spec):
