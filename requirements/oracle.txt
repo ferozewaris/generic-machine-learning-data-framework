@@ -1,0 +1,11 @@
+# Candidate Oracle Thin Python profile; live database compatibility unverified.
+pandas==3.1.1
+numpy==2.4.6
+python-dateutil==2.9.0.post0
+six==1.17.0
+tzdata==2026.6
+oracledb==26.2.0
+cryptography==50.0.2
+cffi==2.1.1
+pycparser==3.12
+typing-extensions==4.16.0

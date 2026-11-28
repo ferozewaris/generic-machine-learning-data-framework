@@ -137,6 +137,10 @@ def _data_providers(config, *, session=None) -> ProviderSet:
         from gmldf.data_io.sqlserver_write import SQLServerWriter
 
         writers["sqlserver"] = SQLServerWriter(config.connections)
+    if any(source.connector == "oracle" for source in config.sources):
+        from gmldf.data_io.oracle import OracleReader
+
+        readers["oracle"] = OracleReader(config.connections)
     trainer, lifecycle = None, None
     if config.kind in {"train", "infer"}:
         from gmldf.model_lifecycle import local

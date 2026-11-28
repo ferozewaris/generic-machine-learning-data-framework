@@ -2687,6 +2687,8 @@ python3 -m pytest tests/integration/data_io/test_oracle_read.py -m integration -
 
 ## Stage 24: T067, T068, T069
 
+**Coding evidence (2026-11-27):** Planned Oracle Thin TCPS table reader and dispatch, per-query exact NUMBER fetching, lossless int/date conversion guards, typed metadata checks, bounded arrays/fetching, read-only transactions and cleanup implemented.13 SDK/local contracts and31 applicable checks in a clean standard-pip Oracle-only environment pass;284 combined I/O/enterprise checks pass. An initial extra CSV/Arrow selection required PyArrow absent from this minimal profile; corrected profile selection keeps all assertions and leaves Arrow checks in the full development environment. One read-only live case collects but remains unexecuted: user confirms no Oracle test database. Candidate bindings/installation are not server/auth/TLS certification; public task/status remain incomplete/planned. See docs/connectors/oracle.md.
+
 <a id="t067"></a>
 
 ### [ ] T067: Write Oracle results safely
