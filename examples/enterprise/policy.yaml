@@ -1,0 +1,5 @@
+sources: [csv]
+outputs: [csv]
+operations: [read, select, cast, sort, write]
+profiles: [local]
+output_ids: [result]

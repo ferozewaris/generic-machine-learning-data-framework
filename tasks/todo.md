@@ -3132,7 +3132,7 @@ python3 -m pytest tests/integration/data_io/test_commit_recovery.py -m integrati
 
 <a id="t079"></a>
 
-### [ ] T079: Demonstrate enterprise policy templates
+### [x] T079: Demonstrate enterprise policy templates
 
 **Description:** Deliver this core-contracts capability through the provider contracts, keeping previously completed paths working.
 
@@ -3140,9 +3140,9 @@ python3 -m pytest tests/integration/data_io/test_commit_recovery.py -m integrati
 
 **Acceptance criteria:**
 
-- [ ] Approved operation/connector/output/runtime restrictions deny work before data access and produce redacted audit evidence.
-- [ ] A reusable config template works with environment-specific connections without customer code copies.
-- [ ] Documentation distinguishes these local hooks from IAM, tenancy, SSO, or a hosted governance product.
+- [x] Approved operation/connector/output/runtime restrictions deny work before data access and produce redacted audit evidence.
+- [x] A reusable config template works with environment-specific connections without customer code copies.
+- [x] Documentation distinguishes these local hooks from IAM, tenancy, SSO, or a hosted governance product.
 
 **Verification:**
 
@@ -3150,7 +3150,7 @@ python3 -m pytest tests/integration/data_io/test_commit_recovery.py -m integrati
 python3 -m pytest tests/e2e/test_enterprise_policy.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T026, T058
 
@@ -3162,6 +3162,8 @@ python3 -m pytest tests/e2e/test_enterprise_policy.py -q
 - `docs/enterprise.md`
 
 **Estimated scope:** Medium (4 files).
+
+**Evidence (2026-11-27):** Reusable host-owned policy/workflow templates and documentation added. Seven public Python end-to-end checks pass: allowed synthetic data execution, five deny dimensions before business I/O, and environment-specific connection binding denied before secret resolution. Audit evidence uses safe public errors; docs separate local hooks from IAM/SSO/tenancy and describe preflight audit ownership. Existing hooks were reused without new runtime abstractions.
 
 <a id="t080"></a>
 
