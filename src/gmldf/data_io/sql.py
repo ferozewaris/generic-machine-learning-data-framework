@@ -6,6 +6,7 @@ import math
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from itertools import islice
 from typing import Annotated, Literal, Protocol
 
 from pydantic import Field
@@ -228,3 +229,65 @@ def native_frame(rows, columns):
             raise FrameworkError("DATA_INVALID", path="sql.columns")
         values[name] = pd.Series(cells, dtype=pandas_types[dtype])
     return pd.DataFrame(values)
+
+
+class _FrameRows:
+    def __init__(self, frame):
+        self._rows = frame.itertuples(index=False, name=None)
+
+    def fetchmany(self, count):
+        import numpy as np
+        import pandas as pd
+
+        def cell(value):
+            if value is None or value is pd.NA or value is pd.NaT:
+                return None
+            if isinstance(value, np.generic):
+                return value.item()
+            if isinstance(value, pd.Timestamp):
+                if value.nanosecond:
+                    raise FrameworkError("DATA_INVALID", path="sql.timestamp_precision")
+                return value.to_pydatetime()
+            return value
+
+        return [tuple(cell(value) for value in row) for row in islice(self._rows, count)]
+
+
+def prepare_rows(dataset, bounds, context):
+    import pandas as pd
+
+    if dataset.engine != "pandas" or not isinstance(dataset.handle, pd.DataFrame):
+        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
+    columns = {column.name: column.dtype for column in dataset.columns}
+    if (
+        not columns
+        or list(columns) != list(dataset.handle.columns)
+        or any("." in name for name in columns)
+    ):
+        raise FrameworkError("DATA_INVALID", path="dataset.columns")
+    if dataset.row_count is not None and dataset.row_count != len(dataset.handle):
+        raise FrameworkError("DATA_INVALID", path="dataset.row_count")
+    if len(dataset.handle) > bounds.max_rows:
+        raise FrameworkError("RESOURCE_LIMIT", path="sql.materialization")
+    rows, _ = fetch_bounded(
+        _FrameRows(dataset.handle),
+        ReadBounds(max_rows=bounds.max_rows, max_bytes=bounds.max_bytes, consistency="limited"),
+        context=context,
+    )
+    native_frame(rows, columns)
+    return rows, columns
+
+
+def table_payload_checksum(dataset, rows):
+    digest = hashlib.sha256()
+    digest.update(
+        json.dumps([column.model_dump() for column in dataset.columns], sort_keys=True).encode()
+    )
+    for row in rows:
+        digest.update(
+            b"\n"
+            + json.dumps(
+                row, default=str, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+            ).encode()
+        )
+    return "sha256:" + digest.hexdigest()

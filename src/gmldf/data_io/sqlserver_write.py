@@ -1,9 +1,6 @@
 """Planned, bounded new-table SQL Server publication with a durable operator ledger."""
 
-import hashlib
-import json
 from decimal import Decimal, localcontext
-from itertools import islice
 from typing import Annotated
 from urllib.parse import quote
 
@@ -16,12 +13,11 @@ from gmldf.core.types import WriteReceipt
 from gmldf.data_io.base import WriteFailure
 from gmldf.data_io.object_store import check_context, connect_store
 from gmldf.data_io.sql import (
-    ReadBounds,
     WriteIdentity,
-    fetch_bounded,
-    native_frame,
+    prepare_rows,
     publish_transaction,
     quote_identifier,
+    table_payload_checksum,
 )
 from gmldf.data_io.sqlserver import (
     SQLServerTransaction,
@@ -69,50 +65,8 @@ def validate_sink(sink):
     return options
 
 
-class _FrameRows:
-    def __init__(self, frame):
-        self._rows = frame.itertuples(index=False, name=None)
-
-    def fetchmany(self, count):
-        import numpy as np
-        import pandas as pd
-
-        def cell(value):
-            if value is None or value is pd.NA or value is pd.NaT:
-                return None
-            if isinstance(value, np.generic):
-                return value.item()
-            if isinstance(value, pd.Timestamp):
-                if value.nanosecond:
-                    raise FrameworkError("DATA_INVALID", path="sql.timestamp_precision")
-                return value.to_pydatetime()
-            return value
-
-        return [tuple(cell(value) for value in row) for row in islice(self._rows, count)]
-
-
 def _prepare(dataset, options, context):
-    import pandas as pd
-
-    if dataset.engine != "pandas" or not isinstance(dataset.handle, pd.DataFrame):
-        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="dataset.engine")
-    columns = {column.name: column.dtype for column in dataset.columns}
-    if (
-        not columns
-        or list(columns) != list(dataset.handle.columns)
-        or any("." in name for name in columns)
-    ):
-        raise FrameworkError("DATA_INVALID", path="dataset.columns")
-    if dataset.row_count is not None and dataset.row_count != len(dataset.handle):
-        raise FrameworkError("DATA_INVALID", path="dataset.row_count")
-    if len(dataset.handle) > options.max_rows:
-        raise FrameworkError("RESOURCE_LIMIT", path="sql.materialization")
-    rows, _ = fetch_bounded(
-        _FrameRows(dataset.handle),
-        ReadBounds(max_rows=options.max_rows, max_bytes=options.max_bytes, consistency="limited"),
-        context=context,
-    )
-    native_frame(rows, columns)
+    rows, columns = prepare_rows(dataset, options, context)
     if set(options.decimals) != {name for name, dtype in columns.items() if dtype == "decimal"}:
         raise ConfigError("outputs.decimals", "explicit_decimal_precision_and_scale_required")
     types = {
@@ -144,18 +98,7 @@ def _prepare(dataset, options, context):
             sql_type = types[dtype]
         constraint = "NULL" if nullable else "NOT NULL"
         definitions.append(f"{quote_identifier(name, 'sqlserver')} {sql_type} {constraint}")
-    digest = hashlib.sha256()
-    digest.update(
-        json.dumps([column.model_dump() for column in dataset.columns], sort_keys=True).encode()
-    )
-    for row in rows:
-        digest.update(
-            b"\n"
-            + json.dumps(
-                row, default=str, ensure_ascii=False, allow_nan=False, separators=(",", ":")
-            ).encode()
-        )
-    return rows, columns, definitions, "sha256:" + digest.hexdigest()
+    return rows, columns, definitions, table_payload_checksum(dataset, rows)
 
 
 def write_table(factory, connection, dataset, sink, context):
