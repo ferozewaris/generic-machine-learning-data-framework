@@ -254,13 +254,20 @@ def native_frame(rows, columns):
 
 class _FrameRows:
     def __init__(self, frame):
+        import pandas as pd
+
+        self._string_columns = {
+            index for index, dtype in enumerate(frame.dtypes) if isinstance(dtype, pd.StringDtype)
+        }
         self._rows = frame.itertuples(index=False, name=None)
 
     def fetchmany(self, count):
         import numpy as np
         import pandas as pd
 
-        def cell(value):
+        def cell(index, value):
+            if index in self._string_columns and pd.isna(value):
+                return None
             if value is None or value is pd.NA or value is pd.NaT:
                 return None
             if isinstance(value, np.generic):
@@ -271,7 +278,10 @@ class _FrameRows:
                 return value.to_pydatetime()
             return value
 
-        return [tuple(cell(value) for value in row) for row in islice(self._rows, count)]
+        return [
+            tuple(cell(index, value) for index, value in enumerate(row))
+            for row in islice(self._rows, count)
+        ]
 
 
 def prepare_rows(dataset, bounds, context):

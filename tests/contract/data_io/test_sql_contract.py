@@ -244,3 +244,32 @@ def test_durable_write_identifier_survives_receipt_serialization_and_reconciliat
         Transaction(database), sink(), "sqlserver://warehouse/items", identity(), write_rows
     )
     assert restored.commit_id == again.commit_id
+
+
+def test_sql_row_preparation_preserves_native_string_nulls_but_rejects_numeric_nan(tmp_path):
+    import pandas as pd
+    from test_object_store import context
+
+    from gmldf.core.errors import FrameworkError
+    from gmldf.core.types import ColumnSpec, DatasetRef
+    from gmldf.data_io.sql import ReadBounds, prepare_rows
+
+    frame = pd.DataFrame(
+        {"LABEL": pd.Series(["λ", None], dtype=pd.StringDtype(na_value=float("nan")))}
+    )
+    dataset = DatasetRef(
+        id="raw",
+        engine="pandas",
+        materialization="memory",
+        columns=[ColumnSpec(name="LABEL", dtype="string")],
+    ).with_handle(frame)
+    bounds = ReadBounds(max_rows=10, max_bytes=10000, consistency="limited")
+    assert prepare_rows(dataset, bounds, context(tmp_path))[0] == [("λ",), (None,)]
+    numeric = DatasetRef(
+        id="raw",
+        engine="pandas",
+        materialization="memory",
+        columns=[ColumnSpec(name="VALUE", dtype="float64")],
+    ).with_handle(pd.DataFrame({"VALUE": [float("nan")]}))
+    with pytest.raises(FrameworkError):
+        prepare_rows(numeric, bounds, context(tmp_path))
