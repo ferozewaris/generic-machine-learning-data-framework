@@ -2484,6 +2484,8 @@ python3 -m pytest tests/integration/data_io/test_adls.py -m integration -q
 
 **Estimated scope:** Medium (4 files).
 
+**Coding evidence (2026-11-27):** ADLS Gen2 Blob-interoperability store, ETag-pinned finite-range reads, single conditional BlockBlob PUTs, offline account/identity validation, pandas providers, pinned extra and opt-in live harness implemented.23 native SDK/HTTP contracts pass;86 applicable checks pass in a clean standard-pip `gmldf[adls]` environment and215 I/O contracts pass. Both environments have compatible dependency sets. Two live cases collect but remain unexecuted without approved Azure storage/identity; task and capability status stay incomplete/planned. See docs/connectors/adls.md.
+
 <a id="t062"></a>
 
 ### [ ] T062: Read and publish Google Cloud Storage datasets

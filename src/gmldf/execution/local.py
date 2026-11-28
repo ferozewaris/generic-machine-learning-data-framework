@@ -115,6 +115,13 @@ def _data_providers(config, *, session=None) -> ProviderSet:
             readers["s3"] = S3Reader(config.connections)
         if any(output.connector == "s3" for output in config.outputs):
             writers["s3"] = S3Writer(config.connections)
+    if any(spec.connector == "adls" for spec in (*config.sources, *config.outputs)):
+        from gmldf.data_io.adls import ADLSReader, ADLSWriter
+
+        if any(source.connector == "adls" for source in config.sources):
+            readers["adls"] = ADLSReader(config.connections)
+        if any(output.connector == "adls" for output in config.outputs):
+            writers["adls"] = ADLSWriter(config.connections)
     trainer, lifecycle = None, None
     if config.kind in {"train", "infer"}:
         from gmldf.model_lifecycle import local
