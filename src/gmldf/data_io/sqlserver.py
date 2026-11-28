@@ -52,7 +52,7 @@ def _error_code(cause):
     return "EXECUTION_FAILED"
 
 
-def connect_sqlserver(options, secrets, *, timeout_seconds):
+def connect_sqlserver(options, secrets, *, timeout_seconds, readonly=True):
     import pyodbc
 
     parsed = validate_connection(
@@ -71,7 +71,7 @@ def connect_sqlserver(options, secrets, *, timeout_seconds):
     native = None
     try:
         native = pyodbc.connect(
-            text, timeout=max(1, math.ceil(timeout_seconds)), autocommit=False, readonly=True
+            text, timeout=max(1, math.ceil(timeout_seconds)), autocommit=False, readonly=readonly
         )
         native.timeout = max(1, math.ceil(timeout_seconds))
         return native
@@ -129,6 +129,8 @@ def native_frame(rows, columns):
         "date": "object",
         "timestamp": "datetime64[us]",
     }
+    if any(dtype not in checks for dtype in columns.values()):
+        raise FrameworkError("DATA_INVALID", path="sql.columns")
     if any(len(row) != len(columns) for row in rows):
         raise FrameworkError("DATA_INVALID", path="sql.columns")
     for index, (name, dtype) in enumerate(columns.items()):
@@ -225,3 +227,45 @@ class SQLServerReader:
     def read(self, source, context):
         self.validate(source, context)
         return read_table(connect_sqlserver, self._connections[source.connection], source, context)
+
+
+class SQLServerTransaction:
+    """The operator supplies an approved unique-key ledger; never create one implicitly."""
+
+    def __init__(self, database, cursor, ledger):
+        from gmldf.data_io.sql import quote_identifier
+
+        if not isinstance(ledger, str) or len(ledger.split(".")) != 2:
+            raise ConfigError("sqlserver.ledger", "explicit_schema_and_table_required")
+        self.database, self.cursor = database, cursor
+        self.ledger = quote_identifier(ledger, "sqlserver")
+
+    def begin(self):
+        self.cursor.execute("SET XACT_ABORT ON; SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")
+
+    def claim(self, key, fingerprint):
+        self.cursor.execute(
+            f"SELECT [fingerprint], [row_count] FROM {self.ledger} WITH (UPDLOCK, HOLDLOCK) WHERE [write_key] = ?",
+            (key,),
+        )
+        row = self.cursor.fetchone()
+        if row is not None:
+            if row[0] != fingerprint or type(row[1]) is not int or row[1] < 0:
+                raise ConfigError("sqlserver.ledger", "changed_or_incomplete_write_identity")
+            return row[1]
+        self.cursor.execute(
+            f"INSERT INTO {self.ledger} ([write_key], [fingerprint], [row_count]) VALUES (?, ?, NULL)",
+            (key, fingerprint),
+        )
+        return None
+
+    def finish(self, key, row_count):
+        self.cursor.execute(
+            f"UPDATE {self.ledger} SET [row_count] = ? WHERE [write_key] = ?", (row_count, key)
+        )
+
+    def commit(self):
+        self.database.commit()
+
+    def rollback(self):
+        self.database.rollback()

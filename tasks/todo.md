@@ -2640,6 +2640,8 @@ python3 -m pytest tests/integration/data_io/test_sqlserver_write.py -m integrati
 
 **Estimated scope:** Medium (3 files).
 
+**Coding evidence (2026-11-27):** Planned new-table-only writer and dispatch implemented using a separately approved durable ledger, unique-key serializable reservation, bound DDL/data statements, exact decimal precision/scale and timestamp/nullability checks, bounded materialization, and truthful precommit/unknown/postcommit cleanup receipts.20 focused contracts pass, including unsafe modes and changed/pending identity rejection; shared transaction semantics have real SQLite rollback/reconciliation evidence. One opt-in SQL Server real-commit acknowledgement/reconciliation harness collects but is unexecuted because no native ODBC runtime or approved database exists. Append/overwrite/upsert are explicitly unsupported in this first profile; no SQL Server transactional-DDL/locking support is certified. T065 remains incomplete/planned. See docs/connectors/sqlserver.md.
+
 <a id="t066"></a>
 
 ### [ ] T066: Read Oracle tables and queries

@@ -50,3 +50,57 @@ exact synthetic rows `(1,123.450,'λ')`, `(2,NULL,'empty')`. The test only reads
 it creates no schema, table, user or infrastructure. Do not execute without
 approval. Live auth/schema/error/certificate evidence is also needed before
 certifying T064. Writes and raw SQL remain separate unfinished work.
+
+## Planned new-table result publication
+
+The writer implements only `error_if_exists` creation in this initial SQL Server
+coding profile. Append, overwrite and upsert reject during preflight; no generic
+merge syntax or replacement fallback is assumed. An existing result table is
+never dropped, truncated or deleted. The writer creates the explicitly named
+`schema.table` in its database transaction and inserts validated bound rows.
+It does not create a database, schema, identity or ledger.
+
+Outputs require `ledger: audit.gmldf_writes` (an example operator-owned table name),
+positive `max_rows`/`max_bytes`, and optional finite `timeout_seconds`. Decimal
+columns also require `decimals.COLUMN.precision` and `.scale`, bounded to SQL
+Server's 38 digits; values that cannot fit exactly reject before connection.
+Native nanosecond timestamps that cannot fit `DATETIME2(6)` similarly reject.
+Other supported logical types map to `NVARCHAR(MAX)`, `BIGINT`,
+`FLOAT(53)`, `BIT` and `DATE`, retaining declared nullability and rejecting nulls in nonnullable columns. Binary columns and timezone-aware timestamp storage
+are not implemented. The result table and ledger must be distinct qualified
+names within the configured database.
+
+The host must separately approve and supply a ledger with a unique binary key,
+no triggers or independent mutations, and these exact columns. Example DDL for
+an administrator to review in an isolated authorized database (not run by the
+library or this session):
+
+```sql
+CREATE TABLE audit.gmldf_writes (
+    write_key NVARCHAR(300) COLLATE Latin1_General_100_BIN2 NOT NULL PRIMARY KEY,
+    fingerprint VARCHAR(71) NOT NULL,
+    row_count BIGINT NULL CHECK (row_count >= 0)
+);
+```
+
+The ledger key is `run_id:output_id`; the fingerprint includes the canonical
+schema/value checksum, full config digest, destination and mode. The adapter
+uses serializable transactions and update/key-range locks on that unique key.
+Ledger reservation/finalization and result table effects share one manual-commit
+ODBC connection. An exact later attempt reconciles the recorded committed count;
+changed payload/config reuse rejects. A ledger proves the historical write, not
+that another actor has left the mutable table unchanged afterward. All receipts
+still disable automatic retry. Unknown commit acknowledgements remain unknown
+until explicitly reconciled; confirmed postcommit cleanup errors preserve the
+committed receipt. See [shared SQL guarantees](sql.md).
+
+`tests/integration/data_io/test_sqlserver_write.py` is a separate **unexecuted**
+opt-in gate. It needs `GMLDF_TEST_SQLSERVER_WRITE_APPROVED=1`, the existing host,
+database and secret identity settings from the read gate, plus an explicitly
+approved `GMLDF_TEST_SQLSERVER_RESULT_SCHEMA` and existing
+`GMLDF_TEST_SQLSERVER_LEDGER`. It creates/drops only its UUID result table and
+removes only its exact ledger key. It injects an error after an actual commit,
+reconciles the same write, rejects changed reuse and reads back preserved rows.
+Do not run it without explicit authorization for that isolated schema/ledger.
+Real SQL Server transactional DDL/locking/certificate/auth evidence remains
+unavailable; T065 and its public capability are not marked verified.
