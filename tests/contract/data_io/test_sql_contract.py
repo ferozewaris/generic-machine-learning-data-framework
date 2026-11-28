@@ -213,3 +213,20 @@ def test_read_preserves_native_decimal_timestamp_and_unicode_values():
         version="snapshot-123",
     )
     assert rows == [row] and snapshot.version == "snapshot-123"
+
+
+@pytest.mark.parametrize("code", ["RESOURCE_LIMIT", "DATA_INVALID", "AUTH_FAILED"])
+def test_typed_failures_retain_safe_code_after_real_transaction_rollback(database, code):
+    from gmldf.core.errors import FrameworkError
+
+    def failing(tx):
+        write_rows(tx)
+        raise FrameworkError(code, path="sql.operation")
+
+    with pytest.raises(WriteFailure) as failure:
+        publish_transaction(
+            Transaction(database), sink(), "sqlserver://warehouse/items", identity(), failing
+        )
+    assert failure.value.error.code == code
+    assert failure.value.receipt.commit_status == "not_committed"
+    assert database.execute("SELECT count(*) FROM items").fetchone()[0] == 0

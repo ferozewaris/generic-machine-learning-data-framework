@@ -13,6 +13,7 @@ from pydantic import Field
 
 from gmldf.core.config import ConfigError, Spec
 from gmldf.core.errors import FrameworkError
+from gmldf.core.secrets import public_error
 from gmldf.core.types import Checksum, Manifest, Text, WriteReceipt
 from gmldf.data_io.base import WriteFailure
 
@@ -138,7 +139,12 @@ def publish_transaction(transaction: WriteTransaction, sink, destination, identi
             except Exception:
                 if status != "committed":
                     status = "unknown"
-        raise WriteFailure(receipt.model_copy(update={"commit_status": status})) from cause
+        failure = WriteFailure(receipt.model_copy(update={"commit_status": status}))
+        error = public_error(cause)
+        FrameworkError.__init__(
+            failure, error.code, path=f"outputs.{sink.id}", retry_safety=receipt.retry_safety
+        )
+        raise failure from cause
 
 
 class ReadBounds(Spec):
