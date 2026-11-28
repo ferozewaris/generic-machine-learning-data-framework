@@ -2603,6 +2603,8 @@ python3 -m pytest tests/integration/data_io/test_sqlserver_read.py -m integratio
 
 **Estimated scope:** Medium (4 files).
 
+**Coding evidence (2026-11-27):** Planned pandas/ODBC table reader, strict connection/identity binding, mandatory TLS certificate settings, bounded parameterized equality queries, typed native/empty frames, cooperative fetch cancellation and cleanup implemented.14 local DB-API/factory contracts pass;251 combined I/O/enterprise checks pass. Candidate pyodbc5.5.0 wheel installs, but its native ODBC runtime is unavailable and the user confirms no test SQL Server/Oracle databases. One opt-in read-only live case collects but is unexecuted. No SQL Server/ODBC version is certified; public status stays planned. Raw SQL and writes remain separate unfinished scope. See docs/connectors/sqlserver.md.
+
 <a id="t065"></a>
 
 ### [ ] T065: Write SQL Server results safely

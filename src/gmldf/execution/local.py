@@ -129,6 +129,10 @@ def _data_providers(config, *, session=None) -> ProviderSet:
             readers["gcs"] = GCSReader(config.connections)
         if any(output.connector == "gcs" for output in config.outputs):
             writers["gcs"] = GCSWriter(config.connections)
+    if any(source.connector == "sqlserver" for source in config.sources):
+        from gmldf.data_io.sqlserver import SQLServerReader
+
+        readers["sqlserver"] = SQLServerReader(config.connections)
     trainer, lifecycle = None, None
     if config.kind in {"train", "infer"}:
         from gmldf.model_lifecycle import local

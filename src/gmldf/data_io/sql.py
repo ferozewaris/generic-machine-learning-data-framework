@@ -173,12 +173,16 @@ def _value_bytes(value):
     raise FrameworkError("DATA_INVALID", path="sql.values")
 
 
-def fetch_bounded(cursor, bounds: ReadBounds, *, version=None):
+def fetch_bounded(cursor, bounds: ReadBounds, *, version=None, context=None):
     bounds = ReadBounds.model_validate(bounds)
     if bounds.consistency == "repeatable" and (not isinstance(version, str) or not version):
         raise ConfigError("sql.snapshot", "repeatable_snapshot_evidence_required")
     rows, size = [], 0
     while True:
+        if context is not None:
+            from gmldf.data_io.object_store import check_context
+
+            check_context(context)
         batch = cursor.fetchmany(min(bounds.batch_rows, bounds.max_rows - len(rows) + 1))
         if not batch:
             break

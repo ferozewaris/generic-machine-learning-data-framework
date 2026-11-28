@@ -14,6 +14,7 @@ dependencies = ["pydantic>=2.14.3,<3", "PyYAML>=6.0.3,<7"]
 gmldf = "gmldf.__main__:main"
 
 [project.optional-dependencies]
+sqlserver = ["pandas==3.1.1", "numpy==2.4.6", "python-dateutil==2.9.0.post0", "six==1.17.0", "tzdata==2026.6", "pyodbc==5.5.0"]
 gcs = [
     "pandas==3.1.1",
     "numpy==2.4.6",
