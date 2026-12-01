@@ -18,7 +18,7 @@ optional full-data refit preserves evaluation evidence.
 
 Cloud/database connector and external-host code is present, with guarded examples.
 Those public capabilities remain planned until real service/host evidence is
-available. Docker/Kubernetes host verification also remains open. Nothing has been
+available. Local Docker CSV invocation is verified; Kubernetes host verification remains open. Nothing has been
 published to PyPI. Check the [supported combinations](docs/compatibility.md),
 [pinned installation profiles](docs/evidence/install-profiles.md), and
 [remaining acceptance gates](tasks/todo.md).

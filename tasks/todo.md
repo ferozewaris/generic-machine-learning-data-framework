@@ -1172,7 +1172,7 @@ python3 -m pytest tests/e2e/test_clean_install.py -q
 
 <a id="t028"></a>
 
-### [ ] T028: Demonstrate user-owned container invocation
+### [x] T028: Demonstrate user-owned container invocation
 
 **Description:** Provide a reproducible example that invokes the installed library inside a user-launched container; no image publishing or launch management is added to the library.
 
@@ -1180,9 +1180,9 @@ python3 -m pytest tests/e2e/test_clean_install.py -q
 
 **Acceptance criteria:**
 
-- [ ] A generic example image invokes the same installed Python/CLI package with read-only config and writable durable outputs.
-- [ ] Image identity/dependency profile is recorded; secrets/customer inputs/build caches are excluded.
-- [ ] A user-launched local container smoke test verifies the supported invocation and resource ownership.
+- [x] A generic example image invokes the same installed Python/CLI package with read-only config and writable durable outputs.
+- [x] Image identity/dependency profile is recorded; secrets/customer inputs/build caches are excluded.
+- [x] A user-launched local container smoke test verifies the supported invocation and resource ownership.
 
 **Verification:**
 
@@ -1190,7 +1190,7 @@ python3 -m pytest tests/e2e/test_clean_install.py -q
 python3 -m pytest tests/integration/execution/test_container.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T027, T002
 
@@ -1204,6 +1204,8 @@ python3 -m pytest tests/integration/execution/test_container.py -m integration -
 **Estimated scope:** Medium (4 files).
 
 **Implementation checkpoint (2026-11-18):** Nonroot example image, allowlisted build context, durable read-only input/writable output invocation and real-daemon acceptance test implemented. Docker info fails because local daemon socket is absent. Build/Linux dependency resolution/smoke evidence blocked, so task remains unchecked.
+
+**Acceptance evidence (2026-12-01):** Started the installed Docker Desktop; engine29.9.2 is available. The unchanged real-daemon integration test passes (1 test,261.82s) on Linux ARM64. Installed package, nonroot/read-only/network-disabled execution, exact synthetic CSV and durable RunResult verified; actual image/runtime identity recorded in docs/evidence/container-invocation.md. Only the uniquely owned test image was removed. Earlier daemon blocker is resolved; Kubernetes and Linux model-fit gates remain separate.
 
 <a id="t029"></a>
 
@@ -3440,3 +3442,5 @@ python3 -m pytest tests/unit tests/contract tests/e2e -m 'not integration' -q
 65/86 required tasks meet their recorded acceptance criteria. Remaining:18 tasks awaiting native/live host or service evidence,3 deferred review milestones; optionalT080 is separate. All currently executable coding slices are complete.
 
 Final integrated suite:1,787 passed,1 external integration gate deselected,26 upstream warnings (434.86s). Independent installation gates:21 passed (211.82s), with SQL Server native import explicitly blocked by absent libodbc. Documented public Python/CLI data/train/infer tests:3 passed (8.66s), including the final Python variant tested after full-suite collection. Wheel/sdist build, Ruff lint/format, local documentation links and diff whitespace checks pass. No configured type checker. Docker daemon unavailable and kubectl context unset; real cloud/database/platform acceptance remains unverified. Formal reviews remain deferred by user instruction. No external changes performed.
+
+**Docker follow-up (2026-12-01):** T028 now passes real container acceptance. Required totals:66/86 complete,20 remain (17 external/native acceptance tasks and3 deferred review milestones). Docker Desktop is running; Kubernetes context/service/database gates remain separate.

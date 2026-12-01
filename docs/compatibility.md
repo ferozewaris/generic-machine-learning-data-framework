@@ -10,6 +10,7 @@ This table distinguishes profiles to test from verified behavior. Only an execut
 
 | Capability/profile | Status | Evidence |
 |---|---|---|
+| Docker Desktop29.9.2 / Linux ARM64 / CPython3.11.18 / local CSV data invocation | Verified container data path | T028: real nonroot/read-only/network-disabled invocation, exact durable outputs; [image/runtime identity](evidence/container-invocation.md); no Linux model-fit or Kubernetes claim |
 | CPython 3.11.18 / macOS arm64 / base install and offline config validation | Verified | T003–T004: editable install, clean standard-pip wheel install, 86 passing tests, Ruff, sdist/wheel build |
 | Local CSV read/write / pandas3.1.1 / CPython3.11.18 / macOS arm64 | Verified | T007/T009:32 read,13 write,9 atomic-publication cases; pinned extra, lazy imports, safe errors and commit receipts |
 | Data-only provider coordination / pinned local pandas profile | Verified | T010:20 workflow contracts including real CSV graph, failure propagation, independent commits and import isolation |
@@ -43,7 +44,7 @@ This table distinguishes profiles to test from verified behavior. Only an execut
 | Cloud/database/catalog connectors and Delta outputs | Planned | T059–T072 |
 | MLflow3.18.0 tracking / skinny client + separate server / CPython3.11 macOS arm64 | Verified local profile | T057:7 real-server/workflow/outage/redaction/deadline checks; clean independent client/server dependency checks; full-server co-install dependency check now passes with the shared dateutil2.9.0.post0 profile |
 | MLflow3.18.0 immutable model registry / pandas sklearn / CPython3.11 macOS arm64 | Verified local profile | T058:8 real registry checks, including Python/CLI and mid-run alias changes; strict trust, corruption and file-size guards |
-| User-launched container/Kubernetes invocation | Examples implemented; live evidence unavailable | T028/T032; Docker daemon, cluster/PVCs and caller-launched result evidence unavailable |
+| User-launched Kubernetes invocation | Example implemented; live evidence unavailable | T032; cluster/PVCs and caller-launched result evidence unavailable; local Docker data invocation is verified separately |
 | Existing Databricks/Snowflake/AWS hosts | Planned | T073–T077 |
 
 Unknown combinations are unsupported. The package must fail explicitly rather than infer another engine, add algorithms, or collect data without explicit bounds.
