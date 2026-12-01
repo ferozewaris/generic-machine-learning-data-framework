@@ -1,0 +1,6 @@
+# Local Delta candidate profile; distinct from the Spark4.3 processing/ML extra.
+pyspark==4.2.0
+py4j==0.10.9.9
+delta-spark==4.4.1
+importlib-metadata==8.7.1
+zipp==4.1.2

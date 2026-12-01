@@ -2947,6 +2947,17 @@ python3 -m pytest tests/integration/data_io/test_delta_upsert.py -m integration 
 
 ## Stage 26: T073, T074, T075
 
+**T071/T072 coding checkpoint (2026-11-30):** Local POSIX Spark4.2.0/Delta4.4.1
+read/create/append/overwrite/keyed merge and transaction-history reconciliation
+implemented. Twenty-one built-wheel checks pass in the isolated pip profile,
+including13 real JVM/table cases and7 offline option/path guards. Source/target
+null/duplicate keys, key named count, exact/changed-payload replay, native types,
+row overflow and acknowledgements lost after real commits are covered. No hard
+process-kill or multi-machine evidence is claimed. The previous temporary JDK
+lost files; the same official Temurin21.0.13.1+2 archive was SHA-verified and
+restored separately; native tests pass with it. Public capabilities remain
+planned pending public workflow/profile wiring. These tasks remain unchecked.
+
 <a id="t073"></a>
 
 ### [ ] T073: Install the library in a Databricks host
