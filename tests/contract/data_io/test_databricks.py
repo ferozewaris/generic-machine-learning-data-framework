@@ -441,7 +441,7 @@ def test_native_public_provider_selection_keeps_unverified_capabilities_guarded(
     from gmldf.data_io.databricks_write import DatabricksSparkWriter
     from gmldf.execution.local import _data_providers
 
-    config = SimpleNamespace(engine="spark", kind="data", connections={})
+    config = SimpleNamespace(engine="spark", kind="data", connections={}, sources=[], outputs=[])
     providers = _data_providers(config, session=object())
     assert isinstance(providers.readers["databricks"], DatabricksSparkReader)
     assert isinstance(providers.writers["databricks"], DatabricksSparkWriter)
@@ -451,3 +451,25 @@ def test_native_public_provider_selection_keeps_unverified_capabilities_guarded(
     with pytest.raises(FrameworkError) as error:
         providers.writers["databricks"].validate(sink, context(tmp_path))
     assert error.value.error.code == "CAPABILITY_UNSUPPORTED"
+
+
+@pytest.mark.parametrize(
+    "declared_nullable,native_nullable,allowed", [(True, False, True), (False, True, False)]
+)
+def test_native_write_accepts_stronger_physical_nullability_without_weakening_contract(
+    tmp_path, monkeypatch, declared_nullable, native_nullable, allowed
+):
+    from gmldf.core.errors import FrameworkError
+    from gmldf.data_io.databricks_write import write_native
+
+    connection, dataset, sink, ctx, session = native_write_example(tmp_path, monkeypatch)
+    dataset = dataset.model_copy(
+        update={"columns": [dataset.columns[0].model_copy(update={"nullable": declared_nullable})]}
+    )
+    session.frame.schema.fields[0].nullable = native_nullable
+    if allowed:
+        assert write_native(connection, dataset, sink, ctx).commit_status == "committed"
+    else:
+        with pytest.raises(FrameworkError):
+            write_native(connection, dataset, sink, ctx)
+        assert session.frame.write.target is None

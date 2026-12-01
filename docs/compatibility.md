@@ -63,3 +63,13 @@ The isolated Snowflake-only profile passes32 applicable cases. These checks
 verify local package/API compatibility, not access to a live account or a
 Snowflake execution host. The earlier protobuf7 GCS-only evidence is superseded
 by this shared candidate profile.
+
+## Local Delta data profile (2026-11-30)
+
+PySpark4.2.0/Delta4.4.1/Py4J0.10.9.9 with Temurin21.0.13.1+2,
+CPython3.11.18/macOS arm64 passes25 installed-wheel checks, including14 actual
+JVM/table cases. Public data-only workflows cover all eight native processing
+operations and persist Delta output/runtime identity. Native append/overwrite/merge
+use bounded transaction fingerprints and real log reconciliation. This profile
+is distinct from Spark4.3 processing/ML; no new Spark4.2 ML, cloud storage,
+Databricks or Spark Connect profile is inferred. See [Delta](connectors/delta.md).

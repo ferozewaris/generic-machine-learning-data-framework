@@ -1,17 +1,19 @@
 # Local Spark/Delta batch profile
 
-Candidate profile: CPython3.11.18, PySpark4.2.0, Py4J0.10.9.9,
+Verified local data/IO profile: CPython3.11.18, PySpark4.2.0, Py4J0.10.9.9,
 Delta Lake4.4.1, Temurin21.0.13.1+2, local POSIX filesystem on macOS arm64.
 Install `gmldf[delta]` in a separate environment. This extra is distinct from
 `gmldf[spark]`/`gmldf[spark_ml]`, which pin Spark4.3. Do not replace a host's
 Spark installation implicitly. No cloud storage, Databricks, Spark Connect,
 streaming, or distributed filesystem compatibility follows from local tests.
-Public capabilities are still planned while public workflow/profile checks are
-completed. Low-level acceptance functions require a caller-supplied session.
+The normal public Python API supports config-driven data workflows in this exact
+profile; other combinations fail preflight. Low-level acceptance functions also
+require a caller-supplied session. Spark ML keeps its separate4.3 dependency
+profile and is not enabled by selecting this4.2 Delta data profile.
 
 The caller creates/configures the Spark session, including the Delta SQL extension
-and catalog, Java, local network and jar dependencies. The library neither creates
-nor stops that session and never discovers notebook globals. The test fixture
+and catalog, Java, local network and jar dependencies. The library does not create or stop the SparkContext and never discovers
+notebook globals. A merge creates a private child session as described below. The test fixture
 shows an explicit test-owned setup; downloaded Maven jars are additional runtime
 requirements beyond pip. The library does not configure Maven or download jars.
 
@@ -67,7 +69,10 @@ mutating the caller's configuration. It shares the caller's SparkContext and is
 never stopped. Committed row count comes from inserted+updated native metrics.
 The receipt identifies one table UUID/version, not an atomic commit across outputs.
 
-Local evidence and remaining public-profile checks are recorded in tasks/todo.md.
+Evidence:25 built-wheel checks pass, including14 real local JVM/table tests,
+10 offline option/host/engine checks and one base import check. The public workflow
+executes all eight processing operations and verifies persisted values/runtime
+identity. Details are recorded in tasks/todo.md.
 Lost-ack tests inject an exception after a real native commit; they are not hard
 process-kill or multi-machine durability evidence.
 

@@ -70,7 +70,7 @@ def test_declared_unsupported_read_type_rejects_offline(tmp_path):
         validate_source(source)
 
 
-def test_unverified_delta_providers_are_guarded_before_loading_optional_backends(tmp_path):
+def test_delta_providers_require_a_compatible_supplied_host_context(tmp_path):
     from test_object_store import context
 
     from gmldf.core.errors import FrameworkError
@@ -89,5 +89,44 @@ def test_unverified_delta_providers_are_guarded_before_loading_optional_backends
     )
     for provider, spec in ((reader, source), (writer, sink)):
         with pytest.raises(FrameworkError) as error:
-            provider.validate(spec, context(tmp_path))
+            provider.validate(
+                spec,
+                context(tmp_path, allowed_capabilities=[cap.id for cap in provider.capabilities]),
+            )
         assert error.value.error.code == "CAPABILITY_UNSUPPORTED"
+
+
+@pytest.mark.parametrize("engine", ["pandas", "polars", "duckdb"])
+def test_other_engines_reject_delta_output_before_data_access(tmp_path, engine):
+    from gmldf import HostContext, run
+    from gmldf.core.errors import FrameworkError
+
+    config = {
+        "schema_version": 1,
+        "name": "unsupported_delta",
+        "kind": "data",
+        "engine": engine,
+        "execution": {"profile": "local"},
+        "sources": [
+            {
+                "id": "raw",
+                "connector": "csv",
+                "location": str(tmp_path / "absent.csv"),
+                "columns": {"ID": "int64"},
+                "options": {"encoding": "utf-8", "delimiter": ",", "null_value": "NULL"},
+            }
+        ],
+        "steps": [],
+        "outputs": [
+            {
+                "id": "out",
+                "dataset": "raw",
+                "connector": "delta",
+                "location": (tmp_path / "table").as_uri(),
+            }
+        ],
+    }
+    with pytest.raises(FrameworkError) as error:
+        run(config, context=HostContext(output_dir=tmp_path / "runs"))
+    assert error.value.error.code == "CAPABILITY_UNSUPPORTED"
+    assert not (tmp_path / "table").exists() and not (tmp_path / "runs").exists()

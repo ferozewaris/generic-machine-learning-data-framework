@@ -364,9 +364,13 @@ def write_delta(dataset, sink, context):
     frame = dataset.handle
     if dataset.engine != "spark" or getattr(frame, "sparkSession", None) is not session:
         raise FrameworkError("DATA_INVALID", path=f"outputs.{sink.id}.dataset")
-    if native_columns(
+    columns = native_columns(
         frame, {c.name: c.dtype for c in dataset.columns}, path=f"outputs.{sink.id}.columns"
-    ) != list(dataset.columns):
+    )
+    if any(
+        actual.nullable and not declared.nullable
+        for actual, declared in zip(columns, dataset.columns, strict=True)
+    ):
         raise FrameworkError("DATA_INVALID", path=f"outputs.{sink.id}.columns")
     receipt = WriteReceipt(
         output_id=sink.id,
@@ -433,7 +437,7 @@ class DeltaReader:
             profile="local",
             connector="delta",
             format="delta",
-            status="planned",
+            status="verified",
             install_extra="delta",
             dependencies=DEPENDENCIES,
         ),
@@ -471,7 +475,7 @@ class DeltaWriter:
             connector="delta",
             format="delta",
             mode=mode,
-            status="planned",
+            status="verified",
             install_extra="delta",
             dependencies=DEPENDENCIES,
         )

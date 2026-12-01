@@ -98,12 +98,22 @@ def _data_providers(config, *, session=None) -> ProviderSet:
     if config.engine == "spark" and session is not None:
         from gmldf.data_io.databricks import DatabricksSparkReader
         from gmldf.data_io.databricks_write import DatabricksSparkWriter
-        from gmldf.processing.spark import SparkEngine
+        from gmldf.data_io.delta import DeltaReader, DeltaWriter
+        from gmldf.processing.spark import Spark42Engine, SparkEngine
 
+        delta_profile = any(
+            spec.connector == "delta" for spec in (*config.sources, *config.outputs)
+        )
         providers = ProviderSet(
-            readers={"databricks": DatabricksSparkReader(config.connections)},
-            writers={"databricks": DatabricksSparkWriter(config.connections)},
-            processing=SparkEngine(),
+            readers={
+                "databricks": DatabricksSparkReader(config.connections),
+                "delta": DeltaReader(),
+            },
+            writers={
+                "databricks": DatabricksSparkWriter(config.connections),
+                "delta": DeltaWriter(),
+            },
+            processing=Spark42Engine() if delta_profile else SparkEngine(),
         )
         if config.kind in {"train", "infer"}:
             from gmldf.automl.spark_training import SparkTrainer

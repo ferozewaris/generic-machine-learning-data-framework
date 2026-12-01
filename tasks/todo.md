@@ -2955,8 +2955,12 @@ null/duplicate keys, key named count, exact/changed-payload replay, native types
 row overflow and acknowledgements lost after real commits are covered. No hard
 process-kill or multi-machine evidence is claimed. The previous temporary JDK
 lost files; the same official Temurin21.0.13.1+2 archive was SHA-verified and
-restored separately; native tests pass with it. Public capabilities remain
-planned pending public workflow/profile wiring. These tasks remain unchecked.
+restored separately; native tests pass with it. Public Delta data/IO and a separate Spark4.2 processing profile now pass25
+installed-wheel checks including14 actual JVM/table cases (all eight public
+processing operations). A strict native-nullability bug was reproduced and fixed
+in Delta/Databricks writers: stronger physical non-nullability is accepted, while
+the unsafe inverse still rejects. Full integrated recheck is running before
+checking these tasks complete.
 
 <a id="t073"></a>
 
