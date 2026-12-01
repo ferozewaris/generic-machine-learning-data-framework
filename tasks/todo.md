@@ -2875,7 +2875,7 @@ unsafe append replay is implemented. Public status remains planned; T070 uncheck
 
 <a id="t071"></a>
 
-### [ ] T071: Read and publish Delta tables
+### [x] T071: Read and publish Delta tables
 
 **Description:** Deliver this data-io capability through the provider contracts, keeping previously completed paths working.
 
@@ -2883,9 +2883,9 @@ unsafe append replay is implemented. Public status remains planned; T070 uncheck
 
 **Acceptance criteria:**
 
-- [ ] Delta reads record table version/schema and supported writes return a commit/version receipt.
-- [ ] Default protection plus explicit append/overwrite pass real pinned Spark/Delta tests.
-- [ ] Non-Delta engines reject Delta output unless a separately verified compatible provider exists.
+- [x] Delta reads record table version/schema and supported writes return a commit/version receipt.
+- [x] Default protection plus explicit append/overwrite pass real pinned Spark/Delta tests.
+- [x] Non-Delta engines reject Delta output unless a separately verified compatible provider exists.
 
 **Verification:**
 
@@ -2893,7 +2893,7 @@ unsafe append replay is implemented. Public status remains planned; T070 uncheck
 python3 -m pytest tests/integration/data_io/test_delta_batch.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T044, T009
 
@@ -2908,7 +2908,7 @@ python3 -m pytest tests/integration/data_io/test_delta_batch.py -m integration -
 
 <a id="t072"></a>
 
-### [ ] T072: Merge Delta results with declared keys
+### [x] T072: Merge Delta results with declared keys
 
 **Description:** Deliver this data-io capability through the provider contracts, keeping previously completed paths working.
 
@@ -2916,9 +2916,9 @@ python3 -m pytest tests/integration/data_io/test_delta_batch.py -m integration -
 
 **Acceptance criteria:**
 
-- [ ] Upsert requires valid keys and an explicit duplicate-key policy; null/duplicate cases are tested.
-- [ ] Repeated logical writes and changed-payload replays obey the declared transaction/idempotency contract.
-- [ ] Injected merge failures expose commit state without claiming cross-table atomicity or streaming support.
+- [x] Upsert requires valid keys and an explicit duplicate-key policy; null/duplicate cases are tested.
+- [x] Repeated logical writes and changed-payload replays obey the declared transaction/idempotency contract.
+- [x] Injected merge failures expose commit state without claiming cross-table atomicity or streaming support.
 
 **Verification:**
 
@@ -2926,7 +2926,7 @@ python3 -m pytest tests/integration/data_io/test_delta_batch.py -m integration -
 python3 -m pytest tests/integration/data_io/test_delta_upsert.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T071, T063
 
@@ -2940,9 +2940,9 @@ python3 -m pytest tests/integration/data_io/test_delta_upsert.py -m integration 
 
 ### Checkpoint C25: After T070, T071, T072
 
-- [ ] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
-- [ ] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
-- [ ] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
+- [x] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
+- [x] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
+- [x] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
 
 
 ## Stage 26: T073, T074, T075
@@ -2959,8 +2959,8 @@ restored separately; native tests pass with it. Public Delta data/IO and a separ
 installed-wheel checks including14 actual JVM/table cases (all eight public
 processing operations). A strict native-nullability bug was reproduced and fixed
 in Delta/Databricks writers: stronger physical non-nullability is accepted, while
-the unsafe inverse still rejects. Full integrated recheck is running before
-checking these tasks complete.
+the unsafe inverse still rejects. The full native integrated suite passes1746 tests (1 external gate deselected,26
+upstream warnings); T071/T072 are complete for the documented local profile.
 
 <a id="t073"></a>
 
@@ -3029,6 +3029,13 @@ python3 -m pytest tests/integration/execution/test_databricks_invocation.py -m i
 - `docs/evidence/databricks-invocation.md`
 
 **Estimated scope:** Medium (3 files).
+
+**T073/T074 coding checkpoint (2026-11-30):** Explicit installation probe,
+caller-owned session invocation example and offline-valid native data/train
+configs implemented. Five local contracts pass; three real-host gates collect.
+Probe reports installation-only scope and retains planned connector status.
+No notebook global, package/session replacement or remote job control is used.
+Host integration/installation evidence is unavailable; these tasks stay unchecked.
 
 <a id="t075"></a>
 
