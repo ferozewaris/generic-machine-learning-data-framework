@@ -5,7 +5,7 @@ from graphlib import TopologicalSorter
 from time import monotonic
 from urllib.parse import urlsplit
 
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from gmldf.automl.base import TrainingFailure, publication_failure
 from gmldf.core.config import METRIC_DIRECTIONS, WorkflowSpec, training_output_name, validate_config
@@ -21,6 +21,7 @@ from gmldf.core.types import (
     PredictionResult,
     RunContext,
     RunResult,
+    SourceVersionMap,
     StageRecord,
     TrackingReport,
     TrainingResult,
@@ -71,6 +72,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
             ],
         )
     datasets, stages, writes, errors = {}, [], [], []
+    source_versions = {}
     events = RunEvents(context, engine=config.engine, profile=config.execution.profile)
     if events.enabled:
         context = context.model_copy(update={"event_recorder": events})
@@ -169,6 +171,18 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
         datasets[name] = value
         ready.add(name)
 
+    def retain_source(value, name):
+        if not isinstance(value, DatasetRef):
+            raise FrameworkError("DATA_INVALID", path="dataset")
+        try:
+            version = TypeAdapter(SourceVersionMap).validate_python(
+                {name: value.source_version}, strict=True
+            )
+        except ValidationError as cause:
+            raise FrameworkError("DATA_INVALID", path="dataset.source_version") from cause
+        store(value.model_copy(update={"source_version": version[name]}), name)
+        source_versions.update(version)
+
     def retain_reference(value):
         nonlocal reference, model_resolution
         try:
@@ -212,7 +226,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
             f"source_{index}",
             ["model.loaded"] if config.kind == "infer" else [],
             lambda: providers.readers[source.connector].read(source, context),
-            lambda value: store(value, source.id),
+            lambda value: retain_source(value, source.id),
         )
     steps = {step.id: (index, step) for index, step in enumerate(config.steps)}
     for name in TopologicalSorter({step.id: step.inputs for step in config.steps}).static_order():
@@ -407,6 +421,7 @@ def run(config: WorkflowSpec, context: RunContext, providers: ProviderSet) -> Ru
             started_at=started,
             finished_at=datetime.now(timezone.utc),
             stages=stages,
+            source_versions=source_versions,
             writes=writes,
             errors=errors,
             artifact_writes=artifact_writes,

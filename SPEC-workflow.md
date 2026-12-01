@@ -81,3 +81,8 @@ Use the run signature above; isolate orchestration from dataframe/model operatio
 
 - Which outputs may be explicitly optional, and what degraded-success policy is acceptable?
 - Technical choice: source/artifact snapshot and resume support beyond the safe default of no automatic resume. Remote-job management is out of scope, not an open decision.
+
+Accepted source snapshot/version evidence is persisted in
+`RunResult.source_versions`, including explicit null for unversioned reads.
+A malformed snapshot fails that source before downstream work; partial failures
+retain only successfully accepted source evidence. See docs/evidence/io-guarantees.md.

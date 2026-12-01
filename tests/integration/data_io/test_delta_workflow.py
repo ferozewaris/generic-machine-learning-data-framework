@@ -117,4 +117,9 @@ def test_public_delta_workflow_persists_processed_results_and_runtime_provenance
     persisted = json.loads((tmp_path / "runs" / "delta_public" / "result.json").read_text())
     assert persisted["identity"]["environment"]["pyspark"] == "4.2.0"
     assert persisted["identity"]["environment"]["delta-spark"] == "4.4.1"
+    assert set(persisted["source_versions"]) == {"left", "right"}
+    assert all(
+        json.loads(version)["version"] == 0 and json.loads(version)["table_id"]
+        for version in persisted["source_versions"].values()
+    )
     assert not delta_spark.sparkContext._jsc.sc().isStopped()

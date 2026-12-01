@@ -3174,6 +3174,8 @@ artifact publication capability stays planned.
 
 <a id="t078"></a>
 
+**Coding evidence (2026-12-01):** Public source-version metadata, secret redaction before downstream receipts, explicit unknown versions, and real local Delta lost-acknowledgement reconciliation implemented. Nine provenance contracts, five installed-wheel native/metadata cases and the integrated 1,785-test suite pass. External provider dependencies remain unverified; this task stays open for those acceptance gates. See docs/evidence/io-guarantees.md.
+
 ### [ ] T078: Verify source provenance and commit recovery
 
 **Description:** Deliver this data-io capability through the provider contracts, keeping previously completed paths working.

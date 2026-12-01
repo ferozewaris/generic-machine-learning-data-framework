@@ -90,3 +90,7 @@ trusted model names, approved local cache and limits. Optional
 reference retained in `artifacts`. These fields are omitted when unused, keeping
 existing data-only/local-model metadata paths unchanged. Config validation imports
 no MLflow SDK and grants no storage or executable-deserialization permission.
+
+`RunResult.source_versions` records accepted source IDs with provider-owned
+snapshot strings or explicit null when unavailable. It omits an empty map,
+redacts unsafe diagnostic versions, and contains no native data handles.
