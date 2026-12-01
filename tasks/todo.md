@@ -3161,6 +3161,17 @@ python3 -m pytest tests/integration/execution/test_aws_host.py -m integration -q
 
 **Estimated scope:** Medium (3 files).
 
+**T077 coding checkpoint (2026-11-30):** AWS workload-identity data/train
+examples and an explicitly guarded opaque S3 model-bundle publisher implemented.
+Twelve local recipe/transport checks pass, including actual SDK PUT shape,
+checksum/size/scope guards and truthful unknown/committed cleanup outcomes.
+Thirty-five checks and pip check pass in the isolated S3 installed-wheel profile.
+The publication iterator yields each receipt before any subsequent copy, without
+rewriting native local artifact references. Three real object/host gates collect;
+none ran against AWS. No infrastructure/job lifecycle client is added. Existing
+host/role/scoped S3 evidence is unavailable; T077 remains unchecked and the new
+artifact publication capability stays planned.
+
 <a id="t078"></a>
 
 ### [ ] T078: Verify source provenance and commit recovery
