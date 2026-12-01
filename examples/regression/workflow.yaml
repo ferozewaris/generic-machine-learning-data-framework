@@ -1,0 +1,63 @@
+schema_version: 1
+name: generic-regression
+kind: train
+engine: pandas
+execution:
+  profile: local
+input_dataset: raw
+sources:
+- id: raw
+  connector: csv
+  location: input.csv
+  columns:
+    x: float64
+    segment: string
+    value: float64
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_values:
+    - 'NULL'
+steps: []
+outputs:
+- id: test_predictions
+  dataset: ml.test_predictions
+  connector: csv
+  location: test-predictions.csv
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_value: 'NULL'
+ml:
+  task: regression
+  features:
+  - x
+  - segment
+  target: value
+  preprocessing:
+    numeric:
+    - x
+    categorical:
+    - segment
+    scaler: standard
+    unknown_categories: ignore
+  algorithms:
+  - name: sklearn.dummy_regressor
+  - name: sklearn.ridge
+    search_space:
+      alpha:
+      - 0.1
+      - 1.0
+  evaluation:
+    metric: rmse
+    greater_is_better: false
+  tuning:
+    max_trials: 3
+    timeout_seconds: 60.0
+    seed: 42
+  split:
+    method: random_holdout
+    validation_fraction: 0.2
+    test_fraction: 0.2
+    seed: 42
+  refit_on_all_data: false

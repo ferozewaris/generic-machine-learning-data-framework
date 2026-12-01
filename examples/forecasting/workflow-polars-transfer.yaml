@@ -1,0 +1,78 @@
+schema_version: 1
+name: generic-explicit-polars-transfer
+kind: train
+engine: polars
+execution:
+  profile: local
+input_dataset: prepared
+sources:
+- id: raw
+  connector: csv
+  location: generated/input.csv
+  columns:
+    date: timestamp
+    value: float64
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_values:
+    - 'NULL'
+    date_formats:
+      date: '%Y-%m-%d'
+    utc: true
+steps:
+- id: prepared
+  operation: select
+  inputs:
+  - raw
+  params:
+    columns:
+    - date
+    - value
+outputs:
+- id: test_predictions
+  dataset: ml.test_predictions
+  connector: csv
+  location: test-predictions.csv
+  options:
+    encoding: utf-8
+    delimiter: ','
+    null_value: 'NULL'
+    date_formats:
+      timestamp: '%Y-%m-%dT%H:%M:%S%z'
+ml:
+  task: forecasting
+  algorithms:
+  - name: naive.last
+  - name: statsmodels.arima
+    search_space:
+      order:
+      - - 1
+        - 0
+        - 0
+      - - 1
+        - 1
+        - 0
+  evaluation:
+    metric: mae
+    greater_is_better: false
+  tuning:
+    max_trials: 3
+    timeout_seconds: 120.0
+    seed: 42
+  target: value
+  time_column: date
+  frequency: D
+  horizon: 28
+  refit_on_all_data: false
+  split:
+    method: temporal_holdout
+    train_end: '2024-11-05T00:00:00Z'
+    validation_end: '2024-12-03T00:00:00Z'
+    test_end: '2024-12-31T00:00:00Z'
+  input_transfer:
+    enabled: true
+    source_engine: polars
+    target_engine: pandas
+    max_rows: 1000
+    max_bytes: 1048576

@@ -1,0 +1,9 @@
+# Tested native DuckDB profile: CPython3.11.18/macOS arm64.
+annotated-types==0.8.0
+pydantic==2.14.3
+pydantic-core==2.50.4
+PyYAML==6.0.3
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+duckdb==2.0.0
+pytz==2026.6

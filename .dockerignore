@@ -1,0 +1,9 @@
+**
+!pyproject.toml
+!README.md
+!requirements/
+!requirements/local.txt
+!src/
+!src/**
+src/**/__pycache__/
+src/**/*.pyc

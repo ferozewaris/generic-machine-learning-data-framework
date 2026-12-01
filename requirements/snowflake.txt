@@ -1,0 +1,13 @@
+# Candidate external Snowflake profile; no live account evidence.
+pandas==3.1.1
+numpy==2.4.6
+python-dateutil==2.9.0.post0
+six==1.17.0
+tzdata==2026.6
+snowflake-connector-python==5.2.0
+protobuf==6.33.6
+cryptography==50.0.2
+cffi==2.1.1
+pycparser==3.12
+pytz==2026.6
+tomlkit==0.15.3

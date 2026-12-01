@@ -1,0 +1,12 @@
+# Native pandas CSV/Parquet S3 coding profile; live AWS evidence pending.
+pandas==3.1.1
+numpy==2.4.6
+python-dateutil==2.9.0.post0
+six==1.17.0
+tzdata==2026.6
+pyarrow==26.0.1
+boto3==1.44.12
+botocore==1.44.12
+s3transfer==0.19.3
+jmespath==1.1.0
+urllib3==2.8.0
