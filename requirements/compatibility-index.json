@@ -1,0 +1,439 @@
+{
+  "schema_version": 1,
+  "target": {
+    "python": "3.11.18",
+    "sys_platform": "darwin",
+    "machine": "arm64"
+  },
+  "scope": "Independent pip installation/import evidence; external services and hosts require separate gates.",
+  "profiles": {
+    "base": {
+      "extras": [],
+      "constraints": [
+        "requirements/base.txt"
+      ],
+      "lock": "requirements/locks/base-py311-macos-arm64.txt",
+      "imports": [],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "delta": {
+      "extras": [
+        "delta"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/delta.txt"
+      ],
+      "lock": "requirements/locks/delta-py311-macos-arm64.txt",
+      "imports": [
+        "delta"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ],
+      "external_runtime": "Caller-provided compatible Java; Delta also requires its pinned Maven jars."
+    },
+    "snowflake": {
+      "extras": [
+        "snowflake"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/snowflake.txt"
+      ],
+      "lock": "requirements/locks/snowflake-py311-macos-arm64.txt",
+      "imports": [
+        "snowflake.connector"
+      ],
+      "runtime_support": "candidate",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "databricks": {
+      "extras": [
+        "databricks"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/databricks.txt"
+      ],
+      "lock": "requirements/locks/databricks-py311-macos-arm64.txt",
+      "imports": [
+        "databricks.sql"
+      ],
+      "runtime_support": "candidate",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "oracle": {
+      "extras": [
+        "oracle"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/oracle.txt"
+      ],
+      "lock": "requirements/locks/oracle-py311-macos-arm64.txt",
+      "imports": [
+        "oracledb"
+      ],
+      "runtime_support": "candidate",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "sqlserver": {
+      "extras": [
+        "sqlserver"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/sqlserver.txt"
+      ],
+      "lock": "requirements/locks/sqlserver-py311-macos-arm64.txt",
+      "imports": [
+        "pyodbc"
+      ],
+      "runtime_support": "candidate",
+      "installation_status": "verified_install_native_import_blocked",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ],
+      "allowed_import_blocker": {
+        "module": "pyodbc",
+        "type": "ImportError",
+        "contains": "libodbc"
+      }
+    },
+    "gcs": {
+      "extras": [
+        "gcs"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/gcs.txt"
+      ],
+      "lock": "requirements/locks/gcs-py311-macos-arm64.txt",
+      "imports": [
+        "google.cloud.storage"
+      ],
+      "runtime_support": "candidate",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "adls": {
+      "extras": [
+        "adls"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/adls.txt"
+      ],
+      "lock": "requirements/locks/adls-py311-macos-arm64.txt",
+      "imports": [
+        "azure.storage.blob",
+        "azure.identity"
+      ],
+      "runtime_support": "candidate",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "mlflow": {
+      "extras": [
+        "mlflow"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/mlflow.txt"
+      ],
+      "lock": "requirements/locks/mlflow-py311-macos-arm64.txt",
+      "imports": [
+        "mlflow"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "s3": {
+      "extras": [
+        "s3"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/s3.txt"
+      ],
+      "lock": "requirements/locks/s3-py311-macos-arm64.txt",
+      "imports": [
+        "boto3"
+      ],
+      "runtime_support": "candidate",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "pandas": {
+      "extras": [
+        "pandas"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/local.txt"
+      ],
+      "lock": "requirements/locks/pandas-py311-macos-arm64.txt",
+      "imports": [
+        "pandas"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "parquet": {
+      "extras": [
+        "parquet"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/local.txt"
+      ],
+      "lock": "requirements/locks/parquet-py311-macos-arm64.txt",
+      "imports": [
+        "pandas",
+        "pyarrow"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "arima": {
+      "extras": [
+        "arima"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/local.txt"
+      ],
+      "lock": "requirements/locks/arima-py311-macos-arm64.txt",
+      "imports": [
+        "statsmodels.api"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "prophet": {
+      "extras": [
+        "prophet"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/prophet.txt"
+      ],
+      "lock": "requirements/locks/prophet-py311-macos-arm64.txt",
+      "imports": [
+        "prophet"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "transfer": {
+      "extras": [
+        "transfer"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/transfer.txt"
+      ],
+      "lock": "requirements/locks/transfer-py311-macos-arm64.txt",
+      "imports": [
+        "pandas",
+        "polars",
+        "pyarrow"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "spark": {
+      "extras": [
+        "spark"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/spark.txt"
+      ],
+      "lock": "requirements/locks/spark-py311-macos-arm64.txt",
+      "imports": [
+        "pyspark"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ],
+      "external_runtime": "Caller-provided compatible Java; Delta also requires its pinned Maven jars."
+    },
+    "spark_ml": {
+      "extras": [
+        "spark_ml"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/spark_ml.txt"
+      ],
+      "lock": "requirements/locks/spark_ml-py311-macos-arm64.txt",
+      "imports": [
+        "pyspark.ml"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ],
+      "external_runtime": "Caller-provided compatible Java; Delta also requires its pinned Maven jars."
+    },
+    "duckdb": {
+      "extras": [
+        "duckdb"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/duckdb.txt"
+      ],
+      "lock": "requirements/locks/duckdb-py311-macos-arm64.txt",
+      "imports": [
+        "duckdb"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "polars": {
+      "extras": [
+        "polars"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/polars.txt"
+      ],
+      "lock": "requirements/locks/polars-py311-macos-arm64.txt",
+      "imports": [
+        "polars"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "sklearn": {
+      "extras": [
+        "sklearn"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/sklearn.txt"
+      ],
+      "lock": "requirements/locks/sklearn-py311-macos-arm64.txt",
+      "imports": [
+        "sklearn"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ]
+    },
+    "xgboost": {
+      "extras": [
+        "xgboost"
+      ],
+      "constraints": [
+        "requirements/base.txt",
+        "requirements/xgboost.txt"
+      ],
+      "lock": "requirements/locks/xgboost-py311-macos-arm64.txt",
+      "imports": [
+        "xgboost"
+      ],
+      "runtime_support": "verified_local",
+      "installation_status": "verified_install_and_import",
+      "evidence": [
+        "docs/evidence/install-profiles.md",
+        "docs/compatibility.md",
+        "tasks/todo.md"
+      ],
+      "external_runtime": "On this macOS profile, command-scoped OpenMP library path points to the installed sklearn wheel dylibs."
+    }
+  }
+}

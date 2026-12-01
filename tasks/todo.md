@@ -3328,7 +3328,7 @@ python3 -m pytest tests/contract/core/test_capability_evidence.py -q
 
 <a id="t082"></a>
 
-### [ ] T082: Verify optional environment installations
+### [x] T082: Verify optional environment installations
 
 **Description:** Deliver this execution capability through the provider contracts, keeping previously completed paths working.
 
@@ -3336,9 +3336,9 @@ python3 -m pytest tests/contract/core/test_capability_evidence.py -q
 
 **Acceptance criteria:**
 
-- [ ] Each claimed environment installs from its pinned resolution independently; dependencies for incompatible backends need not coexist.
-- [ ] Base/data-only imports avoid unnecessary ML/cloud libraries and missing extras produce useful errors.
-- [ ] Environment/version/architecture identities match capability evidence; untested profiles cannot become verified.
+- [x] Each claimed environment installs from its pinned resolution independently; dependencies for incompatible backends need not coexist.
+- [x] Base/data-only imports avoid unnecessary ML/cloud libraries and missing extras produce useful errors.
+- [x] Environment/version/architecture identities match capability evidence; untested profiles cannot become verified.
 
 **Verification:**
 
@@ -3346,7 +3346,7 @@ python3 -m pytest tests/contract/core/test_capability_evidence.py -q
 python3 -m pytest tests/integration/execution/test_install_profiles.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T081
 
@@ -3357,6 +3357,8 @@ python3 -m pytest tests/integration/execution/test_install_profiles.py -m integr
 - `docs/evidence/install-profiles.md`
 
 **Estimated scope:** Medium (3 files).
+
+**Evidence (2026-12-01):** All21 independent current-wheel offline pip installation gates pass (211.82s), with exact runtime locks, pip check, import isolation and useful base missing-extra rejection. SQL Server explicitly records installed-but-import-blocked because libodbc is absent; cloud/DB/platform runtime capabilities remain planned. T081 formal audit remains deferred and release acceptance is not implied. See docs/evidence/install-profiles.md.
 
 <a id="t083"></a>
 
