@@ -102,6 +102,7 @@ def test_explicit_bounded_write_modes_reconcile_exact_replay_and_reject_changed_
 
 def test_append_lost_ack_reconciles_without_duplicating_rows(delta_spark, tmp_path, monkeypatch):
     from pyspark.sql.readwriter import DataFrameWriter
+
     from gmldf.data_io.delta import write_delta
 
     sink = OutputSpec(
@@ -135,3 +136,77 @@ def test_append_lost_ack_reconciles_without_duplicating_rows(delta_spark, tmp_pa
     receipt = write_delta(dataset(delta_spark, [(2, "next")]), sink, ctx)
     assert receipt.commit_status == "committed"
     assert delta_spark.read.format("delta").load(sink.location).count() == 2
+
+
+def test_declared_native_types_roundtrip_without_driver_conversion(delta_spark, tmp_path):
+    from datetime import date, datetime
+
+    from gmldf.data_io.delta import read_delta, write_delta
+
+    declared = {
+        "ID": "int64",
+        "VALUE": "float64",
+        "FLAG": "boolean",
+        "LABEL": "string",
+        "DAY": "date",
+        "WHEN": "timestamp",
+    }
+    rows = [
+        (1, 1.25, True, "λ", date(2026, 1, 1), datetime(2026, 1, 1, 12, 30, 45, 123456)),
+        (2, None, None, None, None, None),
+    ]
+    frame = delta_spark.createDataFrame(
+        rows, "ID long, VALUE double, FLAG boolean, LABEL string, DAY date, WHEN timestamp"
+    )
+    ref = DatasetRef(
+        id="raw",
+        engine="spark",
+        materialization="table",
+        columns=[ColumnSpec(name=name, dtype=dtype) for name, dtype in declared.items()],
+    ).with_handle(frame)
+    ctx = context(tmp_path, delta_spark)
+    sink = OutputSpec(
+        id="out", dataset="raw", connector="delta", location=(tmp_path / "table").as_uri()
+    )
+    write_delta(ref, sink, ctx)
+    source = SourceSpec(
+        id="raw",
+        connector="delta",
+        location=sink.location,
+        columns=declared,
+        options={"version": 0},
+    )
+    result = read_delta(source, ctx)
+    assert sorted(tuple(row) for row in result.handle.collect()) == rows
+
+
+def test_bounded_append_overflow_does_not_commit(delta_spark, tmp_path):
+    from gmldf.data_io.delta import write_delta
+
+    sink = OutputSpec(
+        id="out", dataset="raw", connector="delta", location=(tmp_path / "table").as_uri()
+    )
+    created = write_delta(
+        dataset(delta_spark, [(1, "first")]), sink, context(tmp_path, delta_spark, "create")
+    )
+    sink = sink.model_copy(
+        update={
+            "mode": "append",
+            "options": {
+                "expected_table_id": json.loads(created.commit_id)["table_id"],
+                "max_rows": 1,
+                "max_bytes": 10000,
+            },
+        }
+    )
+    with pytest.raises(WriteFailure) as error:
+        write_delta(
+            dataset(delta_spark, [(2, "next"), (3, "overflow")]),
+            sink,
+            context(tmp_path, delta_spark, "append"),
+        )
+    assert (
+        error.value.error.code == "RESOURCE_LIMIT"
+        and error.value.receipt.commit_status == "not_committed"
+    )
+    assert delta_spark.read.format("delta").load(sink.location).count() == 1

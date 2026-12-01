@@ -1,11 +1,16 @@
 # Compatibility evidence
 
+See the [independent pinned installation matrix](evidence/install-profiles.md) and
+[source/commit guarantees](evidence/io-guarantees.md). Installation evidence does
+not promote a planned service capability to verified.
+
 ## Current status
 
 This table distinguishes profiles to test from verified behavior. Only an executed check can change a row to verified.
 
 | Capability/profile | Status | Evidence |
 |---|---|---|
+| Docker Desktop29.9.2 / Linux ARM64 / CPython3.11.18 / local CSV data invocation | Verified container data path | T028: real nonroot/read-only/network-disabled invocation, exact durable outputs; [image/runtime identity](evidence/container-invocation.md); no Linux model-fit or Kubernetes claim |
 | CPython 3.11.18 / macOS arm64 / base install and offline config validation | Verified | T003–T004: editable install, clean standard-pip wheel install, 86 passing tests, Ruff, sdist/wheel build |
 | Local CSV read/write / pandas3.1.1 / CPython3.11.18 / macOS arm64 | Verified | T007/T009:32 read,13 write,9 atomic-publication cases; pinned extra, lazy imports, safe errors and commit receipts |
 | Data-only provider coordination / pinned local pandas profile | Verified | T010:20 workflow contracts including real CSV graph, failure propagation, independent commits and import isolation |
@@ -39,7 +44,7 @@ This table distinguishes profiles to test from verified behavior. Only an execut
 | Cloud/database/catalog connectors and Delta outputs | Planned | T059–T072 |
 | MLflow3.18.0 tracking / skinny client + separate server / CPython3.11 macOS arm64 | Verified local profile | T057:7 real-server/workflow/outage/redaction/deadline checks; clean independent client/server dependency checks; full-server co-install dependency check now passes with the shared dateutil2.9.0.post0 profile |
 | MLflow3.18.0 immutable model registry / pandas sklearn / CPython3.11 macOS arm64 | Verified local profile | T058:8 real registry checks, including Python/CLI and mid-run alias changes; strict trust, corruption and file-size guards |
-| User-launched container/Kubernetes invocation | Examples implemented; live evidence unavailable | T028/T032; Docker daemon, cluster/PVCs and caller-launched result evidence unavailable |
+| User-launched Kubernetes invocation | Example implemented; live evidence unavailable | T032; cluster/PVCs and caller-launched result evidence unavailable; local Docker data invocation is verified separately |
 | Existing Databricks/Snowflake/AWS hosts | Planned | T073–T077 |
 
 Unknown combinations are unsupported. The package must fail explicitly rather than infer another engine, add algorithms, or collect data without explicit bounds.
@@ -63,3 +68,22 @@ The isolated Snowflake-only profile passes32 applicable cases. These checks
 verify local package/API compatibility, not access to a live account or a
 Snowflake execution host. The earlier protobuf7 GCS-only evidence is superseded
 by this shared candidate profile.
+
+## Local Delta data profile (2026-11-30)
+
+PySpark4.2.0/Delta4.4.1/Py4J0.10.9.9 with Temurin21.0.13.1+2,
+CPython3.11.18/macOS arm64 passes25 installed-wheel checks, including14 actual
+JVM/table cases. Public data-only workflows cover all eight native processing
+operations and persist Delta output/runtime identity. Native append/overwrite/merge
+use bounded transaction fingerprints and real log reconciliation. This profile
+is distinct from Spark4.3 processing/ML; no new Spark4.2 ML, cloud storage,
+Databricks or Spark Connect profile is inferred. See [Delta](connectors/delta.md).
+
+## Candidate caller-owned platform hosts (2026-11-30)
+
+Databricks installation/session examples have5 local contracts and3 collected
+real-host gates. Snowflake service-OAuth mode, bounded rotating-token resolution
+and data/train host templates have31 connected local checks,46 isolated SDK/wheel
+checks and5 collected host gates. None of those collected gates was executed on
+a live platform. Both host profiles remain unverified, and their connector
+capabilities remain planned. Local Delta support does not change that status.

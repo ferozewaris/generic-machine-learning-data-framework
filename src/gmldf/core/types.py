@@ -1,6 +1,7 @@
 """Versioned metadata contracts, independent of compute and model backends."""
 
 import hashlib
+import json
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Annotated, Literal
@@ -24,6 +25,26 @@ from gmldf.core.uris import SafeURI as SafeURI
 SchemaVersion = Annotated[int, Field(ge=1, le=1)]
 Checksum = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
 DiagnosticLabel = Annotated[Text, Field(pattern=r"^[A-Za-z][A-Za-z0-9_.-]*$")]
+
+
+def _safe_source_version(value):
+    safe = redact(value)
+    if safe != value:
+        return safe
+    try:
+        metadata = json.loads(value)
+    except ValueError:
+        return safe
+    except RecursionError:
+        return "[REDACTED]"
+    if isinstance(metadata, (dict, list)):
+        cleaned = redact(metadata)
+        if cleaned != metadata:
+            return json.dumps(cleaned, sort_keys=True, separators=(",", ":"))
+    return safe
+
+
+SourceVersionMap = dict[Name, Annotated[Text, AfterValidator(_safe_source_version)] | None]
 
 
 class Manifest(Spec):
@@ -412,6 +433,9 @@ class RunResult(Manifest):
     tracking: TrackingReport | None = Field(default=None, exclude_if=lambda value: value is None)
     model_resolution: ModelResolution | None = Field(
         default=None, exclude_if=lambda value: value is None
+    )
+    source_versions: SourceVersionMap = Field(
+        default_factory=dict, exclude_if=lambda value: not value
     )
     writes: list[WriteReceipt] = Field(default_factory=list)
     artifact_writes: list[WriteReceipt] = Field(

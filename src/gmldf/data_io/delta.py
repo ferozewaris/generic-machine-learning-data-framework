@@ -3,12 +3,13 @@
 import hashlib
 import json
 from contextlib import contextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from pydantic import Field
 
+from gmldf.core.capabilities import Capability
 from gmldf.core.config import ConfigError, Spec
 from gmldf.core.errors import FrameworkError
 from gmldf.core.local_files import local_path
@@ -16,7 +17,7 @@ from gmldf.core.secrets import public_error
 from gmldf.core.types import DatasetRef, WriteReceipt
 from gmldf.data_io.base import WriteFailure
 from gmldf.data_io.object_store import check_context
-from gmldf.data_io.spark_frames import native_columns
+from gmldf.data_io.spark_frames import PHYSICAL_TYPES, native_columns
 from gmldf.data_io.sql import quote_identifier
 
 DEPENDENCIES = {
@@ -74,9 +75,7 @@ def table_id(native):
     return str(UUID(metadata["id"]))
 
 
-def read_delta(source, context):
-    from delta.tables import DeltaTable
-
+def validate_source(source):
     selected = table_path(source, path=f"sources.{source.id}")
     if (
         source.query is not None
@@ -84,11 +83,20 @@ def read_delta(source, context):
         or any("." in name for name in source.columns)
     ):
         raise ConfigError(f"sources.{source.id}", "explicit_native_columns_required")
+    if any(dtype not in PHYSICAL_TYPES for dtype in source.columns.values()):
+        raise ConfigError(f"sources.{source.id}.columns", "supported_spark_types_required")
     try:
         options = ReadOptions.model_validate(source.options)
         names = [quote_identifier(name, "databricks") for name in source.columns]
     except (TypeError, ValueError) as cause:
         raise ConfigError(f"sources.{source.id}", "explicit_delta_version_required") from cause
+    return selected, options, names
+
+
+def read_delta(source, context):
+    from delta.tables import DeltaTable
+
+    selected, options, names = validate_source(source)
     session = supplied_session(context)
     try:
         identifier = table_id(DeltaTable.forPath(session, str(selected)))
@@ -122,6 +130,35 @@ class ExistingWriteOptions(Spec):
     expected_table_id: str
     max_rows: Annotated[int, Field(ge=1, le=10000)]
     max_bytes: Annotated[int, Field(ge=1, le=10 * 1024**2)]
+
+
+class UpsertOptions(ExistingWriteOptions):
+    keys: Annotated[list[str], Field(min_length=1, max_length=16)]
+    duplicate_keys: Literal["error"]
+
+
+def validate_sink(sink):
+    selected = table_path(sink, path=f"outputs.{sink.id}")
+    if sink.mode == "error_if_exists":
+        if sink.options:
+            raise ConfigError(f"outputs.{sink.id}.options", "no_create_options_supported")
+        return selected, None
+    try:
+        model = UpsertOptions if sink.mode == "upsert" else ExistingWriteOptions
+        options = model.model_validate(sink.options)
+        UUID(options.expected_table_id)
+        if isinstance(options, UpsertOptions):
+            if len(set(options.keys)) != len(options.keys):
+                raise ValueError("unique_keys_required")
+            for name in options.keys:
+                if "." in name:
+                    raise ValueError("single_column_key_required")
+                quote_identifier(name, "databricks")
+    except (TypeError, ValueError) as cause:
+        raise ConfigError(
+            f"outputs.{sink.id}.options", "bounded_existing_delta_table_required"
+        ) from cause
+    return selected, options
 
 
 @contextmanager
@@ -181,7 +218,16 @@ def confirmed_receipt(receipt, native, commit):
     version = commit["version"]
     if type(version) is not int or version < 0:
         raise FrameworkError("DATA_INVALID", path="delta.commit_metadata")
-    count = (commit.get("operationMetrics") or {}).get("numOutputRows")
+    metrics = commit.get("operationMetrics") or {}
+    if receipt.mode == "upsert":
+        counts = [metrics.get(name) for name in ("numTargetRowsInserted", "numTargetRowsUpdated")]
+        count = (
+            sum(int(value) for value in counts)
+            if all(value is not None for value in counts)
+            else None
+        )
+    else:
+        count = metrics.get("numOutputRows")
     return receipt.model_copy(
         update={
             "commit_status": "committed",
@@ -195,74 +241,136 @@ def confirmed_receipt(receipt, native, commit):
     )
 
 
+def merge_batch(native, frame, options, marker, key, session, selected):
+    from functools import reduce
+    from operator import and_, or_
+
+    from delta.tables import DeltaTable
+    from pyspark.sql import functions as F
+
+    if not set(options.keys) <= set(frame.columns):
+        raise ConfigError("outputs.delta.keys", "existing_key_columns_required")
+    for current in (frame, native.toDF()):
+        missing = reduce(
+            or_, (F.col(quote_identifier(name, "databricks")).isNull() for name in options.keys)
+        )
+        if (
+            current.where(missing).limit(1).count()
+            or current.select(
+                F.struct(
+                    *[F.col(quote_identifier(name, "databricks")) for name in options.keys]
+                ).alias("key")
+            )
+            .groupBy("key")
+            .count()
+            .where(F.col("count") > 1)
+            .limit(1)
+            .count()
+        ):
+            raise FrameworkError("DATA_INVALID", path="outputs.delta.keys")
+    private = session.newSession()
+    private.conf.set("spark.databricks.delta.commitInfo.userMetadata", marker)
+    private.conf.set("spark.databricks.delta.write.txnAppId", "gmldf:" + key)
+    private.conf.set("spark.databricks.delta.write.txnVersion", "0")
+    target = DeltaTable.forPath(private, str(selected)).alias("target")
+    condition = reduce(
+        and_,
+        (
+            F.col("target." + quote_identifier(name, "databricks"))
+            == F.col("source." + quote_identifier(name, "databricks"))
+            for name in options.keys
+        ),
+    )
+    return (
+        target.merge(frame.alias("source"), condition)
+        .whenMatchedUpdateAll()
+        .whenNotMatchedInsertAll()
+    )
+
+
 def write_existing(dataset, sink, context, selected, session, options, receipt):
     from delta.tables import DeltaTable
 
-    native = DeltaTable.forPath(session, str(selected))
-    identifier = table_id(native)
-    if str(UUID(options.expected_table_id)) != identifier:
-        raise ConfigError("outputs.delta.table_id", "expected_existing_table_required")
-    properties = native.detail().first().asDict().get("properties", {})
-    if "delta.setTransactionRetentionDuration" in properties:
-        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="delta.transaction_retention")
-    declared = {column.name: column.dtype for column in dataset.columns}
-    native_columns(native.toDF(), declared, path="delta.target_schema")
-    with bounded_batch(dataset.handle, options) as (frame, digest):
-        payload = json.dumps(
-            {
-                "schema": [c.model_dump() for c in dataset.columns],
-                "digest": digest,
-                "mode": sink.mode,
-                "config": context.identity.config_digest,
-                "table_id": identifier,
-            },
-            sort_keys=True,
-            separators=(",", ":"),
+    try:
+        native = DeltaTable.forPath(session, str(selected))
+        identifier = table_id(native)
+        if str(UUID(options.expected_table_id)) != identifier:
+            raise ConfigError("outputs.delta.table_id", "expected_existing_table_required")
+        properties = native.detail().first().asDict().get("properties", {})
+        if "delta.setTransactionRetentionDuration" in properties:
+            raise FrameworkError("CAPABILITY_UNSUPPORTED", path="delta.transaction_retention")
+        declared = {column.name: column.dtype for column in dataset.columns}
+        native_columns(native.toDF(), declared, path="delta.target_schema")
+        with bounded_batch(dataset.handle, options) as (frame, digest):
+            payload = json.dumps(
+                {
+                    "schema": [c.model_dump() for c in dataset.columns],
+                    "digest": digest,
+                    "mode": sink.mode,
+                    "options": options.model_dump(),
+                    "config": context.identity.config_digest,
+                    "table_id": identifier,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+            fingerprint = hashlib.sha256(payload.encode()).hexdigest()
+            key = hashlib.sha256((context.identity.run_id + ":" + sink.id).encode()).hexdigest()
+            commit = matching_commit(native, key, fingerprint)
+            if commit is not None:
+                receipt = confirmed_receipt(receipt, native, commit)
+                return receipt
+            marker = json.dumps(
+                {"key": key, "fingerprint": fingerprint}, sort_keys=True, separators=(",", ":")
+            )
+            check_context(context)
+            merge = (
+                merge_batch(native, frame, options, marker, key, session, selected)
+                if sink.mode == "upsert"
+                else None
+            )
+            receipt = receipt.model_copy(update={"commit_status": "unknown"})
+            if merge is not None:
+                merge.execute().limit(2).collect()
+            else:
+                frame.write.format("delta").mode(sink.mode).option("userMetadata", marker).option(
+                    "txnAppId", "gmldf:" + key
+                ).option("txnVersion", 0).save(str(selected))
+            check_context(context)
+            commit = matching_commit(native, key, fingerprint)
+            if commit is None:
+                raise FrameworkError("OUTPUT_INCOMPLETE", path="delta.transaction_history")
+            receipt = confirmed_receipt(receipt, native, commit)
+            return receipt
+
+    except Exception as cause:
+        if isinstance(cause, ConfigError):
+            receipt = receipt.model_copy(update={"commit_status": "not_committed"})
+        failure = WriteFailure(receipt)
+        FrameworkError.__init__(
+            failure,
+            public_error(cause).code,
+            path=f"outputs.{sink.id}",
+            retry_safety=receipt.retry_safety,
         )
-        fingerprint = hashlib.sha256(payload.encode()).hexdigest()
-        key = hashlib.sha256((context.identity.run_id + ":" + sink.id).encode()).hexdigest()
-        commit = matching_commit(native, key, fingerprint)
-        if commit is not None:
-            return confirmed_receipt(receipt, native, commit)
-        marker = json.dumps(
-            {"key": key, "fingerprint": fingerprint}, sort_keys=True, separators=(",", ":")
-        )
-        check_context(context)
-        frame.write.format("delta").mode(sink.mode).option("userMetadata", marker).option(
-            "txnAppId", "gmldf:" + key
-        ).option("txnVersion", 0).save(str(selected))
-        check_context(context)
-        commit = matching_commit(native, key, fingerprint)
-        if commit is None:
-            raise FrameworkError("OUTPUT_INCOMPLETE", path="delta.transaction_history")
-        return confirmed_receipt(receipt, native, commit)
+        raise failure from cause
 
 
 def write_delta(dataset, sink, context):
     from delta.tables import DeltaTable
 
-    selected = table_path(sink, path=f"outputs.{sink.id}")
-    if sink.mode == "error_if_exists":
-        if sink.options:
-            raise ConfigError(f"outputs.{sink.id}.options", "no_create_options_supported")
-        options = None
-    elif sink.mode in {"append", "overwrite"}:
-        try:
-            options = ExistingWriteOptions.model_validate(sink.options)
-            UUID(options.expected_table_id)
-        except (TypeError, ValueError) as cause:
-            raise ConfigError(
-                f"outputs.{sink.id}.options", "bounded_existing_delta_table_required"
-            ) from cause
-    else:
-        raise FrameworkError("CAPABILITY_UNSUPPORTED", path=f"outputs.{sink.id}.mode")
+    selected, options = validate_sink(sink)
     session = supplied_session(context)
     frame = dataset.handle
     if dataset.engine != "spark" or getattr(frame, "sparkSession", None) is not session:
         raise FrameworkError("DATA_INVALID", path=f"outputs.{sink.id}.dataset")
-    if native_columns(
+    columns = native_columns(
         frame, {c.name: c.dtype for c in dataset.columns}, path=f"outputs.{sink.id}.columns"
-    ) != list(dataset.columns):
+    )
+    if any(
+        actual.nullable and not declared.nullable
+        for actual, declared in zip(columns, dataset.columns, strict=True)
+    ):
         raise FrameworkError("DATA_INVALID", path=f"outputs.{sink.id}.columns")
     receipt = WriteReceipt(
         output_id=sink.id,
@@ -275,13 +383,7 @@ def write_delta(dataset, sink, context):
     try:
         check_context(context)
         if options is not None:
-            # An interrupted native transaction is reconciled by its durable transaction ID/history.
-            receipt = receipt.model_copy(update={"commit_status": "unknown"})
-            try:
-                return write_existing(dataset, sink, context, selected, session, options, receipt)
-            except ConfigError:
-                receipt = receipt.model_copy(update={"commit_status": "not_committed"})
-                raise
+            return write_existing(dataset, sink, context, selected, session, options, receipt)
         receipt = receipt.model_copy(update={"commit_status": "unknown"})
         frame.write.format("delta").mode("errorifexists").option("userMetadata", marker).save(
             str(selected)
@@ -313,6 +415,8 @@ def write_delta(dataset, sink, context):
                 "row_count": int(count) if count is not None else None,
             }
         )
+    except WriteFailure:
+        raise
     except Exception as cause:
         failure = WriteFailure(receipt)
         FrameworkError.__init__(
@@ -322,3 +426,80 @@ def write_delta(dataset, sink, context):
             retry_safety=receipt.retry_safety,
         )
         raise failure from cause
+
+
+class DeltaReader:
+    capabilities = (
+        Capability(
+            id="spark_delta_read_local",
+            operation="read",
+            engine="spark",
+            profile="local",
+            connector="delta",
+            format="delta",
+            status="verified",
+            install_extra="delta",
+            dependencies=DEPENDENCIES,
+        ),
+    )
+
+    def validate(self, source, context):
+        from gmldf.core.capabilities import CapabilityRegistry, CapabilityRequest
+
+        CapabilityRegistry(self.capabilities).require(
+            CapabilityRequest(
+                operation="read",
+                engine="spark",
+                profile="local",
+                connector=source.connector,
+                format=source.format or "delta",
+            ),
+            allowed=context.allowed_capabilities,
+            path=f"sources.{source.id}.connector",
+        )
+        validate_source(source)
+        supplied_session(context)
+
+    def read(self, source, context):
+        self.validate(source, context)
+        return read_delta(source, context)
+
+
+class DeltaWriter:
+    capabilities = tuple(
+        Capability(
+            id=f"spark_delta_{mode}_local",
+            operation="write",
+            engine="spark",
+            profile="local",
+            connector="delta",
+            format="delta",
+            mode=mode,
+            status="verified",
+            install_extra="delta",
+            dependencies=DEPENDENCIES,
+        )
+        for mode in ("error_if_exists", "append", "overwrite", "upsert")
+    )
+
+    def validate(self, sink, context):
+        from gmldf.core.capabilities import CapabilityRegistry, CapabilityRequest
+
+        CapabilityRegistry(self.capabilities).require(
+            CapabilityRequest(
+                operation="write",
+                engine="spark",
+                profile="local",
+                connector=sink.connector,
+                format=sink.format or "delta",
+                mode=sink.mode,
+            ),
+            allowed=context.allowed_capabilities,
+            path=f"outputs.{sink.id}.connector",
+        )
+        validate_sink(sink)
+        supplied_session(context)
+
+    def write(self, dataset, sink, context):
+        self.validate(sink, context)
+        return write_delta(dataset, sink, context)

@@ -14,7 +14,7 @@ DYLD_LIBRARY_PATH="$PWD/.venv/lib/python3.11/site-packages/sklearn/.dylibs" \
 
 An equivalent Python 3.11+ virtual environment and pip installation also work; uv is a development convenience, not a runtime dependency.
 
-The base currently depends on Pydantic and PyYAML only. `dev` adds pytest, Ruff, build tooling and the pinned Hatchling backend for offline no-isolation builds. The `pandas` extra pins the tested local CSV backend profile. The `parquet` extra adds pinned PyArrow26.0.1; local Parquet providers are verified for this pinned profile. The `arima` extra pins the tested statsmodels0.15.0 profile and its runtime dependencies. Other engine/connector/ML extras will be introduced with real implementations; unimplemented extras are not advertised.
+The base currently depends on Pydantic and PyYAML only. `dev` adds pytest, Ruff, build tooling and the pinned Hatchling backend for offline no-isolation builds. The `pandas` extra pins the tested local CSV backend profile. The `parquet` extra adds pinned PyArrow26.0.1; local Parquet providers are verified for this pinned profile. The `arima` extra pins the tested statsmodels0.15.0 profile and its runtime dependencies. The optional profiles are indexed in requirements/compatibility-index.json. Service connectors remain planned until native evidence exists; SDK installation alone does not establish support.
 
 For base-only core checks, install `.[dev]` and run `.venv/bin/python -m pytest tests/unit/core tests/contract/core tests/unit/test_install.py -q`. The full current suite additionally requires `.[pandas,parquet,arima,sklearn,polars,duckdb,xgboost,prophet]` for native data paths and actual forecasting candidate fits; unavailable optional profiles are not treated as skipped passes.
 
@@ -88,3 +88,25 @@ model lifecycle acceptance checks are documented in [Spark ML](spark-ml.md).
 Integration tests share one explicitly owned local Spark fixture and scope worker
 Python to the current interpreter. Remote masters/Connect are not claimed by the
 local cancellation profile.
+
+
+## Independent optional installation matrix
+
+[Installation evidence](evidence/install-profiles.md) records exact target-specific
+locks and native-runtime limitations. Build the current wheel, prepare each lock's
+wheels with standard pip, then execute the offline matrix from a test environment:
+
+```sh
+python -m build --no-isolation
+python -m pip download --only-binary=:all: --dest build/wheelhouse -r requirements/locks/pandas-py311-macos-arm64.txt
+GMLDF_INSTALL_PROFILES=pandas python -m pytest tests/integration/execution/test_install_profiles.py -m integration -q
+```
+
+Omit `GMLDF_INSTALL_PROFILES` after preparing every lock to run all 21 profiles.
+Each case creates its own environment, installs the explicit current wheel plus
+its complete lock, runs `pip check`, and imports the declared modules in an
+isolated process. It does not contact a service. PySpark wheels must be built
+from the pinned source distribution if no binary wheel exists for the host;
+the native Spark gates additionally require the documented Java/Maven runtime.
+Tests never download missing wheels themselves. Locks apply only to the recorded
+Python/OS/architecture; changing that target requires fresh evidence.

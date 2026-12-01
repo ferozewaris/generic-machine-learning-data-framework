@@ -1,0 +1,54 @@
+schema_version: 1
+name: aws-host-data
+kind: data
+engine: pandas
+execution:
+  profile: local
+connections:
+  role:
+    options:
+      region_name: us-east-1
+sources:
+- id: raw
+  connector: s3
+  format: csv
+  connection: role
+  location: s3://approved-bucket/gmldf-host/synthetic-input.csv
+  columns:
+    ID: int64
+    x: float64
+    segment: string
+    label: string
+  options:
+    max_rows: 1000
+    max_bytes: 1048576
+    timeout_seconds: 30
+    format_options:
+      encoding: utf-8
+      delimiter: ','
+      null_values:
+      - 'NULL'
+steps:
+- id: selected
+  operation: select
+  inputs:
+  - raw
+  params:
+    columns:
+    - ID
+    - x
+outputs:
+- id: out
+  dataset: selected
+  connector: s3
+  format: csv
+  connection: role
+  location: s3://approved-bucket/gmldf-host/new-data-result.csv
+  options:
+    max_rows: 1000
+    max_bytes: 1048576
+    timeout_seconds: 30
+    format_options:
+      encoding: utf-8
+      delimiter: ','
+      null_value: 'NULL'

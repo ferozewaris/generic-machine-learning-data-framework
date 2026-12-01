@@ -1,0 +1,71 @@
+schema_version: 1
+name: snowflake-container-classification
+kind: train
+engine: pandas
+execution:
+  profile: local
+connections:
+  warehouse:
+    options:
+      mode: native
+      account: xy12345.us-east-1
+      server_hostname: xy12345.us-east-1.snowflakecomputing.com
+      warehouse: TEST_WH
+      role: TEST_ROLE
+    credential_refs:
+      token: snowflake_service_token
+sources:
+- id: raw
+  connector: snowflake
+  connection: warehouse
+  table: DB.PUBLIC.SYNTHETIC_INPUT
+  columns:
+    ID: int64
+    x: float64
+    segment: string
+    label: string
+  options:
+    max_rows: 1000
+    max_bytes: 1048576
+    timeout_seconds: 30
+steps: []
+outputs:
+- id: out
+  dataset: ml.test_predictions
+  connector: snowflake
+  connection: warehouse
+  table: DB.PUBLIC.NEW_PREDICTION_RESULT
+  options:
+    max_rows: 1000
+    max_bytes: 1048576
+    timeout_seconds: 30
+input_dataset: raw
+ml:
+  task: classification
+  features:
+  - x
+  - segment
+  target: label
+  preprocessing:
+    numeric:
+    - x
+    categorical:
+    - segment
+    unknown_categories: ignore
+  algorithms:
+  - name: sklearn.dummy_classifier
+  - name: sklearn.logistic_regression
+    parameters:
+      max_iter: 100
+  evaluation:
+    metric: accuracy
+  tuning:
+    max_trials: 2
+    timeout_seconds: 60.0
+    seed: 42
+  split:
+    method: stratified_holdout
+    validation_fraction: 0.2
+    test_fraction: 0.2
+    seed: 42
+  refit_on_all_data: false

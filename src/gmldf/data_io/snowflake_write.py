@@ -12,7 +12,7 @@ from gmldf.core.secrets import public_error
 from gmldf.core.types import WriteReceipt
 from gmldf.data_io.base import WriteFailure
 from gmldf.data_io.object_store import check_context, connect_store
-from gmldf.data_io.snowflake import connect_external, validate_connection
+from gmldf.data_io.snowflake import connect_external, validate_connection, validate_host
 from gmldf.data_io.sql import DecimalType, prepare_rows, quote_identifier
 
 
@@ -97,6 +97,7 @@ def create_statement(dataset, sink, options, context):
 def write_table(factory, connection, dataset, sink, context):
     options = validate_sink(sink)
     settings = validate_connection(connection)
+    validate_host(settings)
     statement, params, count = create_statement(dataset, sink, options, context)
     receipt = WriteReceipt(
         output_id=sink.id,

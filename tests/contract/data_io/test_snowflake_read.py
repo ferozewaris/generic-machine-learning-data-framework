@@ -226,3 +226,82 @@ def test_external_provider_is_planned_and_selected_before_credentials(tmp_path):
     with pytest.raises(FrameworkError) as error:
         reader.read(source(), context(tmp_path))
     assert error.value.error.code == "CAPABILITY_UNSUPPORTED"
+
+
+def native_connection():
+    return ConnectionSpec(
+        options={
+            "mode": "native",
+            "account": "xy12345.us-east-1",
+            "server_hostname": "xy12345.us-east-1.snowflakecomputing.com",
+            "warehouse": "TEST_WH",
+            "role": "TEST_ROLE",
+        },
+        credential_refs={"token": "service_token"},
+    )
+
+
+def test_service_oauth_uses_platform_bound_hostname_without_user_credentials(monkeypatch):
+    import snowflake.connector
+
+    from gmldf.core.secrets import Secret
+    from gmldf.data_io.snowflake import connect_external
+
+    selected = native_connection()
+    monkeypatch.setenv("SNOWFLAKE_ACCOUNT", selected.options["account"])
+    monkeypatch.setenv("SNOWFLAKE_HOST", selected.options["server_hostname"])
+    calls = []
+    monkeypatch.setattr(
+        snowflake.connector, "connect", lambda **kwargs: calls.append(kwargs) or object()
+    )
+    connect_external(selected.options, {"token": Secret("service-token")}, timeout_seconds=10)
+    assert calls[0]["host"] == selected.options["server_hostname"] and "user" not in calls[0]
+    assert calls[0]["authenticator"] == "oauth" and calls[0]["token"] == "service-token"
+    assert snowflake.connector.ConnectionConfig(**calls[0]).paramstyle == "qmark"
+
+
+def test_native_connection_records_native_mode_with_bounded_pandas_materialization(
+    tmp_path, monkeypatch
+):
+    import json
+
+    from gmldf.data_io.snowflake import read_table
+
+    selected = native_connection()
+    monkeypatch.setenv("SNOWFLAKE_ACCOUNT", selected.options["account"])
+    monkeypatch.setenv("SNOWFLAKE_HOST", selected.options["server_hostname"])
+    calls = []
+
+    def secret(ref):
+        calls.append(ref)
+        return "token"
+
+    result = read_table(
+        lambda *args, **kwargs: Client([]),
+        selected,
+        source(),
+        context(tmp_path, credential_resolver=secret),
+    )
+    assert calls == ["service_token"] and result.engine == "pandas" and result.row_count == 0
+    assert json.loads(result.source_version)["mode"] == "native"
+
+
+def test_native_mode_rejects_outside_platform_context_before_token_resolution(
+    tmp_path, monkeypatch
+):
+    from gmldf.data_io.snowflake import read_table
+
+    monkeypatch.delenv("SNOWFLAKE_HOST", raising=False)
+    monkeypatch.delenv("SNOWFLAKE_ACCOUNT", raising=False)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("wrong host reached token/client")
+
+    with pytest.raises(FrameworkError) as error:
+        read_table(
+            forbidden,
+            native_connection(),
+            source(),
+            context(tmp_path, credential_resolver=forbidden),
+        )
+    assert error.value.error.code == "CAPABILITY_UNSUPPORTED"

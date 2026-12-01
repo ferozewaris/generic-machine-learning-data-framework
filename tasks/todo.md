@@ -1172,7 +1172,7 @@ python3 -m pytest tests/e2e/test_clean_install.py -q
 
 <a id="t028"></a>
 
-### [ ] T028: Demonstrate user-owned container invocation
+### [x] T028: Demonstrate user-owned container invocation
 
 **Description:** Provide a reproducible example that invokes the installed library inside a user-launched container; no image publishing or launch management is added to the library.
 
@@ -1180,9 +1180,9 @@ python3 -m pytest tests/e2e/test_clean_install.py -q
 
 **Acceptance criteria:**
 
-- [ ] A generic example image invokes the same installed Python/CLI package with read-only config and writable durable outputs.
-- [ ] Image identity/dependency profile is recorded; secrets/customer inputs/build caches are excluded.
-- [ ] A user-launched local container smoke test verifies the supported invocation and resource ownership.
+- [x] A generic example image invokes the same installed Python/CLI package with read-only config and writable durable outputs.
+- [x] Image identity/dependency profile is recorded; secrets/customer inputs/build caches are excluded.
+- [x] A user-launched local container smoke test verifies the supported invocation and resource ownership.
 
 **Verification:**
 
@@ -1190,7 +1190,7 @@ python3 -m pytest tests/e2e/test_clean_install.py -q
 python3 -m pytest tests/integration/execution/test_container.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T027, T002
 
@@ -1204,6 +1204,8 @@ python3 -m pytest tests/integration/execution/test_container.py -m integration -
 **Estimated scope:** Medium (4 files).
 
 **Implementation checkpoint (2026-11-18):** Nonroot example image, allowlisted build context, durable read-only input/writable output invocation and real-daemon acceptance test implemented. Docker info fails because local daemon socket is absent. Build/Linux dependency resolution/smoke evidence blocked, so task remains unchecked.
+
+**Acceptance evidence (2026-12-01):** Started the installed Docker Desktop; engine29.9.2 is available. The unchanged real-daemon integration test passes (1 test,261.82s) on Linux ARM64. Installed package, nonroot/read-only/network-disabled execution, exact synthetic CSV and durable RunResult verified; actual image/runtime identity recorded in docs/evidence/container-invocation.md. Only the uniquely owned test image was removed. Earlier daemon blocker is resolved; Kubernetes and Linux model-fit gates remain separate.
 
 <a id="t029"></a>
 
@@ -2875,7 +2877,7 @@ unsafe append replay is implemented. Public status remains planned; T070 uncheck
 
 <a id="t071"></a>
 
-### [ ] T071: Read and publish Delta tables
+### [x] T071: Read and publish Delta tables
 
 **Description:** Deliver this data-io capability through the provider contracts, keeping previously completed paths working.
 
@@ -2883,9 +2885,9 @@ unsafe append replay is implemented. Public status remains planned; T070 uncheck
 
 **Acceptance criteria:**
 
-- [ ] Delta reads record table version/schema and supported writes return a commit/version receipt.
-- [ ] Default protection plus explicit append/overwrite pass real pinned Spark/Delta tests.
-- [ ] Non-Delta engines reject Delta output unless a separately verified compatible provider exists.
+- [x] Delta reads record table version/schema and supported writes return a commit/version receipt.
+- [x] Default protection plus explicit append/overwrite pass real pinned Spark/Delta tests.
+- [x] Non-Delta engines reject Delta output unless a separately verified compatible provider exists.
 
 **Verification:**
 
@@ -2893,7 +2895,7 @@ unsafe append replay is implemented. Public status remains planned; T070 uncheck
 python3 -m pytest tests/integration/data_io/test_delta_batch.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T044, T009
 
@@ -2908,7 +2910,7 @@ python3 -m pytest tests/integration/data_io/test_delta_batch.py -m integration -
 
 <a id="t072"></a>
 
-### [ ] T072: Merge Delta results with declared keys
+### [x] T072: Merge Delta results with declared keys
 
 **Description:** Deliver this data-io capability through the provider contracts, keeping previously completed paths working.
 
@@ -2916,9 +2918,9 @@ python3 -m pytest tests/integration/data_io/test_delta_batch.py -m integration -
 
 **Acceptance criteria:**
 
-- [ ] Upsert requires valid keys and an explicit duplicate-key policy; null/duplicate cases are tested.
-- [ ] Repeated logical writes and changed-payload replays obey the declared transaction/idempotency contract.
-- [ ] Injected merge failures expose commit state without claiming cross-table atomicity or streaming support.
+- [x] Upsert requires valid keys and an explicit duplicate-key policy; null/duplicate cases are tested.
+- [x] Repeated logical writes and changed-payload replays obey the declared transaction/idempotency contract.
+- [x] Injected merge failures expose commit state without claiming cross-table atomicity or streaming support.
 
 **Verification:**
 
@@ -2926,7 +2928,7 @@ python3 -m pytest tests/integration/data_io/test_delta_batch.py -m integration -
 python3 -m pytest tests/integration/data_io/test_delta_upsert.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T071, T063
 
@@ -2946,6 +2948,21 @@ python3 -m pytest tests/integration/data_io/test_delta_upsert.py -m integration 
 
 
 ## Stage 26: T073, T074, T075
+
+**T071/T072 coding checkpoint (2026-11-30):** Local POSIX Spark4.2.0/Delta4.4.1
+read/create/append/overwrite/keyed merge and transaction-history reconciliation
+implemented. Twenty-one built-wheel checks pass in the isolated pip profile,
+including13 real JVM/table cases and7 offline option/path guards. Source/target
+null/duplicate keys, key named count, exact/changed-payload replay, native types,
+row overflow and acknowledgements lost after real commits are covered. No hard
+process-kill or multi-machine evidence is claimed. The previous temporary JDK
+lost files; the same official Temurin21.0.13.1+2 archive was SHA-verified and
+restored separately; native tests pass with it. Public Delta data/IO and a separate Spark4.2 processing profile now pass25
+installed-wheel checks including14 actual JVM/table cases (all eight public
+processing operations). A strict native-nullability bug was reproduced and fixed
+in Delta/Databricks writers: stronger physical non-nullability is accepted, while
+the unsafe inverse still rejects. The full native integrated suite passes1746 tests (1 external gate deselected,26
+upstream warnings); T071/T072 are complete for the documented local profile.
 
 <a id="t073"></a>
 
@@ -3014,6 +3031,13 @@ python3 -m pytest tests/integration/execution/test_databricks_invocation.py -m i
 - `docs/evidence/databricks-invocation.md`
 
 **Estimated scope:** Medium (3 files).
+
+**T073/T074 coding checkpoint (2026-11-30):** Explicit installation probe,
+caller-owned session invocation example and offline-valid native data/train
+configs implemented. Five local contracts pass; three real-host gates collect.
+Probe reports installation-only scope and retains planned connector status.
+No notebook global, package/session replacement or remote job control is used.
+Host integration/installation evidence is unavailable; these tasks stay unchecked.
 
 <a id="t075"></a>
 
@@ -3093,6 +3117,18 @@ python3 -m pytest tests/integration/execution/test_snowflake_capabilities.py -m 
 
 **Estimated scope:** Medium (3 files).
 
+**T075/T076 coding checkpoint (2026-11-30):** Explicit service-OAuth/native
+connection mode binds account/hostname to the existing platform environment before
+resolving its token; external mode retains its own identity/endpoint. Bounded
+rotating-token resolver, public API example, offline-valid pandas data/train
+templates and host/boundary gates implemented. Thirty-one connected local checks
+pass (23 SQL provider/8 host checks);46 installed-wheel Snowflake-profile checks
+pass. Five real-host gates collect but are not executed. No Snowpark extraction,
+engine fallback, compute/service creation or lifecycle management is added.
+Actual service/container installation and live account evidence are unavailable;
+T075/T076 remain unchecked. The separate C25 group checkpoint remains unchecked
+because T070 live evidence and the review milestone are still outstanding.
+
 <a id="t077"></a>
 
 ### [ ] T077: Verify user-managed AWS-hosted invocation
@@ -3127,7 +3163,20 @@ python3 -m pytest tests/integration/execution/test_aws_host.py -m integration -q
 
 **Estimated scope:** Medium (3 files).
 
+**T077 coding checkpoint (2026-11-30):** AWS workload-identity data/train
+examples and an explicitly guarded opaque S3 model-bundle publisher implemented.
+Twelve local recipe/transport checks pass, including actual SDK PUT shape,
+checksum/size/scope guards and truthful unknown/committed cleanup outcomes.
+Thirty-five checks and pip check pass in the isolated S3 installed-wheel profile.
+The publication iterator yields each receipt before any subsequent copy, without
+rewriting native local artifact references. Three real object/host gates collect;
+none ran against AWS. No infrastructure/job lifecycle client is added. Existing
+host/role/scoped S3 evidence is unavailable; T077 remains unchecked and the new
+artifact publication capability stays planned.
+
 <a id="t078"></a>
+
+**Coding evidence (2026-12-01):** Public source-version metadata, secret redaction before downstream receipts, explicit unknown versions, and real local Delta lost-acknowledgement reconciliation implemented. Nine provenance contracts, five installed-wheel native/metadata cases and the integrated 1,785-test suite pass. External provider dependencies remain unverified; this task stays open for those acceptance gates. See docs/evidence/io-guarantees.md.
 
 ### [ ] T078: Verify source provenance and commit recovery
 
@@ -3281,7 +3330,7 @@ python3 -m pytest tests/contract/core/test_capability_evidence.py -q
 
 <a id="t082"></a>
 
-### [ ] T082: Verify optional environment installations
+### [x] T082: Verify optional environment installations
 
 **Description:** Deliver this execution capability through the provider contracts, keeping previously completed paths working.
 
@@ -3289,9 +3338,9 @@ python3 -m pytest tests/contract/core/test_capability_evidence.py -q
 
 **Acceptance criteria:**
 
-- [ ] Each claimed environment installs from its pinned resolution independently; dependencies for incompatible backends need not coexist.
-- [ ] Base/data-only imports avoid unnecessary ML/cloud libraries and missing extras produce useful errors.
-- [ ] Environment/version/architecture identities match capability evidence; untested profiles cannot become verified.
+- [x] Each claimed environment installs from its pinned resolution independently; dependencies for incompatible backends need not coexist.
+- [x] Base/data-only imports avoid unnecessary ML/cloud libraries and missing extras produce useful errors.
+- [x] Environment/version/architecture identities match capability evidence; untested profiles cannot become verified.
 
 **Verification:**
 
@@ -3299,7 +3348,7 @@ python3 -m pytest tests/contract/core/test_capability_evidence.py -q
 python3 -m pytest tests/integration/execution/test_install_profiles.py -m integration -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T081
 
@@ -3311,9 +3360,11 @@ python3 -m pytest tests/integration/execution/test_install_profiles.py -m integr
 
 **Estimated scope:** Medium (3 files).
 
+**Evidence (2026-12-01):** All21 independent current-wheel offline pip installation gates pass (211.82s), with exact runtime locks, pip check, import isolation and useful base missing-extra rejection. SQL Server explicitly records installed-but-import-blocked because libodbc is absent; cloud/DB/platform runtime capabilities remain planned. T081 formal audit remains deferred and release acceptance is not implied. See docs/evidence/install-profiles.md.
+
 <a id="t083"></a>
 
-### [ ] T083: Finish user-facing configuration documentation
+### [x] T083: Finish user-facing configuration documentation
 
 **Description:** Deliver this recipes capability through the provider contracts, keeping previously completed paths working.
 
@@ -3321,9 +3372,9 @@ python3 -m pytest tests/integration/execution/test_install_profiles.py -m integr
 
 **Acceptance criteria:**
 
-- [ ] Documented Python/CLI data/train/infer invocations execute in the current host; no remote submit/status/cancel API is advertised.
-- [ ] Users can locate examples, input/output schemas, candidate budgets, failure meanings, profiles, and supported combinations.
-- [ ] BizInsights is acknowledged as selective inspiration without copying its code, customer logic, or mandatory layer conventions.
+- [x] Documented Python/CLI data/train/infer invocations execute in the current host; no remote submit/status/cancel API is advertised.
+- [x] Users can locate examples, input/output schemas, candidate budgets, failure meanings, profiles, and supported combinations.
+- [x] BizInsights is acknowledged as selective inspiration without copying its code, customer logic, or mandatory layer conventions.
 
 **Verification:**
 
@@ -3331,7 +3382,7 @@ python3 -m pytest tests/integration/execution/test_install_profiles.py -m integr
 python3 -m pytest tests/e2e/test_documented_commands.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T082
 
@@ -3344,6 +3395,8 @@ python3 -m pytest tests/e2e/test_documented_commands.py -q
 - `tests/e2e/test_documented_commands.py`
 
 **Estimated scope:** Medium (5 files).
+
+**Evidence (2026-12-01):** Three documented-command tests pass, covering fresh public Python and CLI data/train/trusted-infer flows with exact outputs, only-listed candidates and immutable model identity. README/config/quickstart/profile/recipe/development links now describe implemented local profiles and unverified external modes accurately; all changed local documentation links resolve. Synthetic examples and selective BizInsights inspiration are explicit. Wheel/sdist build and Ruff checks pass. Formal review remains deferred.
 
 <a id="t084"></a>
 
@@ -3382,3 +3435,12 @@ python3 -m pytest tests/unit tests/contract tests/e2e -m 'not integration' -q
 - [ ] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
 - [ ] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
 - [ ] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
+
+
+## Final coding verification checkpoint (2026-12-01)
+
+65/86 required tasks meet their recorded acceptance criteria. Remaining:18 tasks awaiting native/live host or service evidence,3 deferred review milestones; optionalT080 is separate. All currently executable coding slices are complete.
+
+Final integrated suite:1,787 passed,1 external integration gate deselected,26 upstream warnings (434.86s). Independent installation gates:21 passed (211.82s), with SQL Server native import explicitly blocked by absent libodbc. Documented public Python/CLI data/train/infer tests:3 passed (8.66s), including the final Python variant tested after full-suite collection. Wheel/sdist build, Ruff lint/format, local documentation links and diff whitespace checks pass. No configured type checker. Docker daemon unavailable and kubectl context unset; real cloud/database/platform acceptance remains unverified. Formal reviews remain deferred by user instruction. No external changes performed.
+
+**Docker follow-up (2026-12-01):** T028 now passes real container acceptance. Required totals:66/86 complete,20 remain (17 external/native acceptance tasks and3 deferred review milestones). Docker Desktop is running; Kubernetes context/service/database gates remain separate.

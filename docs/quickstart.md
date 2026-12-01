@@ -24,7 +24,7 @@ The exact run result appears on stdout and in `examples/data-only/runs/data_demo
 
 Change source/output locations and supported operation parameters in YAML; no library source edits are required. Preserve explicit framing/null settings and quote the YAML string `'NULL'`. Parent directories for other configured destinations must already exist. An invalid configuration or unsupported capability rejects before business reads/writes.
 
-Verified profile: CPython3.11.18/macOS arm64 with the pinned pandas extra. Native naive/ARIMA training and trusted inference are also implemented; see [forecasting](forecasting.md). Other engines/connectors and external-host verification remain backlog work. This synthetic example does not reduce the generic first-release scope. See [compatibility evidence](compatibility.md) and [local execution semantics](local-execution.md).
+Verified profile: CPython3.11.18/macOS arm64 with the pinned pandas extra. Native naive/ARIMA training and trusted inference are also implemented; see [forecasting](forecasting.md). Native pandas/Polars/DuckDB and pinned Spark profiles, additional model families and local Delta have separate evidence. Cloud/database connectors and external hosts still require live verification. This synthetic example does not reduce the generic first-release scope. See [compatibility evidence](compatibility.md) and [local execution semantics](local-execution.md).
 
 ## Full local installation
 
@@ -44,3 +44,5 @@ missing-backend and trust rejection checks. Prepare the wheelhouse with all thre
 local extras using [development instructions](development.md). No cloud credentials
 or package publication are involved. Synthetic accuracy is evidence of execution,
 not a business-quality guarantee.
+
+See the [independent pinned install profiles](evidence/install-profiles.md) before choosing extras; the Spark processing/ML and Delta profiles use different Spark versions. Installing every extra together is not a supported universal environment.

@@ -1,0 +1,61 @@
+schema_version: 1
+name: databricks-regression
+kind: train
+engine: spark
+execution:
+  profile: local
+connections:
+  workspace:
+    options:
+      mode: native
+      server_hostname: dbc-example.cloud.databricks.com
+sources:
+- id: raw
+  connector: databricks
+  format: delta
+  connection: workspace
+  table: catalog.schema.synthetic_input
+  columns:
+    id: int64
+    x: float64
+    target: float64
+  options:
+    version: 0
+steps: []
+outputs:
+- id: out
+  dataset: ml.test_predictions
+  connector: databricks
+  format: delta
+  connection: workspace
+  table: catalog.schema.new_prediction_result
+input_dataset: raw
+ml:
+  task: regression
+  features:
+  - x
+  target: target
+  preprocessing:
+    numeric:
+    - x
+  algorithms:
+  - name: pyspark.linear_regression
+    parameters:
+      maxIter: 50
+    search_space:
+      regParam:
+      - 0.0
+      - 0.1
+  evaluation:
+    metric: mae
+  tuning:
+    max_trials: 2
+    timeout_seconds: 60.0
+    seed: 42
+  split:
+    method: random_holdout
+    row_id_column: id
+    validation_fraction: 0.2
+    test_fraction: 0.2
+    seed: 42
+  refit_on_all_data: false

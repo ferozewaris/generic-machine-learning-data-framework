@@ -89,5 +89,5 @@ prediction sets within1e-6 relative/absolute tolerance, for both return policies
 .venv/bin/python -m pytest tests/e2e/test_forecasting.py -q
 ```
 
-This proves the documented pinned local combination. Other task/backend profiles,
-cloud/database outputs and external hosts remain in the full agreed backlog.
+This proves the documented pinned local combination. Other task/backend profiles
+and local Delta have their own compatibility evidence; cloud/database outputs and external hosts remain unverified.

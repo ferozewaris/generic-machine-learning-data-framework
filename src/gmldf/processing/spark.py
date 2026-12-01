@@ -384,3 +384,18 @@ def cast_frame(frame, params, types):
             raise ValueError("lossless_valid_cast_required")
         frame = frame.withColumn(name, converted)
     return frame
+
+
+class Spark42Engine(SparkEngine):
+    """Same native operations for the separately tested local Delta Spark4.2 profile."""
+
+    capabilities = tuple(
+        capability.model_copy(
+            update={
+                "id": "spark42_" + capability.operation,
+                "dependencies": {"pyspark": "4.2.0", "py4j": "0.10.9.9"},
+                "install_extra": "delta",
+            }
+        )
+        for capability in SparkEngine.capabilities
+    )

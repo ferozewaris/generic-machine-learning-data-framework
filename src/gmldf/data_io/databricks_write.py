@@ -40,7 +40,10 @@ def write_native(connection, dataset, sink, context):
         {column.name: column.dtype for column in dataset.columns},
         path=f"outputs.{sink.id}.columns",
     )
-    if columns != list(dataset.columns):
+    if any(
+        actual.nullable and not declared.nullable
+        for actual, declared in zip(columns, dataset.columns, strict=True)
+    ):
         raise FrameworkError("DATA_INVALID", path=f"outputs.{sink.id}.columns")
     receipt = WriteReceipt(
         output_id=sink.id,

@@ -97,3 +97,24 @@ semantics: the opt-in live write harness must pass before public verification.
 Sources: [CTAS](https://docs.snowflake.com/en/sql-reference/sql/create-table),
 [transaction boundaries](https://docs.snowflake.com/en/sql-reference/transactions),
 [bind variable limits](https://docs.snowflake.com/en/sql-reference/bind-variables).
+
+## Candidate service identity inside Snowflake
+
+Explicit `mode: native` supports the SQL connector from an existing Snowpark
+Container Services process. It still uses the configured pandas processing engine
+and a new SQL connection; it does not convert Snowpark objects or claim warehouse
+execution. Connection options require `account`, `server_hostname`, `warehouse`
+and `role`, with only a `token` credential reference. No username/password,
+external-browser login or endpoint fallback is used.
+
+Before resolving the token, the configured account/hostname must exactly match
+platform-provided SNOWFLAKE_ACCOUNT/SNOWFLAKE_HOST. Only the Snowflake public
+hostname suffix is supported by this candidate profile. The caller's resolver
+reads the platform-mounted, rotating service token on each access. Environment
+matching is a guard, not cryptographic host attestation; an actual host test is
+required. Both native and external profiles remain planned until their live gates
+pass. Existing capability IDs with an `_external` suffix are retained for API
+compatibility; they identify the SQL/pandas provider and do not attest execution
+location. Source provenance records the explicitly selected connection mode.
+
+See [Snowflake service SQL identity](https://docs.snowflake.com/en/developer-guide/snowpark-container-services/spcs-execute-sql).

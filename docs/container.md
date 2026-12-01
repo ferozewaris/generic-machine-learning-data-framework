@@ -37,7 +37,9 @@ Acceptance command (requires an existing authorized local Docker daemon):
 .venv/bin/python -m pytest tests/integration/execution/test_container.py -m integration -q
 ```
 
-Current checkpoint: example and acceptance test implemented; daemon unavailable
-at `/Users/feroze/.docker/run/docker.sock` on 2026-11-18. Image build, Linux dependency
-compatibility and actual container execution remain unverified. Do not advertise
-this profile as verified from the native macOS checks.
+Current checkpoint (2026-12-01): the real Docker Desktop Linux ARM64 acceptance
+test passes, including installed-package invocation, nonroot/read-only runtime,
+network-disabled execution and exact durable output/result checks. See the
+[recorded image/runtime evidence](evidence/container-invocation.md). This verifies
+the synthetic CSV/data path; Linux model fits, other architectures, Kubernetes and
+external services retain separate gates.
