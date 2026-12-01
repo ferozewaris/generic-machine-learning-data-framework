@@ -551,3 +551,15 @@ User resumed coding and deferred separate review, review-driven fixes, and simpl
 ## Docker follow-up — 2026-12-01
 
 T028 is complete: Docker Desktop was installed but stopped; engine29.9.2 now runs. The unchanged local-daemon acceptance test builds and executes the installed package on Linux ARM64 with nonroot/read-only/network-disabled runtime and exact host-persisted outputs.1 passed in261.82s; image/runtime identity in docs/evidence/container-invocation.md. No production source changes or full-suite rerun were needed.20 required tasks remain:17 native/live acceptance gates and3 deferred reviews. Docker does not by itself satisfy managed cloud/database/Kubernetes evidence.
+
+## README and end-to-end examples follow-up — 2026-12-01
+
+User scope: explain the project/components/usage in the main README and provide complete runnable examples.
+
+- [x] Detailed README: architecture, module responsibilities, install profiles, complete data YAML, ML settings, Python/CLI usage, result interpretation, host limits and troubleshooting.
+- [x] Example catalog and fresh-workspace walkthrough: three native data engines plus classification/regression/clustering/forecasting train → saved artifact → trusted inference.
+- [x] TDD: missing runner tests fail before implementation; unrelated-file copy regression fails before tightening the recipe allowlist. Final focused walkthrough checks:3 passed in14.52s; earlier connected documented-command checks:5 passed in23.92s.
+- [x] New local documentation links resolve; complete README data YAML validates; Ruff lint/format and diff checks pass.
+- [x] Final integrated suite:1,790 passed,1 external integration gate deselected,26 upstream Prophet/Pandas warnings in461.82s. The final allowlisted-copy regression was added after full-suite collection and passes in the3-test focused walkthrough run. Wheel/sdist build passes; no type checker is configured. Local commits:af44496 (runner/tests/guides),0c03cb1 (detailed README/support correction).
+
+No production library API or cloud/platform support status changed. Existing task totals remain66/86; this documentation/example follow-up does not substitute for pending live gates or deferred reviews.
