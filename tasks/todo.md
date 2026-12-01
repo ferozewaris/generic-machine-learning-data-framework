@@ -3433,3 +3433,10 @@ python3 -m pytest tests/unit tests/contract tests/e2e -m 'not integration' -q
 - [ ] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
 - [ ] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
 - [ ] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
+
+
+## Final coding verification checkpoint (2026-12-01)
+
+65/86 required tasks meet their recorded acceptance criteria. Remaining:18 tasks awaiting native/live host or service evidence,3 deferred review milestones; optionalT080 is separate. All currently executable coding slices are complete.
+
+Final integrated suite:1,787 passed,1 external integration gate deselected,26 upstream warnings (434.86s). Independent installation gates:21 passed (211.82s), with SQL Server native import explicitly blocked by absent libodbc. Documented public Python/CLI data/train/infer tests:3 passed (8.66s), including the final Python variant tested after full-suite collection. Wheel/sdist build, Ruff lint/format, local documentation links and diff whitespace checks pass. No configured type checker. Docker daemon unavailable and kubectl context unset; real cloud/database/platform acceptance remains unverified. Formal reviews remain deferred by user instruction. No external changes performed.
