@@ -73,3 +73,12 @@ operations and persist Delta output/runtime identity. Native append/overwrite/me
 use bounded transaction fingerprints and real log reconciliation. This profile
 is distinct from Spark4.3 processing/ML; no new Spark4.2 ML, cloud storage,
 Databricks or Spark Connect profile is inferred. See [Delta](connectors/delta.md).
+
+## Candidate caller-owned platform hosts (2026-11-30)
+
+Databricks installation/session examples have5 local contracts and3 collected
+real-host gates. Snowflake service-OAuth mode, bounded rotating-token resolution
+and data/train host templates have31 connected local checks,46 isolated SDK/wheel
+checks and5 collected host gates. None of those collected gates was executed on
+a live platform. Both host profiles remain unverified, and their connector
+capabilities remain planned. Local Delta support does not change that status.

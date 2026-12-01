@@ -161,3 +161,21 @@ def test_writer_is_selected_and_rejects_planned_profile_before_identity(tmp_path
     with pytest.raises(FrameworkError) as error:
         writer.validate(sink, ctx)
     assert error.value.error.code == "CAPABILITY_UNSUPPORTED"
+
+
+def test_service_write_rejects_wrong_host_before_token_or_statement(tmp_path, monkeypatch):
+    from test_snowflake_read import native_connection
+
+    from gmldf.core.errors import FrameworkError
+    from gmldf.data_io.snowflake_write import write_table
+
+    dataset, sink, ctx = example(tmp_path)
+    monkeypatch.delenv("SNOWFLAKE_HOST", raising=False)
+    monkeypatch.delenv("SNOWFLAKE_ACCOUNT", raising=False)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("wrong native host reached client")
+
+    with pytest.raises(FrameworkError) as error:
+        write_table(forbidden, native_connection(), dataset, sink, ctx)
+    assert error.value.error.code == "CAPABILITY_UNSUPPORTED"

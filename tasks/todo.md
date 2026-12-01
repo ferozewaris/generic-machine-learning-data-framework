@@ -2940,9 +2940,9 @@ python3 -m pytest tests/integration/data_io/test_delta_upsert.py -m integration 
 
 ### Checkpoint C25: After T070, T071, T072
 
-- [x] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
-- [x] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
-- [x] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
+- [ ] Required tasks in this group meet their criteria; incomplete live evidence remains visible. Optional work is not counted as a release blocker.
+- [ ] Applicable focused/regression tests, build, lint, and formatting pass for implemented environments; no weakening or placeholder support.
+- [ ] Review milestone evidence and dependencies before proceeding; intermediate examples do not constitute release completion.
 
 
 ## Stage 26: T073, T074, T075
@@ -3114,6 +3114,18 @@ python3 -m pytest tests/integration/execution/test_snowflake_capabilities.py -m 
 - `docs/compatibility.md`
 
 **Estimated scope:** Medium (3 files).
+
+**T075/T076 coding checkpoint (2026-11-30):** Explicit service-OAuth/native
+connection mode binds account/hostname to the existing platform environment before
+resolving its token; external mode retains its own identity/endpoint. Bounded
+rotating-token resolver, public API example, offline-valid pandas data/train
+templates and host/boundary gates implemented. Thirty-one connected local checks
+pass (23 SQL provider/8 host checks);46 installed-wheel Snowflake-profile checks
+pass. Five real-host gates collect but are not executed. No Snowpark extraction,
+engine fallback, compute/service creation or lifecycle management is added.
+Actual service/container installation and live account evidence are unavailable;
+T075/T076 remain unchecked. The separate C25 group checkpoint remains unchecked
+because T070 live evidence and the review milestone are still outstanding.
 
 <a id="t077"></a>
 

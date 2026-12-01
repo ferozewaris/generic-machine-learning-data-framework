@@ -1,0 +1,49 @@
+schema_version: 1
+name: snowflake-container-data
+kind: data
+engine: pandas
+execution:
+  profile: local
+connections:
+  warehouse:
+    options:
+      mode: native
+      account: xy12345.us-east-1
+      server_hostname: xy12345.us-east-1.snowflakecomputing.com
+      warehouse: TEST_WH
+      role: TEST_ROLE
+    credential_refs:
+      token: snowflake_service_token
+sources:
+- id: raw
+  connector: snowflake
+  connection: warehouse
+  table: DB.PUBLIC.SYNTHETIC_INPUT
+  columns:
+    ID: int64
+    x: float64
+    segment: string
+    label: string
+  options:
+    max_rows: 1000
+    max_bytes: 1048576
+    timeout_seconds: 30
+steps:
+- id: selected
+  operation: select
+  inputs:
+  - raw
+  params:
+    columns:
+    - ID
+    - x
+outputs:
+- id: out
+  dataset: selected
+  connector: snowflake
+  connection: warehouse
+  table: DB.PUBLIC.NEW_DATA_RESULT
+  options:
+    max_rows: 1000
+    max_bytes: 1048576
+    timeout_seconds: 30

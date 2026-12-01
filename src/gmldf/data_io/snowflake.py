@@ -1,6 +1,7 @@
-"""Explicit external Snowflake table reads with bounded typed materialization."""
+"""Explicit external/service OAuth Snowflake reads with bounded typed materialization."""
 
 import json
+import os
 import re
 from typing import Annotated, Literal
 from uuid import UUID
@@ -27,22 +28,48 @@ class ExternalConnection(Spec):
     role: str
 
 
+class NativeConnection(ExternalConnection):
+    mode: Literal["native"]
+    server_hostname: str
+
+
 def validate_connection(connection):
     try:
-        options = ExternalConnection.model_validate(connection.options)
-        if re.fullmatch(r"[a-z0-9][a-z0-9_]*-[a-z0-9][a-z0-9_]*", options.account) is None:
-            raise ValueError("organization_account_required")
+        model = (
+            NativeConnection if connection.options.get("mode") == "native" else ExternalConnection
+        )
+        options = model.model_validate(connection.options)
+        pattern = (
+            r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,252}"
+            if options.mode == "native"
+            else r"[a-z0-9][a-z0-9_]*-[a-z0-9][a-z0-9_]*"
+        )
+        if re.fullmatch(pattern, options.account) is None:
+            raise ValueError("explicit_account_required")
+        if isinstance(options, NativeConnection) and (
+            re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,252}", options.server_hostname) is None
+            or not options.server_hostname.endswith(".snowflakecomputing.com")
+        ):
+            raise ValueError("explicit_snowflake_service_host_required")
         for name in (options.warehouse, options.role):
             if "." in name:
                 raise ValueError("single_identifier_required")
             quote_identifier(name, "snowflake")
-        if set(connection.credential_refs) != {"username", "token"}:
+        if set(connection.credential_refs) != (
+            {"token"} if options.mode == "native" else {"username", "token"}
+        ):
             raise ValueError("explicit_oauth_identity_required")
     except (TypeError, ValueError) as cause:
-        raise ConfigError(
-            "connections.snowflake", "explicit_external_oauth_profile_required"
-        ) from cause
+        raise ConfigError("connections.snowflake", "explicit_oauth_profile_required") from cause
     return options
+
+
+def validate_host(options):
+    if isinstance(options, NativeConnection) and (
+        os.environ.get("SNOWFLAKE_HOST") != options.server_hostname
+        or os.environ.get("SNOWFLAKE_ACCOUNT") != options.account
+    ):
+        raise FrameworkError("CAPABILITY_UNSUPPORTED", path="snowflake.service_host")
 
 
 class ReadOptions(ReadBounds):
@@ -103,6 +130,8 @@ def validate_columns(description, columns):
 
 def read_table(factory, connection, source, context):
     options, statement, params = validate_source(source, connection)
+    settings = validate_connection(connection)
+    validate_host(settings)
     client = connect_store(factory, connection, context, timeout_seconds=options.timeout_seconds)
     cursor = None
     try:
@@ -135,7 +164,7 @@ def read_table(factory, connection, source, context):
         columns=[ColumnSpec(name=name, dtype=dtype) for name, dtype in source.columns.items()],
         source_uri=f"snowflake://{settings.account}/" + "/".join(source.table.split(".")),
         source_version=json.dumps(
-            {"mode": "external", "consistency": "statement", "query_id": query_id},
+            {"mode": settings.mode, "consistency": "statement", "query_id": query_id},
             sort_keys=True,
             separators=(",", ":"),
         ),
@@ -143,17 +172,21 @@ def read_table(factory, connection, source, context):
 
 
 def connect_external(options, secrets, *, timeout_seconds):
-    import snowflake.connector
-
     from gmldf.core.config import ConnectionSpec
 
     selected = validate_connection(
         ConnectionSpec(options=options, credential_refs={name: "resolved" for name in secrets})
     )
+    validate_host(selected)
+    import snowflake.connector
+
+    identity = {"user": secrets["username"].reveal()} if selected.mode == "external" else {}
     return snowflake.connector.connect(
         account=selected.account,
-        host=selected.account + ".snowflakecomputing.com",
-        user=secrets["username"].reveal(),
+        host=selected.server_hostname
+        if isinstance(selected, NativeConnection)
+        else selected.account + ".snowflakecomputing.com",
+        **identity,
         token=secrets["token"].reveal(),
         warehouse=selected.warehouse,
         role=selected.role,
