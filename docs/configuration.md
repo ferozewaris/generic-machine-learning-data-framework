@@ -35,7 +35,7 @@ Optional training-only `tracking` selects explicit required/best-effort [MLflow 
 - Outputs: `id`, `dataset`, `connector`, exactly one of `location`/`table`; optional `connection`, `format`, `mode`, and `options`.
 - Output mode defaults to `error_if_exists`; other representable modes are `append`, `overwrite`, and `upsert`. Offline representation does not establish provider support for a mode.
 - Connector ids are `csv`, `parquet`, `s3`, `sqlserver`, `oracle`, `databricks`, `snowflake`, `adls`, `gcs`, and `delta`. Formats are `csv`, `parquet`, and `delta`.
-- Output datasets reference named source/step ids. Training may additionally reference `ml.test_predictions`; inference may reference `ml.predictions`.
+- Output datasets reference named source/step ids. Training may additionally reference `ml.test_predictions`, or `ml.assignments` for clustering; inference may reference `ml.predictions`.
 - Ids start with a letter and contain letters, digits, underscores, or hyphens, up to 128 characters. Column names and human labels are not restricted to that identifier grammar.
 
 No configured file, database, connector, secret store, or network endpoint is contacted during offline validation. The validation example intentionally names a nonexistent input file.
@@ -63,7 +63,7 @@ ml:
   refit_on_all_data: false
 ```
 
-All four tasks are representable: classification, regression, forecasting, clustering. Task, algorithm list, metric, trial cap, and timeout are explicit. No installed algorithm or baseline is automatically added. An omitted algorithm `search_space` is retained as unspecified for the future versioned-default resolver, not expanded during structural validation.
+All four tasks are representable: classification, regression, forecasting, clustering. Task, algorithm list, metric, trial cap, and timeout are explicit. No installed algorithm or baseline is automatically added. An omitted algorithm `search_space` is retained as unspecified for the versioned-default resolver, not expanded during structural validation.
 
 Optional task fields are `target`, `features`, `time_column`, `group_columns`, `frequency`, positive `horizon`, and `split`. Task-specific data and algorithm compatibility belongs to provider preflight. Task-valid metric ids and any explicit direction override are checked offline; duplicate candidate ids fail at the duplicate name field. An arbitrary nonempty algorithm id is representable but must match an exact declared provider before execution.
 
@@ -97,3 +97,25 @@ validation accepts omission as `None` for existing configuration tooling, but th
 training and inference workflow providers require an explicit name before reading data.
 Unknown names and a nonempty value on a data-only workflow reject offline. Local training/inference coordination uses this field; see the
 [forecasting recipe](forecasting.md).
+
+
+## Execution and result evidence
+
+The selected `engine` controls processing; installed libraries never select an
+engine or add candidates. Explicit transfers require the supported route and
+positive row/byte bounds. Use the provider guide for exact operations, physical
+types and mode restrictions: representable YAML is not a compatibility claim.
+
+Databricks and Snowflake support explicit external/native connection modes in
+their candidate implementations. External mode connects from the caller's host;
+native mode validates the supplied platform host/session identity. The library
+runs in that host and does not submit a remote job. These modes require separate
+live evidence before public use; see [compatibility](compatibility.md).
+
+`result.json` contains source-version metadata, independent output receipts,
+artifacts and structured failures. `source_versions` maps accepted sources to
+provider version strings or `null` when unknown; a missing source was not accepted.
+Neither a successful read nor a config digest guarantees a reproducible snapshot.
+Unknown commits require explicit investigation, never blind retry. See
+[source and commit guarantees](evidence/io-guarantees.md), [training limits](training-limits.md),
+and [pinned installations](evidence/install-profiles.md).

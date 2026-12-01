@@ -38,6 +38,6 @@ Acceptance command (requires an existing authorized local Docker daemon):
 ```
 
 Current checkpoint: example and acceptance test implemented; daemon unavailable
-at `/Users/feroze/.docker/run/docker.sock` on 2026-11-18. Image build, Linux dependency
+at `/Users/feroze/.docker/run/docker.sock` on 2026-12-01. Image build, Linux dependency
 compatibility and actual container execution remain unverified. Do not advertise
 this profile as verified from the native macOS checks.

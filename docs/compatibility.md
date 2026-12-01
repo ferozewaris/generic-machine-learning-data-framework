@@ -1,5 +1,9 @@
 # Compatibility evidence
 
+See the [independent pinned installation matrix](evidence/install-profiles.md) and
+[source/commit guarantees](evidence/io-guarantees.md). Installation evidence does
+not promote a planned service capability to verified.
+
 ## Current status
 
 This table distinguishes profiles to test from verified behavior. Only an executed check can change a row to verified.

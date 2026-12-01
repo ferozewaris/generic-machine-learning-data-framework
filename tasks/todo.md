@@ -3362,7 +3362,7 @@ python3 -m pytest tests/integration/execution/test_install_profiles.py -m integr
 
 <a id="t083"></a>
 
-### [ ] T083: Finish user-facing configuration documentation
+### [x] T083: Finish user-facing configuration documentation
 
 **Description:** Deliver this recipes capability through the provider contracts, keeping previously completed paths working.
 
@@ -3370,9 +3370,9 @@ python3 -m pytest tests/integration/execution/test_install_profiles.py -m integr
 
 **Acceptance criteria:**
 
-- [ ] Documented Python/CLI data/train/infer invocations execute in the current host; no remote submit/status/cancel API is advertised.
-- [ ] Users can locate examples, input/output schemas, candidate budgets, failure meanings, profiles, and supported combinations.
-- [ ] BizInsights is acknowledged as selective inspiration without copying its code, customer logic, or mandatory layer conventions.
+- [x] Documented Python/CLI data/train/infer invocations execute in the current host; no remote submit/status/cancel API is advertised.
+- [x] Users can locate examples, input/output schemas, candidate budgets, failure meanings, profiles, and supported combinations.
+- [x] BizInsights is acknowledged as selective inspiration without copying its code, customer logic, or mandatory layer conventions.
 
 **Verification:**
 
@@ -3380,7 +3380,7 @@ python3 -m pytest tests/integration/execution/test_install_profiles.py -m integr
 python3 -m pytest tests/e2e/test_documented_commands.py -q
 ```
 
-- [ ] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
+- [x] Command(s) pass in the selected environment; inspect actual outputs/evidence against the criteria.
 
 **Dependencies:** T082
 
@@ -3393,6 +3393,8 @@ python3 -m pytest tests/e2e/test_documented_commands.py -q
 - `tests/e2e/test_documented_commands.py`
 
 **Estimated scope:** Medium (5 files).
+
+**Evidence (2026-12-01):** Three documented-command tests pass, covering fresh public Python and CLI data/train/trusted-infer flows with exact outputs, only-listed candidates and immutable model identity. README/config/quickstart/profile/recipe/development links now describe implemented local profiles and unverified external modes accurately; all changed local documentation links resolve. Synthetic examples and selective BizInsights inspiration are explicit. Wheel/sdist build and Ruff checks pass. Formal review remains deferred.
 
 <a id="t084"></a>
 
