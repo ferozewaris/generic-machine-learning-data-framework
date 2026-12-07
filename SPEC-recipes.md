@@ -30,7 +30,6 @@ T012 verifies the [local data quickstart](docs/quickstart.md) through fresh isol
 - Demonstrate evaluated-model return by default and full-data refit only when configured; save both identities and retain the original evaluation report.
 - Include equivalent file-format outputs and database/table/Delta scenarios in their compatible environments. All requested connectors/engines have integration evidence, not merely config examples.
 - Users/platforms may launch examples inside containers/Kubernetes/AWS/Databricks/Snowflake. The library only installs and executes in the host; no launch/status/cancel SDK is part of acceptance.
-- Do not copy BizInsights code/customer fixtures. Named datasets, ordered steps, explicit model spaces, and small semantic tests are selective inspiration.
 
 ## Illustrative Config Fragment
 
