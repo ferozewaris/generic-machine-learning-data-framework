@@ -562,6 +562,4 @@ Project decisions and scope: [confirmed intent](docs/intent/generic-data-ml-libr
 [architecture decisions](docs/decisions), [plan](tasks/plan.md) and
 [remaining acceptance criteria](tasks/todo.md).
 
-The BizInsights Databricks framework provided selective architectural inspiration.
-Its code, customer logic and mandatory layer conventions were not copied. Examples
-use synthetic data; their metrics demonstrate execution, not production model quality.
+Examples use synthetic data; their metrics demonstrate execution, not production model quality.

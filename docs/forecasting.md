@@ -18,7 +18,7 @@ The generator creates731 daily values from2023-01-01 through2024-12-31 using
 future feature files for both artifact origins. CSV generation uses the standard
 library; `--parquet` additionally uses the selected PyArrow profile. Files are
 created exclusively: use a fresh directory for regeneration, rather than replacing
-existing inputs. No customer data or BizInsights source is used.
+existing inputs. No customer data is used.
 
 Paths resolve against the config directory. The command above writes
 `examples/forecasting/test-predictions.csv` and reserves
